@@ -1049,7 +1049,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in →</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.42.0</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.43.0</div>
   </div>
   </div>
 </div>
@@ -1137,7 +1137,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.42.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.43.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1185,7 +1185,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.42.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.43.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1348,7 +1348,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.42.0 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.43.0 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1366,7 +1366,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.42.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.43.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1429,7 +1429,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.42.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.43.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -5101,6 +5101,7 @@ function renderQueue(){
         return n?`<button class="qgen" style="background:#C0392B;margin-right:8px" onclick="autoFixFlagged()" title="Rewrite every flagged draft with its violations as explicit removal instructions"><i class="fa-solid fa-triangle-exclamation"></i> Auto-fix ${n} flagged →</button>`:'';})()}
       ${PK.topics.some(t=>t.body)?`<button class="qgen" style="background:var(--s-card);color:var(--ink);border:1px solid var(--line);margin-right:8px" onclick="downloadAllContent()" title="Download every written piece — website content and GBP posts — as separate .txt files (publish date, SEO fields, full text), zipped in one folder per campaign month"><i class="fa-solid fa-file-zipper"></i> All content</button>`:''}
       ${PK.topics.some(t=>t.kind==='gbp_post'&&t.body)?`<button class="qgen" style="background:var(--s-card);color:var(--ink);border:1px solid var(--line);margin-right:8px" onclick="downloadGbpPosts()" title="Download every written GBP post — one .txt file each (publish date + full post), zipped"><i class="fa-solid fa-download"></i> GBP posts</button>`:''}
+      ${PK.topics.some(t=>t.kind==='gbp_post'&&t.body&&t.status==='approved')?`<button class="qgen" style="background:var(--s-card);color:var(--ink);border:1px solid var(--line);margin-right:8px" onclick="downloadGbpPdf()" title="One letter-size PDF of every approved GBP post (title + post text) with the partner group's logo — for client approval. The same PDF goes on the Trello card whenever GBP posts are sent there."><i class="fa-solid fa-file-pdf"></i> GBP PDF</button>`:''}
       ${PK.topics.some(t=>t.kind==='gbp_post'&&t.status==='approved')?`<button class="qgen" style="background:var(--s-card);color:var(--ink);border:1px solid var(--line);margin-right:8px" onclick="sendGbpPostsToTrello()" title="Put every approved GBP post on the client's Trello card — one .txt file each, with its publish date and the full post"><i class="fa-brands fa-trello"></i> GBP posts → Trello</button>`:''}<button class="qgen" style="background:var(--s-card);color:var(--ink);border:1px solid var(--line);margin-right:8px" onclick="downloadClientDoc()" title="Download a clean, partner-branded summary of the approved pieces to send to the client"><i class="fa-solid fa-file-export"></i> Client doc</button><button class="qgen" id="sugbtn" style="background:var(--navy);margin-right:8px" onclick="suggestTopics()" title="Claude combines the owner's business description with the audit data and proposes topics — you pick what to queue"><i class="fa-solid fa-lightbulb"></i> Suggest topics</button>
       <button class="qgen" onclick="generateDrafts()">Generate drafts →</button></div>`;
   document.getElementById('queue-tag').textContent=`${campaignMonthLabel(activeClient)} · ${PK.topics.length} queued · Engine 2`;
@@ -6923,18 +6924,157 @@ async function sendGbpPostsToTrello(only, quiet){
   const list=(PK.topics||[]).filter(t=>t.kind==='gbp_post'&&t.body&&t.status==='approved'&&(!only||only.includes(t)));
   if(!list.length){ if(!quiet) showToast('No approved GBP posts to send — approve them first',true); return; }
   const files=list.map(t=>gbpPostFile(t, sch[t._id||t.title]));
+  // The client-approval PDF (every approved GBP post) rides along and
+  // replaces the card's previous copy.
+  let pdfNote='';
+  try{ const pdf=await gbpPdfFile(); if(pdf){ files.push({name:pdf.name, pdf_b64:pdf.b64}); pdfNote=` Client-approval PDF of all approved posts: ${pdf.name}.`; } }
+  catch(e){ console.warn('GBP PDF', e); }
   const shortD=t=>{ const w=sch[t._id||t.title]; return w?w.when.toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'America/Chicago'}):'unscheduled'; };
   const nm=activeClient.name||activeClient.url;
   const notify_text=list.length===1
-    ? `GBP post ready to schedule for ${nm}: “${list[0].title}” — publish ${shortD(list[0])}. Full post in the attached ${files[0].name}.`
-    : `${list.length} GBP posts ready to schedule for ${nm} — one .txt file each on this card:\n`+list.map(t=>`• ${shortD(t)} — ${t.title}`).join('\n');
+    ? `GBP post ready to schedule for ${nm}: “${list[0].title}” — publish ${shortD(list[0])}. Full post in the attached ${files[0].name}.${pdfNote}`
+    : `${list.length} GBP posts ready to schedule for ${nm} — one .txt file each on this card:\n`+list.map(t=>`• ${shortD(t)} — ${t.title}`).join('\n')+(pdfNote?'\n'+pdfNote.trim():'');
   try{
     const {data,error}=await sb.functions.invoke('trello',{body:{action:'attach_files', client_id:activeClient.id, files, notify_text}});
     let msg=error?error.message:(data&&data.error)||'';
     if(error){ try{ const b=await error.context.json(); msg=b.error||msg; }catch(_){} }
     if(msg||!(data&&data.ok)){ showToast('GBP posts not sent to Trello — '+(msg||(data&&data.failed||[]).join('; ')),true); return; }
-    if(!quiet) showToast(`${data.attached} GBP post file${data.attached===1?'':'s'} on the Trello card`, false, true);
+    if(!quiet) showToast(`${data.attached} file${data.attached===1?'':'s'} on the Trello card${pdfNote?' (posts + client-approval PDF)':''}`, false, true);
   }catch(e){ showToast('GBP posts not sent to Trello — '+String(e&&e.message||e),true); }
+}
+// ── GBP PDF: every approved GBP post on letter-size pages — title + post
+// text only, the partner group's logo on top — for the client to approve.
+// Built in the browser (jsPDF, loaded on first use); the logo is fetched
+// through the trello function because partner sites block browser reads.
+let _jspdf=null;
+function loadJsPdf(){
+  if(window.jspdf&&window.jspdf.jsPDF) return Promise.resolve(window.jspdf.jsPDF);
+  if(_jspdf) return _jspdf;
+  _jspdf=new Promise((res,rej)=>{
+    const sc=document.createElement('script');
+    sc.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+    sc.crossOrigin='anonymous'; sc.referrerPolicy='no-referrer';
+    sc.onload=()=>window.jspdf&&window.jspdf.jsPDF?res(window.jspdf.jsPDF):rej(new Error('PDF library did not load'));
+    sc.onerror=()=>{ _jspdf=null; rej(new Error('PDF library could not be downloaded')); };
+    document.head.appendChild(sc);
+  });
+  return _jspdf;
+}
+const _logoCache={};
+// the group logo as a PNG data URL + its pixel size (null when there's none)
+async function gbpPdfLogo(){
+  const c=activeClient; if(!c) return null;
+  const gid=c.grpId||''; if(gid in _logoCache) return _logoCache[gid];
+  let src=null;
+  try{
+    const g=GROUPS.find(x=>x.id===gid);
+    if(g&&/^data:image\//.test(g.logo||'')) src=g.logo;
+    else if(g&&g.logo&&!OFFLINE){
+      const {data}=await sb.functions.invoke('trello',{body:{action:'group_logo', client_id:c.id}});
+      const L=data&&data.logo;
+      if(L&&L.data_url) src=L.data_url;
+      else if(L&&L.b64){ const bin=atob(L.b64), u8=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i);
+        src=URL.createObjectURL(new Blob([u8],{type:L.mime||'image/png'})); }
+    }
+  }catch(e){ console.warn('group logo', e); }
+  if(!src){ _logoCache[gid]=null; return null; }
+  // rasterize (SVG / WEBP / AVIF → PNG) on a canvas, ~3x print resolution
+  const out=await new Promise(res=>{
+    const img=new Image();
+    img.onload=()=>{
+      let w=img.naturalWidth||0, h=img.naturalHeight||0;
+      if(!w||!h){ w=900; h=300; }                     // SVG with no intrinsic size
+      // ~3x the printed size (220 x 64 pt max): sharp on paper, small file
+      const k=Math.min(660/w, 200/h);
+      const cw=Math.max(1,Math.round(w*k)), ch=Math.max(1,Math.round(h*k));
+      const cv=document.createElement('canvas'); cv.width=cw; cv.height=ch;
+      const cx=cv.getContext('2d');
+      const paint=bg=>{ cx.fillStyle=bg; cx.fillRect(0,0,cw,ch); cx.drawImage(img,0,0,cw,ch); };
+      paint('#fff');
+      try{
+        // a white logo (made for dark headers) vanishes on paper: put it on the brand color
+        const px=cx.getImageData(0,0,cw,ch).data; let ink=0;
+        for(let i=0;i<px.length;i+=16) if(px[i]<235||px[i+1]<235||px[i+2]<235) ink++;
+        if(ink/(px.length/16)<0.01){ const g=GROUPS.find(x=>x.id===gid); paint(/^#[0-9a-f]{6}$/i.test(g&&g.color||'')?g.color:'#1B3145'); }
+        res({data:cv.toDataURL('image/jpeg',0.92), w:cw, h:ch});
+      }catch(_){ res(null); }
+    };
+    img.onerror=()=>res(null);
+    img.src=src;
+  });
+  if(src.startsWith('blob:')) URL.revokeObjectURL(src);
+  _logoCache[gid]=out; return out;
+}
+// The standard PDF fonts only cover Latin-1: straighten typographic
+// punctuation and drop anything else (emoji) instead of printing garbage.
+function pdfText(s){
+  return String(s||'').replace(/[\u2018\u2019\u201A\u2032]/g,"'").replace(/[\u201C\u201D\u201E\u2033]/g,'"')
+    .replace(/[\u2013\u2014\u2212]/g,'-').replace(/\u2026/g,'...').replace(/[\u2022\u25CF\u25AA]/g,'-')
+    .replace(/[\u00A0\u2007\u2009\u202F]/g,' ').replace(/[\u200B-\u200D\uFEFF]/g,'')
+    .replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\xFF]/g,'').replace(/[ \t]+\n/g,'\n').trim();
+}
+function gbpPdfPosts(){
+  const sch=gbpSchedule();
+  const at=t=>{ const w=sch[t._id||t.title]; return w?w.when.getTime():Infinity; };
+  return (PK.topics||[]).filter(t=>t.kind==='gbp_post'&&t.body&&t.status==='approved').sort((a,b)=>at(a)-at(b));
+}
+async function buildGbpPdf(posts){
+  const JsPDF=await loadJsPdf();
+  const doc=new JsPDF({unit:'pt', format:'letter', orientation:'portrait'});   // 612 x 792 pt = 8.5 x 11 in
+  const W=612, H=792, M=54, CW=W-2*M;
+  let y=M;
+  const logo=await gbpPdfLogo();
+  if(logo){
+    const maxW=220, maxH=64, k=Math.min(maxW/logo.w, maxH/logo.h);
+    const lw=logo.w*k, lh=logo.h*k;
+    doc.addImage(logo.data,'JPEG',(W-lw)/2,y,lw,lh);
+    y+=lh+30;
+  }
+  const newPage=()=>{ doc.addPage(); y=M; };
+  posts.forEach((t,i)=>{
+    const title=pdfText(t.title||'Post');
+    const body=pdfText(mdToPlain(splitDraft(t.body).body)).replace(/\[Photo:[^\]]*\]/g,'').trim();
+    doc.setFont('helvetica','bold'); doc.setFontSize(13);
+    const tl=doc.splitTextToSize(title, CW);
+    doc.setFont('helvetica','normal'); doc.setFontSize(11);
+    const paras=body.split(/\n\s*\n/).map(p=>doc.splitTextToSize(p.replace(/\s*\n\s*/g,' '), CW));
+    const TL=17, BL=15.5, firstPara=(paras[0]||[]).slice(0,3).length*BL;
+    // keep a title with at least the first lines of its post
+    if(i>0) y+=10;
+    if(y+tl.length*TL+firstPara>H-M) newPage();
+    doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.setTextColor(20,33,46);
+    tl.forEach(line=>{ doc.text(line, M, y+12); y+=TL; });
+    y+=4;
+    doc.setFont('helvetica','normal'); doc.setFontSize(11); doc.setTextColor(40,40,40);
+    paras.forEach((lines,pi)=>{
+      lines.forEach(line=>{ if(y+BL>H-M) newPage(); doc.text(line, M, y+11); y+=BL; });
+      if(pi<paras.length-1) y+=7;
+    });
+    // a thin rule between posts
+    if(i<posts.length-1){ y+=14; if(y+30<H-M){ doc.setDrawColor(215,220,226); doc.setLineWidth(0.6); doc.line(M,y,W-M,y); y+=12; } }
+  });
+  return doc;
+}
+function gbpPdfName(){
+  const c=activeClient||{};
+  return 'GBP_Posts_'+(String(c.name||c.url||'client').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,60)||'client')+'.pdf';
+}
+// For the Trello card: {name, b64} or null when nothing is approved.
+async function gbpPdfFile(){
+  const posts=gbpPdfPosts(); if(!posts.length) return null;
+  const doc=await buildGbpPdf(posts);
+  const uri=doc.output('datauristring');
+  return { name:gbpPdfName(), b64:uri.slice(uri.indexOf(',')+1) };
+}
+async function downloadGbpPdf(){
+  const posts=gbpPdfPosts();
+  if(!posts.length){ showToast('No approved GBP posts yet — approve them first',true); return; }
+  showToast('Building the GBP PDF…');
+  try{
+    const doc=await buildGbpPdf(posts);
+    doc.save(gbpPdfName());
+    showToast(`GBP PDF downloaded — ${posts.length} post${posts.length===1?'':'s'}`, false, true);
+  }catch(e){ showToast('Could not build the PDF — '+String(e.message||e),true); }
 }
 // One .txt for a website piece (blog / page / pillar): publish date from the
 // Deploy-file schedule, SEO fields, and the full text.
