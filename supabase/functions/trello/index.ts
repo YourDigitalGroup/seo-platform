@@ -23,9 +23,14 @@
 //   · attach  — attaches the campaign document to the client's card (the
 //       console calls it after Generate package, or from "Attach campaign doc").
 //   · comment — approval-trail comments on the client's card.
-//   · attach_files — plain-text files on the client's card, one per item
-//       (GBP posts: publish date + full post). A file with the same name is
-//       replaced, so re-sending an edited post never leaves a stale copy.
+//   · attach_files — files on the client's card, one per item (GBP posts:
+//       publish date + full post). A file with the same name is replaced, so
+//       re-sending an edited post never leaves a stale copy. Plain text
+//       ({name, text}) or a PDF ({name: "*.pdf", pdf_b64}) — the console's
+//       client-approval sheet of every approved GBP post.
+//   · group_logo — the client's partner-group logo as base64 (fetched here:
+//       partner sites don't allow the browser to read their images), so the
+//       console can put it on that PDF. Only the group's own logo_url.
 //   · lists   — board columns (id + name) for the settings dashboard.
 //
 //  Secrets: TRELLO_KEY, TRELLO_TOKEN (trello.com/power-ups/admin).
@@ -119,6 +124,28 @@ Deno.serve(async (req) => {
     if (!body.client_id) return json({ error: "client_id required" }, 400);
     const { data: client } = await supa.from("clients").select("*").eq("id", body.client_id).maybeSingle();
     if (!client) return json({ error: "no such client" }, 404);
+
+    if (action === "group_logo") {
+      const { data: g } = await supa.from("partner_groups").select("name, logo_url, brand_color").eq("id", client.partner_group_id).maybeSingle();
+      const url = String(g?.logo_url || "").trim();
+      const base = { ok: true, group: g?.name || "", color: g?.brand_color || null };
+      if (!url) return json({ ...base, logo: null });
+      if (url.startsWith("data:image/")) return json({ ...base, logo: { data_url: url.slice(0, 3_000_000) } });
+      let host = "";
+      try { const u = new URL(url); if (u.protocol === "https:" || u.protocol === "http:") host = u.hostname.toLowerCase(); } catch { /* bad url */ }
+      if (!host || !host.includes(".") || /^(localhost|.*\.local|.*\.internal)$/.test(host) || /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(":")) {
+        return json({ ...base, logo: null, note: "logo URL is not a public web address" });
+      }
+      try {
+        const r = await fetch(url, { redirect: "follow", headers: { "User-Agent": "Mozilla/5.0 (compatible; 44i-seo-platform/1.0)", Accept: "image/*" }, signal: AbortSignal.timeout(12_000) });
+        const mime = String(r.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+        if (!r.ok || !mime.startsWith("image/")) return json({ ...base, logo: null, note: `logo fetch ${r.status} ${mime}` });
+        const buf = new Uint8Array(await r.arrayBuffer());
+        if (buf.length > 3_000_000) return json({ ...base, logo: null, note: "logo over 3 MB" });
+        let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+        return json({ ...base, logo: { mime, b64: btoa(bin) } });
+      } catch (e) { return json({ ...base, logo: null, note: String((e as any)?.message || e).slice(0, 120) }); }
+    }
 
     if (action === "submit") {
       if (!BOARD) return json({ error: "no board id — set it in Team & access → Trello integration" }, 400);
@@ -262,11 +289,24 @@ Deno.serve(async (req) => {
       const cardId = String(client.trello_card_id || "").trim();
       if (!/^[A-Za-z0-9]{6,32}$/.test(cardId)) return json({ error: "no Trello card on this client — submit to a specialist first" }, 400);
       const files = (Array.isArray(body.files) ? body.files : []).slice(0, 60)
-        .map((f: any) => ({ name: String(f?.name || "").replace(/[^\w.\-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 120), text: String(f?.text || ""),
-          key: /^[A-Za-z0-9]{4,16}$/.test(String(f?.key || "")) ? String(f.key) : "" }))
-        .filter((f: any) => f.name && f.text && f.text.length <= 200_000)
-        .map((f: any) => ({ ...f, name: /\.txt$/i.test(f.name) ? f.name : f.name + ".txt" }));
-      if (!files.length) return json({ error: "files required ([{name, text}])" }, 400);
+        .map((f: any) => {
+          const name = String(f?.name || "").replace(/[^\w.\-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 120);
+          const key = /^[A-Za-z0-9]{4,16}$/.test(String(f?.key || "")) ? String(f.key) : "";
+          // a PDF arrives base64-encoded; it must really be a PDF
+          if (typeof f?.pdf_b64 === "string" && f.pdf_b64.length <= 12_000_000) {
+            try {
+              const bin = atob(f.pdf_b64); const bytes = new Uint8Array(bin.length);
+              for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+              if (bin.startsWith("%PDF-")) return { name: /\.pdf$/i.test(name) ? name : name + ".pdf", key, bytes, mime: "application/pdf" };
+            } catch { /* not base64 */ }
+            return null;
+          }
+          const text = String(f?.text || "");
+          if (!name || !text || text.length > 200_000) return null;
+          return { name: /\.txt$/i.test(name) ? name : name + ".txt", key, text, mime: "text/plain" };
+        })
+        .filter((f: any) => f && f.name);
+      if (!files.length) return json({ error: "files required ([{name, text}] or [{name, pdf_b64}])" }, 400);
       const existing: any[] = await trello("GET", `/cards/${cardId}/attachments`, { fields: "id,name" }).catch(() => []);
       let attached = 0, replaced = 0; const failed: string[] = [];
       for (const f of files) {
@@ -278,9 +318,9 @@ Deno.serve(async (req) => {
             await trello("DELETE", `/cards/${cardId}/attachments/${old.id}`).catch(() => {}); replaced++;
           }
           const fd = new FormData();
-          fd.append("file", new Blob([f.text], { type: "text/plain" }), f.name);
+          fd.append("file", new Blob([f.bytes || f.text], { type: f.mime }), f.name);
           fd.append("name", f.name);
-          fd.append("mimeType", "text/plain");
+          fd.append("mimeType", f.mime);
           const r = await fetch(`https://api.trello.com/1/cards/${encodeURIComponent(cardId)}/attachments?${auth}`, { method: "POST", body: fd });
           if (!r.ok) throw new Error(`HTTP ${r.status}`);
           attached++;
