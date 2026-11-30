@@ -1049,7 +1049,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in →</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.43.0</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.43.1</div>
   </div>
   </div>
 </div>
@@ -1137,7 +1137,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.43.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.43.1</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1185,7 +1185,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.43.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.43.1</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1348,7 +1348,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.43.0 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.43.1 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1366,7 +1366,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.43.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.43.1</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1429,7 +1429,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.43.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.43.1</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -5101,7 +5101,7 @@ function renderQueue(){
         return n?`<button class="qgen" style="background:#C0392B;margin-right:8px" onclick="autoFixFlagged()" title="Rewrite every flagged draft with its violations as explicit removal instructions"><i class="fa-solid fa-triangle-exclamation"></i> Auto-fix ${n} flagged →</button>`:'';})()}
       ${PK.topics.some(t=>t.body)?`<button class="qgen" style="background:var(--s-card);color:var(--ink);border:1px solid var(--line);margin-right:8px" onclick="downloadAllContent()" title="Download every written piece — website content and GBP posts — as separate .txt files (publish date, SEO fields, full text), zipped in one folder per campaign month"><i class="fa-solid fa-file-zipper"></i> All content</button>`:''}
       ${PK.topics.some(t=>t.kind==='gbp_post'&&t.body)?`<button class="qgen" style="background:var(--s-card);color:var(--ink);border:1px solid var(--line);margin-right:8px" onclick="downloadGbpPosts()" title="Download every written GBP post — one .txt file each (publish date + full post), zipped"><i class="fa-solid fa-download"></i> GBP posts</button>`:''}
-      ${PK.topics.some(t=>t.kind==='gbp_post'&&t.body&&t.status==='approved')?`<button class="qgen" style="background:var(--s-card);color:var(--ink);border:1px solid var(--line);margin-right:8px" onclick="downloadGbpPdf()" title="One letter-size PDF of every approved GBP post (title + post text) with the partner group's logo — for client approval. The same PDF goes on the Trello card whenever GBP posts are sent there."><i class="fa-solid fa-file-pdf"></i> GBP PDF</button>`:''}
+      ${PK.topics.some(t=>t.kind==='gbp_post'&&t.body)?`<button class="qgen" style="background:var(--s-card);color:var(--ink);border:1px solid var(--line);margin-right:8px" onclick="downloadGbpPdf()" title="One letter-size PDF of every written GBP post (title + post text) with the partner group's logo — for client approval. The same PDF goes on the Trello card whenever GBP posts are sent there."><i class="fa-solid fa-file-pdf"></i> GBP PDF</button>`:''}
       ${PK.topics.some(t=>t.kind==='gbp_post'&&t.status==='approved')?`<button class="qgen" style="background:var(--s-card);color:var(--ink);border:1px solid var(--line);margin-right:8px" onclick="sendGbpPostsToTrello()" title="Put every approved GBP post on the client's Trello card — one .txt file each, with its publish date and the full post"><i class="fa-brands fa-trello"></i> GBP posts → Trello</button>`:''}<button class="qgen" style="background:var(--s-card);color:var(--ink);border:1px solid var(--line);margin-right:8px" onclick="downloadClientDoc()" title="Download a clean, partner-branded summary of the approved pieces to send to the client"><i class="fa-solid fa-file-export"></i> Client doc</button><button class="qgen" id="sugbtn" style="background:var(--navy);margin-right:8px" onclick="suggestTopics()" title="Claude combines the owner's business description with the audit data and proposes topics — you pick what to queue"><i class="fa-solid fa-lightbulb"></i> Suggest topics</button>
       <button class="qgen" onclick="generateDrafts()">Generate drafts →</button></div>`;
   document.getElementById('queue-tag').textContent=`${campaignMonthLabel(activeClient)} · ${PK.topics.length} queued · Engine 2`;
@@ -6924,10 +6924,10 @@ async function sendGbpPostsToTrello(only, quiet){
   const list=(PK.topics||[]).filter(t=>t.kind==='gbp_post'&&t.body&&t.status==='approved'&&(!only||only.includes(t)));
   if(!list.length){ if(!quiet) showToast('No approved GBP posts to send — approve them first',true); return; }
   const files=list.map(t=>gbpPostFile(t, sch[t._id||t.title]));
-  // The client-approval PDF (every approved GBP post) rides along and
+  // The client-approval PDF (every written GBP post) rides along and
   // replaces the card's previous copy.
   let pdfNote='';
-  try{ const pdf=await gbpPdfFile(); if(pdf){ files.push({name:pdf.name, pdf_b64:pdf.b64}); pdfNote=` Client-approval PDF of all approved posts: ${pdf.name}.`; } }
+  try{ const pdf=await gbpPdfFile(); if(pdf){ files.push({name:pdf.name, pdf_b64:pdf.b64}); pdfNote=` Client-approval PDF of all written posts: ${pdf.name}.`; } }
   catch(e){ console.warn('GBP PDF', e); }
   const shortD=t=>{ const w=sch[t._id||t.title]; return w?w.when.toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'America/Chicago'}):'unscheduled'; };
   const nm=activeClient.name||activeClient.url;
@@ -6942,7 +6942,7 @@ async function sendGbpPostsToTrello(only, quiet){
     if(!quiet) showToast(`${data.attached} file${data.attached===1?'':'s'} on the Trello card${pdfNote?' (posts + client-approval PDF)':''}`, false, true);
   }catch(e){ showToast('GBP posts not sent to Trello — '+String(e&&e.message||e),true); }
 }
-// ── GBP PDF: every approved GBP post on letter-size pages — title + post
+// ── GBP PDF: every written GBP post (any status) on letter-size pages — title + post
 // text only, the partner group's logo on top — for the client to approve.
 // Built in the browser (jsPDF, loaded on first use); the logo is fetched
 // through the trello function because partner sites block browser reads.
@@ -7016,7 +7016,7 @@ function pdfText(s){
 function gbpPdfPosts(){
   const sch=gbpSchedule();
   const at=t=>{ const w=sch[t._id||t.title]; return w?w.when.getTime():Infinity; };
-  return (PK.topics||[]).filter(t=>t.kind==='gbp_post'&&t.body&&t.status==='approved').sort((a,b)=>at(a)-at(b));
+  return (PK.topics||[]).filter(t=>t.kind==='gbp_post'&&String(t.body||'').trim()).sort((a,b)=>at(a)-at(b));
 }
 async function buildGbpPdf(posts){
   const JsPDF=await loadJsPdf();
@@ -7059,7 +7059,7 @@ function gbpPdfName(){
   const c=activeClient||{};
   return 'GBP_Posts_'+(String(c.name||c.url||'client').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,60)||'client')+'.pdf';
 }
-// For the Trello card: {name, b64} or null when nothing is approved.
+// For the Trello card: {name, b64} or null when no post is written yet.
 async function gbpPdfFile(){
   const posts=gbpPdfPosts(); if(!posts.length) return null;
   const doc=await buildGbpPdf(posts);
@@ -7068,7 +7068,7 @@ async function gbpPdfFile(){
 }
 async function downloadGbpPdf(){
   const posts=gbpPdfPosts();
-  if(!posts.length){ showToast('No approved GBP posts yet — approve them first',true); return; }
+  if(!posts.length){ showToast('No GBP posts written yet',true); return; }
   showToast('Building the GBP PDF…');
   try{
     const doc=await buildGbpPdf(posts);
