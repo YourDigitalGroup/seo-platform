@@ -6,9 +6,9 @@
 -- media library on import, so live pages never hotlink this bucket.
 -- Idempotent; safe to re-run.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('content-images', 'content-images', true, 10485760,
+values ('content-images', 'content-images', true, null,   -- no per-bucket size cap (project-wide limit only)
         array['image/png','image/jpeg','image/webp','image/gif'])
-on conflict (id) do update set public = true, file_size_limit = excluded.file_size_limit,
+on conflict (id) do update set public = true, file_size_limit = null,
   allowed_mime_types = excluded.allowed_mime_types;
 
 drop policy if exists "Staff can upload content images" on storage.objects;

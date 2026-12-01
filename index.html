@@ -1049,7 +1049,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in →</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.43.1</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.43.2</div>
   </div>
   </div>
 </div>
@@ -1137,7 +1137,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.43.1</span>
+        <span>44i, Inc. · Internal Ops Console · V5.43.2</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1185,7 +1185,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.43.1</span>
+        <span>44i, Inc. · Internal Ops Console · V5.43.2</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1348,7 +1348,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.43.1 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.43.2 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1366,7 +1366,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.43.1</span>
+      <span>44i, Inc. · Internal Ops Console · V5.43.2</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1429,7 +1429,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.43.1</span>
+      <span>44i, Inc. · Internal Ops Console · V5.43.2</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1531,7 +1531,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     <input type="file" id="ci-file" accept="image/jpeg,image/png,image/webp,image/gif" style="display:none" onchange="ciFileChosen(this.files)">
     <div class="ci-drop" id="ci-drop" onclick="document.getElementById('ci-file').click()">
       <i class="fa-solid fa-cloud-arrow-up" style="font-size:22px"></i>
-      <span id="ci-drop-lab">Click to choose a photo, or drop one here<br><small>JPG, PNG, WEBP or GIF · up to 10 MB</small></span>
+      <span id="ci-drop-lab">Click to choose a photo, or drop one here<br><small>JPG, PNG, WEBP or GIF · any size</small></span>
       <img id="ci-preview" alt="" style="display:none">
     </div>
     <label class="ci-field">Alt text — describe the photo (screen readers and image search)
@@ -5166,7 +5166,6 @@ let _ci={mode:'inline', range:null, mdPos:null, file:null, preview:''};
 async function uploadContentImage(file){
   if(!file) throw Error('No file chosen');
   if(!CI_TYPES.includes(file.type)) throw Error('Use a JPG, PNG, WEBP or GIF image');
-  if(file.size>10*1024*1024) throw Error('Images must be smaller than 10 MB');
   if(OFFLINE) throw Error('Uploading needs the live platform');
   const t=_draftIdx!=null?PK.topics[_draftIdx]:null;
   const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'}[file.type];
@@ -5175,7 +5174,8 @@ async function uploadContentImage(file){
     || String((t&&(t.keyword||t.title))||'photo').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,50) || 'photo';
   const path=`${(activeClient&&activeClient.id)||'shared'}/${(t&&t._id)||'misc'}/${Date.now().toString(36)}-${base}.${ext}`;
   const {error}=await sb.storage.from('content-images').upload(path,file,{contentType:file.type,upsert:false});
-  if(error) throw Error(/bucket/i.test(error.message||'')?'content-images storage bucket missing — run content_images.sql':error.message);
+  if(error) throw Error(/bucket/i.test(error.message||'')&&!/size|large/i.test(error.message||'')?'content-images storage bucket missing — run content_images.sql'
+    :/size|large|413/i.test(error.message||'')?`this photo (${(file.size/1048576).toFixed(1)} MB) is over the storage upload limit set in Supabase → Storage → Settings`:error.message);
   return sb.storage.from('content-images').getPublicUrl(path).data.publicUrl;
 }
 function dmImage(mode, file, range){
@@ -5212,7 +5212,6 @@ function ciShowPreview(src){
 function ciFileChosen(files){
   const f=files&&files[0]; if(!f) return;
   if(!CI_TYPES.includes(f.type)){ showToast('Use a JPG, PNG, WEBP or GIF image',true); return; }
-  if(f.size>10*1024*1024){ showToast('Images must be smaller than 10 MB',true); return; }
   _ci.file=f; document.getElementById('ci-url').value='';
   ciShowPreview(URL.createObjectURL(f));
   document.getElementById('ci-alt').focus();
