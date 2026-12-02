@@ -584,9 +584,10 @@ function buildFileArtifact(kind: string, a: { name: string; city: string; page: 
       ].join("\n");
     case "sitemap_xml": {
       const urls: string[] = (a.ctx.pages || [a.page]).slice(0, 50);
-      const today = new Date().toISOString().slice(0, 10);
       return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
-        urls.map((u) => `  <url><loc>${u}</loc><lastmod>${today}</lastmod></url>`).join("\n") +
+        // no <lastmod>: we don't know each page's real edit date, and Google
+        // ignores (and distrusts) lastmod values that aren't accurate
+        urls.map((u) => `  <url><loc>${u}</loc></url>`).join("\n") +
         `\n</urlset>\n\nDeploy at ${origin}/sitemap.xml (or enable the CMS/SEO-plugin sitemap), then submit in Search Console. On WordPress prefer the plugin-generated sitemap — this file is the fallback.`;
     }
     case "canonical":

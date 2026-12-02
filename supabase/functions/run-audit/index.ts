@@ -335,7 +335,7 @@ function eeatSignals(html: string, types: string[]){ const text=html.toLowerCase
 
 // Bump on EVERY behavior change. Returned in the response + notes so a stale
 // Supabase deployment is diagnosable in seconds instead of by symptom.
-const ENGINE_VERSION = "5.16.0";
+const ENGINE_VERSION = "5.17.0";
 
 /* Google Places weekday_text → the intake's compact hours format:
  * ["Monday: 8:00 AM – 5:00 PM", …] → "Mo-Fr 8:00 AM – 5:00 PM; Sa-Su Closed" */
@@ -437,13 +437,22 @@ async function runAuditPipeline(body: any): Promise<Response> {
         const ctype = String(r.headers.get("content-type") || "").toLowerCase();
         const notHtml = !!ctype && !/html|xml/.test(ctype);
         const html = r.ok && !notHtml ? await r.text() : ""; const types = html ? jsonLdTypes(html) : [];
+        // Robots directives that keep a page out of AI answers: Google only
+        // links pages that are indexed AND allowed to show a snippet.
+        const xrt = String(r.headers.get("x-robots-tag") || "").toLowerCase()
+          .split(/,(?=\s*[a-z-]+\s*:)/).filter((seg) => !/^\s*[a-z-]+bot[a-z-]*\s*:/.test(seg) || /^\s*googlebot\s*:/.test(seg)).join(",");
+        const rmeta = (html.match(/<meta[^>]+name=["'](?:robots|googlebot)["'][^>]*>/gi) || [])
+          .map((t) => (t.match(/content=["']([^"']*)["']/i) || [])[1] || "").join(",").toLowerCase();
+        const robotsDir = rmeta + "," + xrt;
         const title = getTitle(html), meta = getMeta(html, "description");
         return { url: finalUrl, requestedUrl: url, redirected: finalUrl !== url, notHtml, status: r.status, ok: r.ok, https: finalUrl.startsWith("https://"), title, titleLen: title.length,
           metaDesc: meta, metaLen: meta.length, h1: countMatches(html, /<h1[\s>]/gi), words: wordCount(html),
           imgs: countMatches(html, /<img\b/gi), imgsNoAlt: countMatches(html, /<img\b(?![^>]*\balt\s*=)[^>]*>/gi),
           orgName: getOrgName(html), canonical: /<link[^>]+rel=["']canonical["']/i.test(html),
           viewport: /<meta[^>]+name=["']viewport["']/i.test(html), og: /<meta[^>]+property=["']og:/i.test(html),
-          schemaTypes: types, aeo: answerSignals(html, types), nap: napSignals(html, types), eeat: eeatSignals(html, types) } as any;
+          schemaTypes: types, aeo: answerSignals(html, types), nap: napSignals(html, types), eeat: eeatSignals(html, types),
+          noindex: /\b(noindex|none)\b/.test(robotsDir), nosnippet: /\bnosnippet\b|max-snippet\s*:\s*0\b/.test(robotsDir),
+          dataNosnippet: countMatches(html, /\sdata-nosnippet\b/gi) } as any;
       } catch (e) { return { url, status: 0, ok: false, error: String(e), schemaTypes: [] as string[] } as any; }
       finally { clearTimeout(timer); }
     };
@@ -575,11 +584,34 @@ async function runAuditPipeline(body: any): Promise<Response> {
           select: "keyword,volume,difficulty", order_by: "volume:desc", limit: "80" });
         const BUYER = /\b(cost|costs|price|prices|pricing|how much|cheap|affordable|worth|vs|versus|compare|comparison|difference|better|best|which|alternative|alternatives|should i|do i need|do you need|is it|are .* worth|how long|how often|how many|what age|ages?|requirements?|eligible|qualify|insurance|financing|choose|hire|hiring|sign up|register|enroll|schedule|included|include|safe|benefits?)\b/i;
         const rankedTop10 = (kw: string) => { const p = ownKwPos[kw.toLowerCase()]; return typeof p === "number" && p <= 10; };
-        const seen = new Set<string>();
+        // Same question, different phrasing ("how much does garage door repair
+        // cost" / "how much is garage door repair" / "cost to repair a garage
+        // door") = one topic: compare on topic words + the question's angle.
+        const QSTOP = new Set(["how", "much", "does", "do", "is", "are", "it", "to", "a", "an", "the", "for", "of", "in", "on", "my", "your", "you", "i", "can", "what", "whats", "when", "why", "who", "should", "will", "get", "be", "with", "and", "or", "per", "much"]);
+        const stem = (w: string) => w.length > 3 ? w.replace(/s$/, "") : w;
+        const angle = (q: string) => /\b(cost|costs|price|prices|pricing|how much|cheap|affordable|worth)\b/.test(q) ? "cost"
+          : /\b(vs|versus|compare|comparison|difference|better|best|which|alternative)/.test(q) ? "compare"
+          : /\b(how long|how often|last|lifespan)\b/.test(q) ? "time" : /\b(what age|ages?|requirements?|eligible|qualify)\b/.test(q) ? "eligibility" : "other";
+        const qKey = (q: string) => { const l = q.toLowerCase();
+          return angle(l) + ":" + [...new Set(l.replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w && !QSTOP.has(w) && !BUYER.test(w)).map(stem))].sort().join(" "); };
+        // Stay on the business's topic: when the services share words
+        // ("garage", "door"), a question must use one of them — that drops
+        // "motor mount replacement" (a car part) found from "motor replacement".
+        const svcTok = services.map((x) => new Set(String(x).toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length > 2 && !QSTOP.has(w)).map(stem)));
+        const tally: Record<string, number> = {}; svcTok.forEach((set) => set.forEach((w) => { tally[w] = (tally[w] || 0) + 1; }));
+        const coreTok = Object.keys(tally).filter((w) => tally[w] >= 2 && !["repair", "replacement", "installation", "service", "maintenance", "and"].includes(w));
+        const onTopic = (q: string) => !coreTok.length || q.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).map(stem).some((w) => coreTok.includes(w));
+        const seenQ = new Set<string>(); const perAngle: Record<string, number> = {};
         questionGaps = (mq?.keywords ?? []).filter((k: any) => k?.keyword)
           .map((k: any) => ({ keyword: String(k.keyword).trim(), volume: Number(k.volume || 0), difficulty: k.difficulty ?? null }))
-          .filter((q: { keyword: string }) => BUYER.test(q.keyword) && !junkKw(q.keyword) && !rankedTop10(q.keyword) && q.keyword.split(/\s+/).length >= 3)
-          .filter((q: { keyword: string }) => { const key = kwKey(q.keyword); if (!key || seen.has(key)) return false; seen.add(key); return true; })
+          .filter((q: { keyword: string }) => BUYER.test(q.keyword) && !junkKw(q.keyword) && !rankedTop10(q.keyword) && q.keyword.split(/\s+/).length >= 3 && onTopic(q.keyword))
+          .filter((q: { keyword: string }) => {
+            const key = qKey(q.keyword); const topic = key.split(":")[1];
+            if (!topic || seenQ.has(key)) return false;
+            seenQ.add(key);
+            const a = key.split(":")[0]; perAngle[a] = (perAngle[a] || 0) + 1;
+            return perAngle[a] <= 8;   // keep a mix: not 25 "how much" questions
+          })
           .slice(0, 25);
         if (questionGaps.length) note.push(`Question gaps: ${questionGaps.length} buyer questions people search that the site doesn't answer yet (e.g. ${questionGaps.slice(0, 3).map((q) => `“${q.keyword}”`).join(", ")}).`);
         else if (mq) note.push(`Question gaps: no unanswered buyer questions found for ${qSeeds.join(", ")}.`);
@@ -1221,6 +1253,26 @@ async function runAuditPipeline(body: any): Promise<Response> {
     check("sitemap_declared", "technical", 1, "Sitemap declared in robots.txt", B(sitemapDeclared), "", "robots_txt", "Add a Sitemap: line to robots.txt.", "Sitemap Refresh");
     check("custom_404", "technical", 1, "Unknown URLs return a real 404", B(notFoundOk), notFoundOk === false ? "nonexistent URL returned non-404 (soft 404)" : "", null, "Serve a 404 status (custom 404 template) for missing pages.", "Domain Optimization (404 fixes, 301 redirects)");
     check("home_indexable", "technical", 3, "Homepage is indexable", homeHtmlRaw ? B(!homeNoindex) : "na", homeNoindex ? "noindex on the homepage" : "", null, "Remove the noindex directive from the homepage.", "Site Health Scan");
+    // AI-answer eligibility: Google only links pages in AI Overviews / AI Mode
+    // that are indexed and allowed to show a snippet. Key pages = every
+    // audited page on the site except utility pages (thank-you, legal, login…).
+    {
+      const NONKEY = /(thank|thanks|confirm|success|privacy|terms|legal|cookie|login|log-in|account|cart|checkout|wp-admin|wp-login|\/feed|\/tag\/|\/author\/|\?s=|\/search|404)/i;
+      const keyPgs = okPages.filter((p: any) => p?.url && rootOf(p.url) === root && !NONKEY.test(String(p.url)));
+      const short = (u: string) => String(u).replace(/^https?:\/\/[^/]+/, "") || "/";
+      const noIdx = keyPgs.filter((p: any) => p.noindex).map((p: any) => short(p.url));
+      const noSnip = keyPgs.filter((p: any) => p.nosnippet).map((p: any) => short(p.url));
+      const partSnip = keyPgs.filter((p: any) => (p.dataNosnippet || 0) > 0).map((p: any) => short(p.url));
+      if (homeNoindex && !noIdx.includes("/")) noIdx.unshift("/");
+      const st = !keyPgs.length && !homeHtmlRaw ? "na" : (noIdx.length || noSnip.length) ? "fail" : partSnip.length ? "warn" : "pass";
+      const ev = [noIdx.length ? `noindex: ${noIdx.slice(0, 4).join(", ")}${noIdx.length > 4 ? ` +${noIdx.length - 4}` : ""}` : "",
+                  noSnip.length ? `snippets blocked (nosnippet / max-snippet:0): ${noSnip.slice(0, 4).join(", ")}${noSnip.length > 4 ? ` +${noSnip.length - 4}` : ""}` : "",
+                  partSnip.length ? `data-nosnippet sections on ${partSnip.length} page(s)` : ""].filter(Boolean).join("; ");
+      check("ai_eligible", "aeo", 3, "Key pages eligible for AI answers (indexed, snippets allowed)", st,
+        ev || (keyPgs.length ? `${keyPgs.length} key pages checked` : ""), null,
+        "Remove noindex, nosnippet and max-snippet:0 from pages that should appear in Google and its AI answers, and don't wrap key answers in data-nosnippet. Also confirm Search Console → Settings includes the site in Search generative AI features.",
+        "Site Health Scan");
+    }
     check("crawl_health", "technical", 3, "Crawl health (full-site)", crawlUsed && healthScore != null ? (healthScore >= 90 ? "pass" : healthScore >= 75 ? "warn" : "fail") : "na", healthScore != null ? `health ${healthScore}; ${crawlTotals?.errors ?? "?"} pages with errors` : "", null, "Resolve the crawl-issue list until site health is 90+.", "Site Health Scan");
     check("crawl_coverage", "technical", 2, "Full-site crawl coverage", crawlUsed ? "pass" : sitemapCrawled ? "warn" : "fail", crawlUsed ? "" : sitemapCrawled ? `lightweight sitemap crawl — ${okPages.length} pages audited` : `no crawl configured — only ${okPages.length} page(s) sampled; site-wide claims are capped`, null, "Configure a crawl project so every page is audited, not a sample.", "Site Health Scan");
     check("mixed_content", "technical", 2, "No mixed content on HTTPS pages", mixedContent == null ? "na" : B(mixedContent === 0), mixedContent ? `${mixedContent} http:// resources embedded` : "", null, "Serve every script/image/stylesheet over https://.", "Site Health Scan");
