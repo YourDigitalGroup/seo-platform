@@ -335,7 +335,7 @@ function eeatSignals(html: string, types: string[]){ const text=html.toLowerCase
 
 // Bump on EVERY behavior change. Returned in the response + notes so a stale
 // Supabase deployment is diagnosable in seconds instead of by symptom.
-const ENGINE_VERSION = "5.15.0";
+const ENGINE_VERSION = "5.16.0";
 
 /* Google Places weekday_text → the intake's compact hours format:
  * ["Monday: 8:00 AM – 5:00 PM", …] → "Mo-Fr 8:00 AM – 5:00 PM; Sa-Su Closed" */
@@ -552,6 +552,49 @@ async function runAuditPipeline(body: any): Promise<Response> {
       note.push(`Researched ${coreKeywords.length} trade-area keywords.`);
     }
     if (!coreKeywords.length) coreKeywords = ownKw.slice(0, 12).map((k: any) => ({ keyword: k.keyword, volume: k.volume ?? 0, difficulty: null, intents: {}, serp_features: sf(k), owned: true, pos: k.best_position }));
+
+    // (b2) QUESTION GAPS — the specific questions buyers search on the way to
+    //      choosing a provider: cost, comparisons, "which / best", "how long",
+    //      "do I need", age / eligibility. Google's AI answers quote pages that
+    //      answer these, and its December 2026 core update targets "longer and
+    //      more complex questions". Real searched questions (Ahrefs matching
+    //      terms) for the client's core services, minus the ones the site
+    //      already ranks top-10 for; the topic planner writes them as blog /
+    //      FAQ pieces. Package runs only (not the daily audit-only re-check) —
+    //      or audit-only with question_research:true — cached weekly.
+    let questionGaps: { keyword: string; volume: number; difficulty: number | null }[] = [];
+    if (!auditOnly || body?.question_research === true) {
+      const geoTok = new Set([primaryCity, ...secondaryTowns].flatMap((g) => String(g || "").toLowerCase().replace(/,/g, " ").split(/\s+/)).filter((w) => w.length > 1));
+      const shortSeed = (x: string) => String(x || "").toLowerCase().replace(/\(.*?\)/g, " ").replace(/\s+(and|&|or)\s.*$/, "").replace(/[^a-z0-9\s'-]/g, " ")
+        .split(/\s+/).filter((w) => w && !geoTok.has(w) && w !== "near" && w !== "me").join(" ").trim();
+      const qSeeds = [...new Set((services.length ? services.map(String)
+          : ownKw.filter((k: any) => !k.is_branded).sort((a: any, b: any) => (b.volume || 0) - (a.volume || 0)).slice(0, 4).map((k: any) => String(k.keyword)))
+        .map(shortSeed).filter((x: string) => x && x.split(" ").length <= 4))].slice(0, 5);
+      if (qSeeds.length) {
+        const mq = await ah("keywords-explorer/matching-terms", { country: COUNTRY, keywords: qSeeds.join(","), terms: "questions",
+          select: "keyword,volume,difficulty", order_by: "volume:desc", limit: "80" });
+        const BUYER = /\b(cost|costs|price|prices|pricing|how much|cheap|affordable|worth|vs|versus|compare|comparison|difference|better|best|which|alternative|alternatives|should i|do i need|do you need|is it|are .* worth|how long|how often|how many|what age|ages?|requirements?|eligible|qualify|insurance|financing|choose|hire|hiring|sign up|register|enroll|schedule|included|include|safe|benefits?)\b/i;
+        const rankedTop10 = (kw: string) => { const p = ownKwPos[kw.toLowerCase()]; return typeof p === "number" && p <= 10; };
+        const seen = new Set<string>();
+        questionGaps = (mq?.keywords ?? []).filter((k: any) => k?.keyword)
+          .map((k: any) => ({ keyword: String(k.keyword).trim(), volume: Number(k.volume || 0), difficulty: k.difficulty ?? null }))
+          .filter((q: { keyword: string }) => BUYER.test(q.keyword) && !junkKw(q.keyword) && !rankedTop10(q.keyword) && q.keyword.split(/\s+/).length >= 3)
+          .filter((q: { keyword: string }) => { const key = kwKey(q.keyword); if (!key || seen.has(key)) return false; seen.add(key); return true; })
+          .slice(0, 25);
+        if (questionGaps.length) note.push(`Question gaps: ${questionGaps.length} buyer questions people search that the site doesn't answer yet (e.g. ${questionGaps.slice(0, 3).map((q) => `“${q.keyword}”`).join(", ")}).`);
+        else if (mq) note.push(`Question gaps: no unanswered buyer questions found for ${qSeeds.join(", ")}.`);
+      }
+    } else {
+      // daily audit-only re-check: carry the last researched list forward so
+      // the console keeps showing it (minus any the site now ranks top-10 for)
+      try {
+        const { data: prev } = await supa.from("audits").select("qg:raw->questionGaps").eq("client_id", client.id)
+          .not("raw->questionGaps", "is", null).order("run_at", { ascending: false }).limit(1).maybeSingle();
+        if (Array.isArray((prev as any)?.qg)) questionGaps = (prev as any).qg.filter((q: any) => {
+          const p = ownKwPos[String(q?.keyword || "").toLowerCase()]; return q?.keyword && !(typeof p === "number" && p <= 10);
+        });
+      } catch { /* none yet */ }
+    }
 
     // (c) LOCAL competitors only — seed SERPs with service×primary-city terms
     //     (NOT volume-gated; hyperlocal terms often lack reported volume). Read
@@ -1489,6 +1532,7 @@ async function runAuditPipeline(body: any): Promise<Response> {
         authority: { client: domain_rating, medianCompetitor: medianCompDR },
         traffic: { total: org_traffic, branded: brandedTraffic, nonBranded: nonBrandedTraffic },
         coreKeywords: coreKeywords.slice(0, 20),
+        questionGaps,
         crawl: { used: crawlUsed, project_id: crawlProjectId, health: healthScore, totals: crawlTotals, issues: crawlIssues.slice(0, 30) },
         aeo: { aiOverviewKws: aiOverviewKws.length, aiCaptured: aiCaptured.length, snippetKws: snippetKws.length, snippetWon: snippetWon.length, paaKws: paaKws.length, hasFAQ, questionHeads },
         backlinks: { profile: linkProfile, gap: linkGap },
@@ -1662,6 +1706,8 @@ async function runAuditPipeline(body: any): Promise<Response> {
       const oppKwPool = opportunities.map((o: any) => o.keyword).filter(Boolean);
       const coreUnowned = coreKeywords.filter((k: any) => !k.owned && (k.volume || 0) > 0).map((k: any) => k.keyword);
       const gapPool = gaps.map((g: any) => g.keyword).filter(Boolean);
+      // real buyer questions the site doesn't answer yet (see QUESTION GAPS)
+      const questionPool = questionGaps.map((q) => q.keyword);
       const townPages: string[] = [];
       services.slice(0, 3).forEach((svc: any) => secondaryTowns.slice(0, 3).forEach((t: any) => townPages.push(`${svc} ${t}`)));
       const localServices = services.slice(0, 4).map((svc: any) => primaryCity ? `${svc} ${primaryCity}` : svc);
@@ -1843,8 +1889,9 @@ async function runAuditPipeline(body: any): Promise<Response> {
       };
       const pickFor = (kind: string): string | null => {
         if (kind === "gbp_post") return nextFrom(intakeKw, localServices, oppKwPool, coreUnowned, strikingPool, seedPool, infoPool);
-        if (kind === "blog") return nextFrom(intakeKw, gapPool, coreUnowned, oppKwPool, strikingPool, infoPool, seedPool);
-        if (kind === "pillar") return nextFrom(intakeKw, oppKwPool, gapPool, coreUnowned, strikingPool, seedPool, infoPool);
+        if (kind === "blog") return nextFrom(intakeKw, questionPool, gapPool, coreUnowned, oppKwPool, strikingPool, infoPool, seedPool);
+        if (kind === "pillar") return nextFrom(intakeKw, oppKwPool, gapPool, coreUnowned, questionPool, strikingPool, seedPool, infoPool);
+        if (kind === "faq") return nextFrom(intakeKw, questionPool, coreUnowned, oppKwPool, gapPool, strikingPool, seedPool, infoPool);
         if (kind === "landing") return nextFrom(intakeLanding, townPages, coreUnowned, strikingPool, seedPool);
         return nextFrom(intakeKw, coreUnowned, oppKwPool, gapPool, strikingPool, seedPool, infoPool);
       };
