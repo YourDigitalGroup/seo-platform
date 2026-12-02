@@ -9,7 +9,8 @@
 //               (topics for every planned content deliverable + freshly
 //               written fixes) for each active client, or the listed ones.
 //    · { "mode": "draft-backlog", "limit"?: 4 } — (1.6: spare slots shorten GBP
-//      posts over 1,500 characters) — writes drafts for topics
+//      posts over 1,500 characters; 1.7: then restructure UNAPPROVED drafts
+//      whose sections don't open with a direct answer) — writes drafts for topics
 //               that have none yet (oldest campaign month first), a few per
 //               run; pg_cron repeats it until the backlog is empty.
 //    · weekly → { "mode": "weekly-reports" } rebuilds the client progress
@@ -51,7 +52,7 @@ const json = (b: unknown, s = 200) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 
 const FRESH_HOURS = 20;
-const SCHED_VERSION = "1.6.0";   // echoed in every response so a stale deploy is self-evident
+const SCHED_VERSION = "1.7.0";   // echoed in every response so a stale deploy is self-evident
 const STALE_JOB_MIN = 30;        // a background audit never legitimately runs this long
 const MAX_RATE_RETRIES = 4;
 
@@ -67,6 +68,34 @@ function isServiceRole(req: Request): boolean {
     const claims = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "=")));
     return claims?.role === "service_role";
   } catch { return false; }
+}
+
+// Same rule as the console's content score: each markdown H2/H3 section
+// should open with prose (not a list / table / image / quote) of 15+ words,
+// a first sentence of at most 45 words, and no throat-clearing lead-in.
+const SECTION_TAG = "[section-answers]";
+const SECTION_REWRITE = "Restructure this piece so EVERY H2/H3 section opens with 1-2 sentences (25-60 words) that directly answer what its heading asks, " +
+  "complete and understandable on their own. Phrase headings the way a customer would ask where natural. Keep all facts, any [CLIENT TO CONFIRM] tokens, " +
+  "the FAQ, links, photos and the deliverable header block; change as little else as possible.";
+function sectionAnswers(md: string): { total: number; good: number } {
+  const lines = String(md || "").split(/\r?\n/);
+  const out = { total: 0, good: 0 };
+  const LEADIN = /^(when it comes to|let'?s (take a )?look|in this (section|article|post)|now that|as (we|you) (can see|mentioned)|before we|there are (many|several|a few) (things|factors|reasons))/i;
+  for (let i = 0; i < lines.length; i++) {
+    if (!/^#{2,3}\s+\S/.test(lines[i])) continue;
+    let j = i + 1; while (j < lines.length && !lines[j].trim()) j++;
+    if (j >= lines.length || /^#{1,6}\s/.test(lines[j])) continue;
+    out.total++;
+    const block: string[] = []; while (j < lines.length && lines[j].trim() && !/^#{1,6}\s/.test(lines[j])) { block.push(lines[j].trim()); j++; }
+    const first = block[0] || "";
+    const structural = /^([-*+\u2022]\s|\d+[.)]\s|\||>|!\[)/.test(first);
+    const para = block.join(" ").replace(/\*\*|__|\*|_|`/g, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
+    const wc = (para.match(/[A-Za-z0-9\u2019']+/g) || []).length;
+    const s1 = para.split(/(?<=[.!?])\s+/)[0] || "";
+    const s1w = (s1.match(/[A-Za-z0-9\u2019']+/g) || []).length;
+    if (!structural && wc >= 15 && s1w <= 45 && !LEADIN.test(para)) out.good++;
+  }
+  return out;
 }
 
 Deno.serve(async (req) => {
@@ -206,6 +235,32 @@ Deno.serve(async (req) => {
         long.slice(0, n - batch.length).forEach((id) => batch.push({ id, instruction:
           "Shorten this Google Business Profile post to under 1,400 characters including spaces. Keep the main point, the business name, the location and exactly one call to action. Plain text only." }));
       }
+      // Spare slots after that: UNAPPROVED long-form drafts whose sections
+      // don't open with a direct answer (the content score's "Sections open
+      // with a direct answer" check: fewer than 80% of H2/H3 sections pass)
+      // get a restructuring rewrite. Approved copy is never touched. Each
+      // draft is tried once — the instruction is tagged, and a draft whose
+      // last instruction carries the tag is skipped from then on.
+      let sectionBacklog = 0;
+      if (batch.length < n && pkIds.length) {
+        const { data: lt } = await supa.from("content_topics").select("id, created_at").in("package_id", pkIds)
+          .in("kind", ["blog", "pillar", "landing", "service"]).eq("status", "drafted").order("created_at", { ascending: true }).limit(3000);
+        const lIds = (lt || []).map((t: any) => t.id);
+        const weak: string[] = [];
+        for (let i = 0; i < lIds.length; i += 150) {
+          const { data: dr } = await supa.from("content_drafts").select("topic_id, body, approved, last_instruction").in("topic_id", lIds.slice(i, i + 150));
+          const byT = new Map<string, any>(); (dr || []).forEach((d: any) => byT.set(d.topic_id, d));
+          lIds.slice(i, i + 150).forEach((id: string) => {
+            const d = byT.get(id);
+            if (!d || d.approved || !String(d.body || "").trim()) return;
+            if (String(d.last_instruction || "").startsWith(SECTION_TAG)) return;
+            const sec = sectionAnswers(String(d.body));
+            if (sec.total && sec.good < Math.ceil(sec.total * 0.8)) weak.push(id);
+          });
+        }
+        sectionBacklog = weak.length;
+        weak.slice(0, n - batch.length).forEach((id) => batch.push({ id, instruction: SECTION_TAG + " " + SECTION_REWRITE }));
+      }
       const res = { ok: 0, failed: 0 };
       const work = (async () => {
         for (let i = 0; i < batch.length; i += 2) {
@@ -222,7 +277,7 @@ Deno.serve(async (req) => {
       })();
       const er0 = (globalThis as any).EdgeRuntime;
       if (er0?.waitUntil) er0.waitUntil(work); else await work;
-      return json({ ok: true, mode, version: SCHED_VERSION, drafting: batch.length, backlog: todo.length, gbp_over_limit: overLimit });
+      return json({ ok: true, mode, version: SCHED_VERSION, drafting: batch.length, backlog: todo.length, gbp_over_limit: overLimit, sections_to_restructure: sectionBacklog });
     }
 
     // Reap audit jobs whose worker was killed mid-run (no finally ever ran).
