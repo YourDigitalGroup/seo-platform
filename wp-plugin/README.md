@@ -120,6 +120,12 @@ WordPress site automatically — without ever touching the site's appearance.
 - **v1.15.1**: content sent with `status: "publish"` (targeted landing pages
   publish as soon as the deploy file is imported) also sends the "went live"
   ping, so the Trello note and the sitemap resubmission happen for them too.
+- **v1.16 — Honest dates**: re-importing a deploy file no longer touches posts
+  whose copy, status and schedule haven't changed, so WordPress' "last
+  modified" date only moves when the content really changes (Google's
+  guidance). Article / BlogPosting schema takes its `datePublished` /
+  `dateModified` from WordPress, never from the export, and each import's
+  per-piece schema replaces the previous one instead of piling up.
 
 ## What it cannot do (by design)
 - No theme, template, CSS, layout, menu, widget, or settings changes.

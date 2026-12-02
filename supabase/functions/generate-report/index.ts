@@ -39,7 +39,7 @@
 // ============================================================================
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const REPORT_VERSION = "2.3.0";
+const REPORT_VERSION = "2.4.0";
 const ENGINE_NAMES: Record<string, string> = {
   chatgpt: "ChatGPT", google_ai_overviews: "Google AI Overviews", google_ai_mode: "Google AI Mode",
   gemini: "Gemini", perplexity: "Perplexity", copilot: "Copilot", claude: "Claude", grok: "Grok",
@@ -223,6 +223,17 @@ Deno.serve(async (req) => {
       .map((a: any) => ({ date: a.run_at, queries: a.raw.gsc.queries || 0, clicks: a.raw.gsc.clicks || 0, impressions: a.raw.gsc.impressions || 0 }));
     const gscConnected = !!(gscNow && (gscNow.queries || 0) > 0);
     const gscIsQuerySample = gscNow === liveGsc && currentPull.length <= 25;
+    // AI Overviews / AI Mode clicks from Search Console's search-appearance
+    // breakdown (pull-gsc). Shown only once Google exposes them in the API —
+    // until then the section simply doesn't appear (never estimated).
+    let aiSearch: { clicks: number; impressions: number; types: string[]; start: string; end: string } | null = null;
+    try {
+      const { data: ap } = await supa.from("gsc_search_appearance").select("appearance, clicks, impressions, period_start, period_end")
+        .eq("client_id", client.id).eq("is_ai", true);
+      if (ap && ap.length) aiSearch = { clicks: ap.reduce((n: number, r: any) => n + Number(r.clicks || 0), 0),
+        impressions: ap.reduce((n: number, r: any) => n + Number(r.impressions || 0), 0),
+        types: ap.map((r: any) => String(r.appearance)), start: ap[0].period_start, end: ap[0].period_end };
+    } catch (_) { /* table not migrated yet */ }
 
     // ── 5. Rank movements (Ahrefs rank tracking — labeled as such) ───────────
     const { data: currentKws } = await supa.from("keywords").select("keyword, position, volume").eq("audit_id", pkg.audit_id);
@@ -403,7 +414,7 @@ Deno.serve(async (req) => {
       baselineLocked, yoyAudit, business: raw.business || {},
       currentAudit, baseline, lastPrior, gradeRows,
       pushedFixes: pushedFixes || [], gatedDrafts, gatedCount,
-      gscConnected, gscNow, gscPrior, gscBase, gscTrend, gscIsQuerySample,
+      gscConnected, gscNow, gscPrior, gscBase, gscTrend, gscIsQuerySample, aiSearch,
       improvements, newlyRanking, deepMoves,
       aeoRaw, brandRadar, radarTrend, aeoReadyPass, aeoReadyTotal, aiLatest, aiState,
       publishedByKind, cumulativeFixes, schemaTypes, passNow, passBase, clNowCount: clNow.length,
@@ -522,7 +533,7 @@ function renderHTML(d: any): string {
   const { brand, clientName, market, reportDate, baselineDate, lastPriorDate,
     programMonth, phase, state, isFirstCycle, programDays, windowOK,
     yoyAudit, business, currentAudit, baseline, lastPrior, gradeRows,
-    pushedFixes, gatedDrafts, gatedCount, gscConnected, gscNow, gscPrior, gscTrend, gscIsQuerySample,
+    pushedFixes, gatedDrafts, gatedCount, gscConnected, gscNow, gscPrior, gscTrend, gscIsQuerySample, aiSearch,
     improvements, newlyRanking, deepMoves, brandRadar, radarTrend, aeoReadyPass, aeoReadyTotal, aiLatest, aiState,
     publishedByKind, cumulativeFixes, schemaTypes, passNow, passBase, clNowCount,
     nextActions, learnedFixed, gateRejects, roadmap, regressions } = d;
@@ -644,6 +655,12 @@ function renderHTML(d: any): string {
       ${gscTrend.length > 1 ? `<h4>Trend across cycles</h4><table><thead><tr><th>Audit date</th><th class="num">Queries</th><th class="num">Impressions</th><th class="num">Clicks</th></tr></thead><tbody>
         ${gscTrend.slice(-6).map((t: any) => `<tr><td>${esc(fmtDate(t.date))}</td><td class="num">${num(t.queries)}</td><td class="num">${num(t.impressions)}</td><td class="num">${num(t.clicks)}</td></tr>`).join("")}
       </tbody></table>` : ""}
+      ${aiSearch ? `<h4>Google AI Overviews &amp; AI Mode <span class="tag tag-measured">measured</span></h4>
+        <div class="grid grid-3">
+          <div class="card"><div class="label">AI impressions (90d)</div><div class="value">${num(aiSearch.impressions)}</div><div class="sub">times the site was shown inside Google's AI answers</div></div>
+          <div class="card"><div class="label">AI clicks (90d)</div><div class="value">${num(aiSearch.clicks)}</div><div class="sub">visits from those AI answers</div></div>
+          <div class="card"><div class="label">AI click-through rate</div><div class="value">${aiSearch.impressions ? (aiSearch.clicks / aiSearch.impressions * 100).toFixed(1) + "%" : "—"}</div><div class="sub">clicks ÷ impressions</div></div>
+        </div>` : ""}
       ${(gscNow.striking || 0) > 0 ? `<p><strong>${num(gscNow.striking)}</strong> queries sit in striking distance (positions 4–20) — the next-cycle work targets these first.</p>` : ""}
       ${deepMoves.length ? `<h4>Early position movement (positions 20–100)</h4><p>Movement here precedes page-one visibility and is missed by "ranking keyword" counts:</p>
         <table><thead><tr><th>Term</th><th class="num">Was</th><th class="num">Now</th></tr></thead><tbody>

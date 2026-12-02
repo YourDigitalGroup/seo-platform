@@ -1058,7 +1058,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in →</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.44.0</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.45.0</div>
   </div>
   </div>
 </div>
@@ -1146,7 +1146,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.44.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.45.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1194,7 +1194,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.44.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.45.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1235,6 +1235,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
           <li>Add the target keywords and targeted landing pages, then the <b>Local Listing Optimization</b> citation pack and LLO sync.</li>
           <li>Add any <b>Client notes</b> the team should know, then click <b>Generate package →</b>. That one button runs the audit, writes the fixes and drafts the content — everything on the other tabs comes from it — and hands the package to the SEO/AEO specialist on Trello automatically (Sarah unless the client has its own strategist).</li>
           <li>In Platform Access, connect what you have: the WordPress key (from the client site's connector plugin — see tab ④), Search Console, Business Profile.</li>
+          <li>In the client's <b>Search Console → Settings</b>, confirm the site is included in <b>Search generative AI features</b> (AI Overviews and AI Mode) — pages left out there can't be linked from Google's AI answers. The audit's "Key pages eligible for AI answers" check covers the rest (noindex / snippet blocks on the site).</li>
         </ol>
       </div>
       <div class="intake">
@@ -1357,7 +1358,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.44.0 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.45.0 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1375,7 +1376,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.44.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.45.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1438,7 +1439,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.44.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.45.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -4430,9 +4431,25 @@ async function renderOpportunities(){
         </div></div>`;
     }
   }catch(e){ console.warn('baseline', e); }
+  // Google AI Overviews / AI Mode clicks (Search Console search-appearance
+  // breakdown, pull-gsc). Until Google exposes them in the API, say where to
+  // look instead of showing nothing.
+  let aiHtml='';
+  try{
+    const {data:ap}=await sb.from('gsc_search_appearance').select('appearance,is_ai,clicks,impressions,period_end').eq('client_id',activeClient.id);
+    if(ap&&ap.length){
+      const ai=ap.filter(r=>r.is_ai);
+      if(ai.length){
+        const c=ai.reduce((n,r)=>n+Number(r.clicks||0),0), im=ai.reduce((n,r)=>n+Number(r.impressions||0),0);
+        aiHtml=`<div class="opp-stat"><span class="opp-lab">Google AI Overviews &amp; AI Mode (90 days)</span><span class="opp-val">${num0(c)} clicks <small>· ${num0(im)} impressions · ${im?(c/im*100).toFixed(1)+'% CTR':'—'}</small></span></div>`;
+      } else {
+        aiHtml=`<div class="opp-stat"><span class="opp-lab">Google AI Overviews &amp; AI Mode</span><span class="opp-val"><small>Not in Google's API yet — see Search Console → Generative AI report. Picked up automatically once Google adds it.</small></span></div>`;
+      }
+    }
+  }catch(e){}
   el.innerHTML = `<div class="opp-wrap">
     ${blHtml}
-    <div class="opp-head">${authLine}${trafLine}</div>
+    <div class="opp-head">${authLine}${trafLine}${aiHtml}</div>
     ${oppTable}
     ${qTable}
     ${kwTable}
@@ -7288,7 +7305,10 @@ function contentSchema(t, d, bodyMd, when){
   const author=owner?{'@type':'Person','@id':site+'/#owner',name:owner}:{'@type':'Organization','@id':bizId,name:c.name||''};
   if(t.kind==='blog'||t.kind==='pillar'){
     out.push({'@context':'https://schema.org','@type':t.kind==='blog'?'BlogPosting':'Article',headline,
-      ...(d.seo_desc?{description:d.seo_desc}:{}), ...(when?{datePublished:when, dateModified:when}:{}),
+      // no dates here: the CMS fills datePublished / dateModified from the
+      // page's real publish and last-edit dates (connector 1.16+), so a new
+      // export never makes the page look freshly modified
+      ...(d.seo_desc?{description:d.seo_desc}:{}),
       author, publisher:{'@id':bizId}, mainEntityOfPage:url, ...(t.image?{image:t.image}:{}),
       ...(t.keyword&&t.keyword!=='(manual)'?{keywords:t.keyword}:{})});
   }

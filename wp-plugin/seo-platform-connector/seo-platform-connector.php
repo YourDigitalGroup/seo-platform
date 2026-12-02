@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Your Digital Group SEO Connector
  * Description: Securely receives SEO metadata, JSON-LD schema, and content from your agency's SEO platform — one item at a time via REST, or everything at once via a deploy-package file (Settings → SEO Platform → Import package). SEO-focused — it never changes your theme, layout, menus or visual settings; its only visible additions are optional (footer business address, an About box under platform-written posts) and switchable under Settings → SEO Platform. Unapproved content arrives as drafts; approved content publishes on its schedule.
- * Version: 1.15.1
+ * Version: 1.16.0
  * Author: Your Digital Group
  * License: GPL-2.0+
  * Requires at least: 5.0
@@ -38,7 +38,7 @@ if (!defined('WP_HTTP_BLOCK_EXTERNAL')) define('WP_HTTP_BLOCK_EXTERNAL', false);
 
 define('SEOP_NS', 'seo-platform/v1');
 define('SEOP_KEY_OPT', 'seoplatform_api_key');
-define('SEOP_VERSION', '1.15.1');
+define('SEOP_VERSION', '1.16.0');
 // v1.2: built-in AI auto-fix (fills MISSING SEO titles/descriptions and image
 // alts site-wide using the Anthropic API; never overwrites existing values).
 define('SEOP_OPT_AI_KEY',    'seoplatform_anthropic_key');
@@ -273,6 +273,18 @@ function seop_localize_images($content, $title = '') {
     return $content;
 }
 
+/* v1.16: Article / BlogPosting dates always come from WordPress — the real
+ * publish date and the real last-modified date (which, since 1.16, only moves
+ * when the copy changes) — never from the export file. */
+function seop_schema_real_dates($blob, $pid) {
+    $d = json_decode((string) $blob, true);
+    if (!is_array($d) || !in_array($d['@type'] ?? '', ['Article', 'BlogPosting', 'NewsArticle'], true)) return $blob;
+    if (get_post_status($pid) !== 'publish') { unset($d['datePublished'], $d['dateModified']); return wp_json_encode($d); }
+    $d['datePublished'] = get_the_date('c', $pid);
+    $d['dateModified']  = get_the_modified_date('c', $pid);
+    return wp_json_encode($d);
+}
+
 /* Create/update a content item. status: draft (default) | publish | future(+date). */
 function seop_upsert_content($p) {
     $title   = isset($p['title']) ? sanitize_text_field($p['title']) : '';
@@ -281,6 +293,11 @@ function seop_upsert_content($p) {
     // makes two, which fails the audit's single-H1 check on every imported
     // page — demote body H1s to H2 so imports can't regress the on-page score.
     $content = preg_replace('/<(\/?)h1\b/i', '<$1h2', $content);
+    // v1.16: fingerprint of the copy AS SENT (before photos are localized), so
+    // a re-import of unchanged copy can leave the post alone.
+    $content_hash = md5(wp_json_encode([
+        (string) ($p['title'] ?? ''), (string) ($p['content'] ?? ''), (string) ($p['excerpt'] ?? ''), (string) ($p['slug'] ?? ''),
+    ]));
     // v1.14: photos placed in the platform's editor arrive hosted on the
     // platform — copy them into this site's media library and point the copy
     // at the local files, so live pages never hotlink the platform.
@@ -304,7 +321,7 @@ function seop_upsert_content($p) {
         $data['post_date']     = get_date_from_gmt($data['post_date_gmt']);
     }
     $existing = seop_find_by_external($external);
-    $kept_live = false;
+    $kept_live = false; $unchanged = false;
     $was_live = $existing && get_post_status($existing) === 'publish';
     if ($existing) {
         // Never demote content a human already published or scheduled: a
@@ -319,6 +336,14 @@ function seop_upsert_content($p) {
         if (($cur === 'publish' && $status !== 'publish') || ($cur === 'future' && $status === 'draft')) {
             $id = $existing;
             $kept_live = true;
+        } elseif (get_post_meta($existing, '_seoplatform_content_hash', true) === $content_hash && $cur === $status
+                  && ($status !== 'future' || get_post_field('post_date_gmt', $existing) === ($data['post_date_gmt'] ?? ''))) {
+            // v1.16: same copy, same status, same schedule — don't touch the
+            // post. wp_update_post() would stamp a new "last modified" date on
+            // every import, and Google asks that a page's date only change
+            // when its content substantially changes.
+            $id = $existing;
+            $unchanged = true;
         } else {
             $data['post_status'] = $status;
             $data['ID'] = $existing; $id = wp_update_post(wp_slash($data), true);
@@ -327,6 +352,7 @@ function seop_upsert_content($p) {
     else           { $id = wp_insert_post(wp_slash($data), true); }
     if (is_wp_error($id)) return $id;
     if ($external) update_post_meta($id, '_seoplatform_external_id', $external);
+    if (!$kept_live) update_post_meta($id, '_seoplatform_content_hash', $content_hash);
     // v1.15.1: a piece published straight from the import (targeted landing
     // pages go live right away) gets the same "went live" ping as a scheduled
     // post — WordPress fired its status hook before the external id was saved.
@@ -355,11 +381,25 @@ function seop_upsert_content($p) {
     if (!empty($p['schema']) && is_array($p['schema'])) {
         $list = get_post_meta($id, '_seoplatform_schema_list', true);
         $list = is_array($list) ? $list : [];
+        // v1.16: the piece's schema REPLACES what the previous import added
+        // (it used to pile up — one Article node per export, each with
+        // different dates). Before 1.16 those keys weren't tracked: drop the
+        // piece-only types (Article / BlogPosting / HowTo) instead.
+        $prev = get_post_meta($id, '_seoplatform_piece_schema_keys', true);
+        if (is_array($prev)) { foreach ($prev as $k) unset($list[$k]); }
+        else {
+            foreach ($list as $k => $blob) {
+                $d = json_decode((string) $blob, true);
+                if (is_array($d) && in_array($d['@type'] ?? '', ['Article', 'BlogPosting', 'HowTo'], true)) unset($list[$k]);
+            }
+        }
+        $keys = [];
         foreach (array_slice($p['schema'], 0, 6) as $node) {
             $j = seop_jsonld_safe($node);
-            if ($j !== '') $list[md5($j)] = wp_slash($j);
+            if ($j !== '') { $list[md5($j)] = wp_slash($j); $keys[] = md5($j); }
         }
         update_post_meta($id, '_seoplatform_schema_list', $list);
+        update_post_meta($id, '_seoplatform_piece_schema_keys', $keys);
     }
     return ['ok' => true, 'post_id' => $id, 'status' => $kept_live ? get_post_status($id) : $status,
         'kept_live_copy' => $kept_live, 'was_live' => (bool) $was_live,
@@ -445,7 +485,7 @@ add_action('wp_head', function () {
     $legacy = seop_jsonld_safe(get_post_meta($pid, '_seoplatform_schema', true));
     if ($legacy !== '') echo "\n<script type=\"application/ld+json\">" . $legacy . "</script>\n";
     foreach ((array) get_post_meta($pid, '_seoplatform_schema_list', true) as $blob) {
-        $safe = seop_jsonld_safe($blob);
+        $safe = seop_jsonld_safe(seop_schema_real_dates($blob, $pid));
         if ($safe !== '') echo "\n<script type=\"application/ld+json\">" . $safe . "</script>\n";
     }
     $og = get_post_meta($pid, '_seoplatform_og_tags', true);

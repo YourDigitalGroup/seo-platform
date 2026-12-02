@@ -393,6 +393,30 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Search-appearance breakdown (90 days): rich results, video, review
+    // snippets… and AI Overviews / AI Mode once Google exposes them in the
+    // API (they are in the Search Console UI's generative AI report). Rows
+    // whose appearance name looks AI-related are flagged is_ai. Never fatal.
+    let appearanceRows: any[] = [];
+    try {
+      const apRes = await fetch(`${WMT}/sites/${encodeURIComponent(match)}/searchAnalytics/query`, {
+        method: "POST", headers: { ...authH, "Content-Type": "application/json" },
+        body: JSON.stringify({ startDate: start, endDate: end, type: "web", dimensions: ["searchAppearance"], rowLimit: 100 }),
+        signal: AbortSignal.timeout(25000),
+      });
+      const apJson = await apRes.json().catch(() => ({}));
+      if (apRes.ok) {
+        appearanceRows = (apJson.rows ?? []).filter((r: any) => r.keys?.[0]).map((r: any) => ({
+          client_id: client.id, appearance: String(r.keys[0]).slice(0, 120),
+          is_ai: /(^|_)(AI|GENERATIVE|SGE|GEMINI)(_|$)|AI_?OVERVIEW|AI_?MODE/i.test(String(r.keys[0])),
+          clicks: Number(r.clicks || 0), impressions: Number(r.impressions || 0), ctr: r.ctr ?? null, position: r.position ?? null,
+          period_start: start, period_end: end, pulled_at: new Date().toISOString(),
+        }));
+        await supa.from("gsc_search_appearance").delete().eq("client_id", client.id);
+        if (appearanceRows.length) await supa.from("gsc_search_appearance").insert(appearanceRows);
+      }
+    } catch (e) { console.warn("pull-gsc searchAppearance", String(e).slice(0, 200)); }
+
     // Store a fresh snapshot
     await supa.from("gsc_queries").delete().eq("client_id", client.id);
     if (rows.length) {
@@ -444,7 +468,8 @@ Deno.serve(async (req) => {
       page_impressions:pageRows.reduce((n:number,r:any)=>n+r.impressions,0),
       pages_90d_count:page90Rows.length,targeted_pages_checked:directPages.length,
       targeted_pages_found:directPages.filter(x=>x.lookup_status==="matched").length,
-      targeted_lookup_warnings:targetLookupWarnings });
+      targeted_lookup_warnings:targetLookupWarnings,
+      search_appearance:appearanceRows.map((r:any)=>({appearance:r.appearance,is_ai:r.is_ai,clicks:r.clicks,impressions:r.impressions})) });
   } catch (e) {
     console.error("pull-gsc fatal", e);
     return json({ error: "unhandled", detail: String(e) }, 500);

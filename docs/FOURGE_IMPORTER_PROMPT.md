@@ -92,6 +92,12 @@ the agency uploads ONE file regardless of which CMS the client runs.
   // 7) Content. THE KEY BEHAVIOR:
   //    status "schedule" + ISO date → create the page/post and publish it
   //      automatically at that time (if the date is past, publish ~now).
+  //    DATES: re-importing an item whose title/body/slug/status/schedule are
+  //      unchanged must NOT touch it (no new "last modified" date). Fill the
+  //      per-piece Article/BlogPosting schema's datePublished/dateModified from
+  //      the CMS's real publish date and last substantive edit — the export
+  //      leaves them out on purpose. Each import's per-piece schema REPLACES
+  //      the previous import's, never appends.
   //    status "publish" → create it and publish IMMEDIATELY (targeted landing
   //      pages; schedule is null). Never un-publish or re-date a live page.
   //    status "draft" → create unpublished, for human review.
