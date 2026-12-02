@@ -88,11 +88,11 @@ function sectionAnswers(md: string): { total: number; good: number } {
     out.total++;
     const block: string[] = []; while (j < lines.length && lines[j].trim() && !/^#{1,6}\s/.test(lines[j])) { block.push(lines[j].trim()); j++; }
     const first = block[0] || "";
-    const structural = /^([-*+\u2022]\s|\d+[.)]\s|\||>|!\[)/.test(first);
+    const structural = /^([-*+•]\s|\d+[.)]\s|\||>|!\[)/.test(first);
     const para = block.join(" ").replace(/\*\*|__|\*|_|`/g, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
-    const wc = (para.match(/[A-Za-z0-9\u2019']+/g) || []).length;
+    const wc = (para.match(/[A-Za-z0-9’']+/g) || []).length;
     const s1 = para.split(/(?<=[.!?])\s+/)[0] || "";
-    const s1w = (s1.match(/[A-Za-z0-9\u2019']+/g) || []).length;
+    const s1w = (s1.match(/[A-Za-z0-9’']+/g) || []).length;
     if (!structural && wc >= 15 && s1w <= 45 && !LEADIN.test(para)) out.good++;
   }
   return out;
