@@ -89,7 +89,11 @@ function buildPrompt(kind: string, title: string, keyword: string, biz: string, 
     `   Never write bracketed placeholders for contact details like [phone number]; write "call us or use our contact form" instead.\n` +
     `2. ANSWER-FIRST: open with a 40–60 word direct, self-contained answer an AI assistant could quote in isolation. Name the business and its city in it.\n` +
     `3. NO AGENCY BOILERPLATE: never use "we're your neighbors", "not a distant call center", "no jargon, no runaround", "enterprise-grade", "small issues never become major outages", or similar stock phrases.\n` +
-    `4. Use the target keyword naturally — never stuff it. Clean Markdown, ONE H1, logical H2/H3s. No commentary or preamble.\n\n` +
+    `4. Use the target keyword naturally — never stuff it. Clean Markdown, ONE H1, logical H2/H3s. No commentary or preamble.\n` +
+    `5. EVERY SECTION ANSWERS ITS OWN QUESTION: Google's AI answers quote short excerpts of individual sections, so a buried point can't be quoted. ` +
+    `Phrase H2/H3 headings the way a customer would ask (questions where natural), and open EVERY section with 1–2 sentences (25–60 words) that directly ` +
+    `answer what the heading raises — complete and understandable on their own, without the rest of the page. Never open a section with a list, a table, ` +
+    `or a lead-in like "When it comes to…" / "Let's look at…"; put the supporting detail after the answer.\n\n` +
     `DELIVERABLE HEADER — begin the output with exactly this block, one line each, then a blank line, then the content:\n` +
     `SLUG: /<lowercase-hyphenated-url-slug>\n` +
     `TITLE TAG: <50-60 char title tag>\n` +

@@ -822,6 +822,15 @@ footer .fbadges{display:flex;gap:18px}
 .opp-lab{ font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--s-mut); font-weight: 600; margin-bottom: 4px; }
 .opp-val{ font-size: 14px; font-weight: 700; color: var(--s-ink); }
 .opp-val small{ font-weight: 500; color: var(--s-mut); font-size: 12px; }
+.bl-wrap{ margin: 4px 0 12px; padding: 10px 12px; border: 1px solid var(--s-div); border-radius: 10px; background: var(--s-card); }
+.bl-head{ font-size: 12px; font-weight: 800; color: var(--s-ink); margin-bottom: 6px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.bl-head small{ font-weight: 500; color: var(--s-mut); }
+.bl-grid{ display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.bl-cell{ display: flex; flex-direction: column; }
+.bl-lab{ font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; color: var(--s-mut); }
+.bl-val{ font-size: 13.5px; font-weight: 700; color: var(--s-ink); }
+.bl-d{ font-size: 11.5px; font-weight: 800; margin-left: 4px; }
+.bl-d.up{ color: var(--green-deep, #2e8b57); } .bl-d.down{ color: var(--high, #c8423b); } .bl-d.flat{ color: var(--s-mut); }
 .opp-sub{ font-size: 12px; font-weight: 600; color: var(--s-ink); margin: 14px 0 6px; }
 .opp-tbl{ width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .opp-tbl th{ text-align: left; padding: 6px 8px; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--s-mut); font-weight: 600; border-bottom: 1px solid var(--s-border); background: var(--s-sunk); }
@@ -1049,7 +1058,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in →</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.43.2</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.44.0</div>
   </div>
   </div>
 </div>
@@ -1137,7 +1146,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.43.2</span>
+        <span>44i, Inc. · Internal Ops Console · V5.44.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1185,7 +1194,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.43.2</span>
+        <span>44i, Inc. · Internal Ops Console · V5.44.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1348,7 +1357,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.43.2 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.44.0 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1366,7 +1375,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.43.2</span>
+      <span>44i, Inc. · Internal Ops Console · V5.44.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1429,7 +1438,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.43.2</span>
+      <span>44i, Inc. · Internal Ops Console · V5.44.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -3442,6 +3451,31 @@ function genBody(t){
     `[CTA — book an inspection / request a quote, linking to the booking page.]`;
 }
 // ── Rank-Math-style on-page Content Score: grade a draft against its focus keyword ──
+// Each markdown H2/H3 section: does it open with a direct answer? The first
+// block under the heading must be prose (not a list / table / image / quote),
+// at least 15 words, with a first sentence short enough to quote (≤45 words)
+// and no throat-clearing lead-in.
+function sectionAnswers(md){
+  const lines=String(md||'').split(/\r?\n/);
+  const out={total:0, good:0, weak:[]};
+  const LEADIN=/^(when it comes to|let'?s (take a )?look|in this (section|article|post)|now that|as (we|you) (can see|mentioned)|before we|there are (many|several|a few) (things|factors|reasons))/i;
+  for(let i=0;i<lines.length;i++){
+    const m=lines[i].match(/^#{2,3}\s+(.+?)\s*#*\s*$/); if(!m) continue;
+    let j=i+1; while(j<lines.length&&!lines[j].trim()) j++;
+    if(j>=lines.length||/^#{1,6}\s/.test(lines[j])) continue;   // empty section / nested heading: not scored
+    out.total++;
+    const block=[]; while(j<lines.length&&lines[j].trim()&&!/^#{1,6}\s/.test(lines[j])){ block.push(lines[j].trim()); j++; }
+    const first=block[0]||'';
+    const structural=/^([-*+•]\s|\d+[.)]\s|\||>|!\[)/.test(first);
+    const para=block.join(' ').replace(/\*\*|__|\*|_|`/g,'').replace(/\[([^\]]+)\]\([^)]*\)/g,'$1');
+    const wc=(para.match(/[A-Za-z0-9’']+/g)||[]).length;
+    const s1=(para.split(/(?<=[.!?])\s+/)[0]||'');
+    const s1w=(s1.match(/[A-Za-z0-9’']+/g)||[]).length;
+    if(!structural&&wc>=15&&s1w<=45&&!LEADIN.test(para)) out.good++;
+    else out.weak.push(m[1].replace(/\*\*/g,''));
+  }
+  return out;
+}
 function scoreContent(body, keyword, title, kind){
   body=String(body||'').replace(/!\[[^\]]*\]\([^)]*\)/g,' ').replace(/<img\b[^>]*>/gi,' '); keyword=(keyword||'').trim(); title=title||'';
   const text=body.replace(/<[^>]+>/g,' ').replace(/[#*_>`]/g,' ');
@@ -3470,6 +3504,16 @@ function scoreContent(body, keyword, title, kind){
     add(headings.length>=2,`Subheadings (${headings.length})`,8,'Add 2+ H2/H3 subheadings.');
     add(hasList,'Has a list',6,'Add a bulleted or numbered list.');
     add(hasLink,'Has a link',8,'Add an internal or external link.');
+  }
+  if(longform){
+    // Google's AI answers quote individual sections: each H2/H3 should open
+    // with a short, self-contained answer (not a list, table or lead-in).
+    const sec=sectionAnswers(body);
+    if(sec.total){
+      const ok=sec.good>=Math.ceil(sec.total*0.8);
+      add(ok,`Sections open with a direct answer (${sec.good}/${sec.total})`,12,
+        `Start each section with 1–2 sentences that answer its heading on their own${sec.weak.length?` — fix: ${sec.weak.slice(0,3).map(h=>'“'+esc(h.slice(0,48))+'”').join(', ')}${sec.weak.length>3?'…':''}`:''}.`);
+    }
   }
   add(avgSent>0&&avgSent<=24,`Readability ~${avgSent} words/sentence`,8,'Shorten sentences (≤24 words avg).');
   add(title.length>=25&&title.length<=62,`Title length ${title.length} chars`,6,'Aim for 25–62 characters.');
@@ -4339,9 +4383,58 @@ async function renderOpportunities(){
         <td>${k.is_opportunity?'<span class="opp-pill warn">Quick win</span>':''}</td>
       </tr>`).join('')}
     </tbody></table>` : '';
+  // Question gaps: real buyer questions people search that the site doesn't
+  // answer yet — the topic planner writes them as blog / FAQ pieces.
+  const qg=Array.isArray(raw.questionGaps)?raw.questionGaps:[];
+  const qTable = qg.length ? `
+    <div class="opp-sub">Question gaps: buyer questions people search that the site doesn't answer yet</div>
+    <table class="opp-tbl"><thead><tr><th>Question</th><th>Monthly searches</th><th>Difficulty</th></tr></thead><tbody>
+      ${qg.slice(0,12).map(q=>`<tr>
+        <td>${esc(q.keyword)}</td>
+        <td class="num">${num0(q.volume)}</td>
+        <td class="num">${q.difficulty!=null?esc(String(q.difficulty)):'—'}</td>
+      </tr>`).join('')}
+    </tbody></table>` : '';
+  // Before / after: the latest ranking baseline (e.g. "Before Dec 2026 core
+  // update", ranking_baselines.sql) against this audit and the latest
+  // verified Search Console pull.
+  let blHtml='';
+  try{
+    const [{data:bl},{data:gh}]=await Promise.all([
+      sb.from('ranking_baselines').select('*').eq('client_id',activeClient.id).order('captured_at',{ascending:false}).limit(1).maybeSingle(),
+      sb.from('gsc_pull_health').select('last_status,property_clicks,property_impressions,period_end').eq('client_id',activeClient.id).maybeSingle()]);
+    if(bl){
+      const A=PK.audit||{}, R=(PK.raw||{}), aeo=R.aeo||{};
+      const gOk=gh&&gh.last_status==='success';
+      const cell=(lab,was,now,higherIsBetter=true)=>{
+        if(was==null&&now==null) return '';
+        const w=was==null?null:Number(was), n=now==null?null:Number(now);
+        let d='';
+        if(w!=null&&n!=null&&!isNaN(w)&&!isNaN(n)){
+          const diff=n-w, cls=diff===0?'flat':((diff>0)===higherIsBetter?'up':'down');
+          d=`<span class="bl-d ${cls}">${diff>0?'+':''}${num0(Math.round(diff*10)/10)}</span>`;
+        }
+        return `<div class="bl-cell"><span class="bl-lab">${lab}</span><span class="bl-val">${w==null?'—':num0(w)} → ${n==null?'—':num0(n)}${d}</span></div>`;
+      };
+      const same=bl.audit_id&&A.id&&bl.audit_id===A.id;
+      blHtml=`<div class="bl-wrap"><div class="bl-head"><i class="fa-solid fa-flag-checkered"></i> Since “${esc(bl.label)}” <small>baseline ${new Date(bl.captured_at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}${same?' · no new audit since':''}</small></div>
+        <div class="bl-grid">
+          ${cell('Audit score',bl.score,A.score)}
+          ${cell('Top-3 keywords',bl.org_keywords_top3,A.org_keywords_top3)}
+          ${cell('Ranking keywords',bl.org_keywords,A.org_keywords)}
+          ${cell('Est. monthly traffic',bl.org_traffic,A.org_traffic)}
+          ${cell('GSC clicks (90 days)',bl.gsc_clicks_90d,gOk?gh.property_clicks:null)}
+          ${cell('GSC impressions (90 days)',bl.gsc_impressions_90d,gOk?gh.property_impressions:null)}
+          ${cell('AI Overviews cited',bl.ai_overview_captured,aeo.aiCaptured)}
+          ${cell('AEO score',bl.aeo_score,(R.scores||{}).aeoScore)}
+        </div></div>`;
+    }
+  }catch(e){ console.warn('baseline', e); }
   el.innerHTML = `<div class="opp-wrap">
+    ${blHtml}
     <div class="opp-head">${authLine}${trafLine}</div>
     ${oppTable}
+    ${qTable}
     ${kwTable}
   </div>`;
 }
