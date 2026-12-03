@@ -335,7 +335,7 @@ function eeatSignals(html: string, types: string[]){ const text=html.toLowerCase
 
 // Bump on EVERY behavior change. Returned in the response + notes so a stale
 // Supabase deployment is diagnosable in seconds instead of by symptom.
-const ENGINE_VERSION = "5.18.0";
+const ENGINE_VERSION = "5.18.1";
 
 /* Google Places weekday_text → the intake's compact hours format:
  * ["Monday: 8:00 AM – 5:00 PM", …] → "Mo-Fr 8:00 AM – 5:00 PM; Sa-Su Closed" */
@@ -746,10 +746,20 @@ async function runAuditPipeline(body: any): Promise<Response> {
       }
       const ourSet = new Set(ours.map((r: any) => rootOf(r.domain)));
       const gapTally = new Map<string, any>();
-      for (const c of competitors.slice(0, 2)) {
+      // Link sources: the two competitors closest to the client's own authority
+      // (local peers), not the biggest brands — a national bank's top linking
+      // domains are web platforms (CDNs, code hosts, browsers), not citations a
+      // local business can earn. Generic platforms are filtered out as well.
+      const clientDR = typeof domain_rating === "number" ? domain_rating : null;
+      const linkSources = clientDR == null ? competitors.slice(0, 2)
+        : [...competitors].filter((c: any) => c.domain_rating != null)
+            .sort((a: any, b: any) => Math.abs(a.domain_rating - clientDR) - Math.abs(b.domain_rating - clientDR)).slice(0, 2);
+      if (!linkSources.length) linkSources.push(...competitors.slice(0, 2));
+      const GENERIC_LINK = /(^|\.)((mozilla|github|githubusercontent|gitlab|cloudfront|cloudflare|akamai|fastly|vercel|netlify|herokuapp|wordpress|blogspot|blogger|squarespace|wix|weebly|godaddy|telegram|tinyurl|microsoft|live|office|adobe|apple|amazon|amazonaws|baidu|qq|yandex|naver|vk|tumblr|medium|archive|w3|wikimedia|wikidata|gravatar|feedburner|disqus|addthis|sharethis|doubleclick|googleusercontent|gstatic|bing|yahoo|duckduckgo|forbes|nytimes|cnn|bbc|wsj|businessinsider|huffpost)\.[a-z.]+|pages\.dev|t\.me|bit\.ly|ow\.ly)$/i;
+      for (const c of linkSources) {
         const crd = await ah("site-explorer/refdomains", { target: c.domain, date: today, mode: "subdomains", limit: String(LINKGAP_LIMIT), order_by: "domain_rating:desc", select: "domain,domain_rating" });
         for (const r of (crd?.refdomains ?? [])) {
-          const dm = rootOf(r?.domain); if (!dm || ourSet.has(dm) || dm === root || PLATFORM_DENYLIST.some((x) => dm.includes(x))) continue;
+          const dm = rootOf(r?.domain); if (!dm || ourSet.has(dm) || dm === root || PLATFORM_DENYLIST.some((x) => dm.includes(x)) || GENERIC_LINK.test(dm)) continue;
           const cur = gapTally.get(dm) || { domain: dm, dr: r.domain_rating ?? null, links_competitors: 0 };
           cur.links_competitors += 1; if (r.domain_rating != null) cur.dr = r.domain_rating;
           gapTally.set(dm, cur);
@@ -758,7 +768,7 @@ async function runAuditPipeline(body: any): Promise<Response> {
       linkGap.push(...[...gapTally.values()]
         .sort((a, b) => (b.links_competitors - a.links_competitors) || ((b.dr ?? 0) - (a.dr ?? 0)))
         .slice(0, LINKGAP_KEEP));
-      if (linkGap.length) note.push(`Link gap: ${linkGap.length} domains link to local competitors but not the client.`);
+      if (linkGap.length) note.push(`Link gap: ${linkGap.length} domains link to ${linkSources.map((c: any) => c.domain).join(" / ")} but not the client.`);
     }
 
     // ── 5. CLIENT TOP PAGES ───────────────────────────────────────────────────
