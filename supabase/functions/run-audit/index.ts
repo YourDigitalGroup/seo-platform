@@ -335,7 +335,7 @@ function eeatSignals(html: string, types: string[]){ const text=html.toLowerCase
 
 // Bump on EVERY behavior change. Returned in the response + notes so a stale
 // Supabase deployment is diagnosable in seconds instead of by symptom.
-const ENGINE_VERSION = "5.17.0";
+const ENGINE_VERSION = "5.18.0";
 
 /* Google Places weekday_text → the intake's compact hours format:
  * ["Monday: 8:00 AM – 5:00 PM", …] → "Mo-Fr 8:00 AM – 5:00 PM; Sa-Su Closed" */
@@ -652,13 +652,60 @@ async function runAuditPipeline(body: any): Promise<Response> {
         compTally.set(d, cur);
       }
     }
-    const competitors = [...compTally.values()]
+    const discovered = [...compTally.values()]
       .sort((a, b) => (b.hits - a.hits) || ((b.localPack ? 1 : 0) - (a.localPack ? 1 : 0)))
-      .slice(0, COMP_KEEP)
-      .map((c) => ({ domain: c.domain, domain_rating: c.dr, common_keywords: c.hits, total_keywords: null, overlap_pct: null, org_traffic: c.traffic, source: c.localPack ? "serp_local" : "serp", localPack: c.localPack }));
+      .map((c) => ({ domain: c.domain, domain_rating: c.dr, common_keywords: c.hits, total_keywords: null as number | null, overlap_pct: null as number | null, org_traffic: c.traffic, source: c.localPack ? "serp_local" : "serp", localPack: c.localPack }));
+
+    // (c2) KNOWN COMPETITORS from the client (intake "competitors": one name or
+    //      website per line / comma). They LEAD the competitor set — the client
+    //      knows who they lose business to; SERP discovery can surface national
+    //      brands instead. Websites are used as given; names are resolved with
+    //      one SERP lookup each ("<name> <state>"), taking the top organic
+    //      result whose domain contains the name's distinctive words. Unresolved
+    //      names are reported, never guessed.
+    const knownRaw = String(((client.intake || {}) as Record<string, string>).competitors || "")
+      .split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean).slice(0, 12);
+    const known: any[] = []; const unresolved: string[] = [];
+    if (knownRaw.length) {
+      const stateAbbr = (String(primaryCity || client.market || "").match(/,\s*([A-Z]{2})\b/) || [])[1] || "";
+      const GENERIC = new Set(["bank", "banks", "the", "of", "and", "co", "company", "inc", "llc", "national", "trust", "group", "services", "service", "financial", "a", "&"]);
+      for (const entry of knownRaw) {
+        let dom = "";
+        if (/^(https?:\/\/)?([a-z0-9-]+\.)+[a-z]{2,}(\/.*)?$/i.test(entry)) dom = rootOf(entry.toLowerCase());
+        else {
+          const words = entry.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(Boolean);
+          const key = words.filter((w) => !GENERIC.has(w));
+          const compact = words.join("");
+          const so = await ah("serp-overview/serp-overview", { keyword: `${entry} ${stateAbbr}`.trim(), country: COUNTRY, top_positions: "10", select: "position,type,url,domain_rating,traffic" });
+          let best = { d: "", score: 0 };
+          for (const p of (so?.positions ?? [])) {
+            const types = ([] as string[]).concat(p.type || []);
+            if (!types.includes("organic") || !p.url) continue;
+            const d = rootOf(p.url); if (!d || d === root || PLATFORM_DENYLIST.some((x) => d.includes(x))) continue;
+            const dc = d.split(".")[0].replace(/-/g, "");
+            const score = (dc === compact ? 10 : 0) + (compact.length > 4 && dc.includes(compact) ? 5 : 0) + key.filter((w) => w.length > 2 && dc.includes(w)).length * 2;
+            if (score > best.score) best = { d, score };
+          }
+          if (best.score >= 2) dom = best.d; else unresolved.push(entry);
+        }
+        if (!dom || dom === root || known.some((k) => k.domain === dom)) continue;
+        const seen = compTally.get(dom);
+        let dr: number | null = seen?.dr ?? null;
+        if (dr == null) { const r = await ah("site-explorer/domain-rating", { target: dom, date: today }); dr = r?.domain_rating?.domain_rating ?? null; }
+        known.push({ domain: dom, domain_rating: dr, common_keywords: seen?.hits ?? 0, total_keywords: null, overlap_pct: null,
+          org_traffic: seen?.traffic ?? null, source: "client", localPack: !!seen?.localPack, name: entry });
+      }
+      // the ones that also show up in the trade-area SERPs first: they're the live rivals
+      known.sort((a, b) => (b.common_keywords - a.common_keywords) || ((b.localPack ? 1 : 0) - (a.localPack ? 1 : 0)));
+      note.push(`Known competitors (from the client): ${known.length} of ${knownRaw.length} matched to websites${known.length ? ` (${known.map((k) => k.domain).join(", ")})` : ""}.` +
+        (unresolved.length ? ` Not matched — add their websites in Business Facts → Competitors: ${unresolved.join(", ")}.` : ""));
+    }
+    const competitors = known.length
+      ? [...known, ...discovered.filter((c) => c.localPack && !known.some((k) => k.domain === c.domain))].slice(0, Math.max(COMP_KEEP, known.length))
+      : discovered.slice(0, COMP_KEEP);
     if (!competitors.length) note.push("No local competitors surfaced for the trade-area terms — verify market/services.");
-    else note.push(`${competitors.length} LOCAL competitors identified from trade-area SERPs.`);
-    const serpLocal = competitors.filter((c) => c.localPack);
+    else if (!known.length) note.push(`${competitors.length} LOCAL competitors identified from trade-area SERPs.`);
+    const serpLocal = discovered.filter((c) => c.localPack).slice(0, COMP_KEEP);
     const serpSeed = localSeeds[0] || "";
 
     // (d) OPPORTUNITY + AUTHORITY — the real story for a low-authority local site:
@@ -1611,7 +1658,7 @@ async function runAuditPipeline(body: any): Promise<Response> {
     if (aErr || !audit) return json({ error: "failed to write audit", detail: aErr?.message, ahrefs_errors: errors }, 500);
     const audit_id = audit.id;
 
-    if (competitors.length) await supa.from("competitors").insert(competitors.map((c: any) => ({ audit_id, domain: c.domain, domain_rating: c.domain_rating, common_keywords: c.common_keywords, total_keywords: c.total_keywords, overlap_pct: c.overlap_pct, org_traffic: c.org_traffic, is_manual: c.source === "serp_local" })));
+    if (competitors.length) await supa.from("competitors").insert(competitors.map((c: any) => ({ audit_id, domain: c.domain, domain_rating: c.domain_rating, common_keywords: c.common_keywords, total_keywords: c.total_keywords, overlap_pct: c.overlap_pct, org_traffic: c.org_traffic, is_manual: c.source === "serp_local" || c.source === "client" })));
     if (compPages.length) {
       const { data: compRows } = await supa.from("competitors").select("id, domain").eq("audit_id", audit_id);
       const idByDomain: Record<string, string> = {}; (compRows ?? []).forEach((r: any) => { idByDomain[r.domain] = r.id; });
