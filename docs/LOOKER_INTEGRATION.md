@@ -78,13 +78,19 @@ review history. Clients must be linked to their Local Incite location
 
 ## Connection details (paste into both tools)
 
-Supabase → **Connect** (top bar) → Connection String → **Session pooler**.
+Supabase → **Connect** (top bar) → Connection String → **Transaction pooler**.
+
+Use the transaction pooler (port **6543**), not the session pooler (5432).
+Looker opens one connection per chart, and session mode holds each one for
+its whole life against a pool of 15, so long report pages fail with
+`(EMAXCONNSESSION) max clients reached in session mode`. Transaction mode
+only holds a slot while a query runs.
 
 | Field | Value |
 |---|---|
 | Connector | PostgreSQL (not MySQL) |
 | Host | the pooler host, e.g. `aws-0-us-east-2.pooler.supabase.com` |
-| Port | 5432 |
+| Port | 6543 (transaction pooler) |
 | Database | postgres |
 | Username | `looker_reader.<project-ref>`, where the project ref is Project Settings → General → Project ID |
 | Password | the looker_reader password |
@@ -92,6 +98,11 @@ Supabase → **Connect** (top bar) → Connection String → **Session pooler**.
 
 **Looker Studio:** Create → Data source → PostgreSQL → the above → pick a
 view. **TapClicks:** Connections → PostgreSQL → the same values.
+
+**Already set up on 5432?** Edit the data source, change the port to 6543 and
+reconnect. If Looker then reports a prepared-statement error, go back to 5432
+and raise Database → Settings → Connection pooling → Pool Size instead (the
+project allows 60 connections and the API uses about 14, so 25–30 is safe).
 
 Every daily audit and weekly report build lands in the views immediately.
 Looker's cache refresh defaults to 12h; set data freshness to 1h if needed.
