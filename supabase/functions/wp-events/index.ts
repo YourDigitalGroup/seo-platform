@@ -20,6 +20,15 @@
 //
 //  Input:  { event: "published", external_id, title, url, published_at,
 //            post_type?, post_id?, site?, plugin_version? }
+//      or  { event: "register", site, rest?, plugin_version? }   (connector 1.17+)
+//
+//  REGISTER (connector 1.17+): a site connects itself. The key isn't known to
+//  the platform yet, so the gate is different: the site's address must match
+//  a client, and the platform calls the SITE's own /status endpoint with the
+//  offered key. Only the real site accepts its own key, so a forged request
+//  can't attach a key to someone else's client. Then the key is saved
+//  (wp_api_key, wp_connected) and Search Console setup runs in the background
+//  (the verification tag goes back through the connector's /verification).
 //  Output: { ok: true, trello: "posted" | "no_card" | "…" } | { error }
 // ============================================================================
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -49,13 +58,15 @@ Deno.serve(async (req) => {
   const siteKey = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
   if (!/^[A-Za-z0-9]{24,128}$/.test(siteKey)) return json({ error: "missing or malformed site key" }, 401);
   const supa = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const body = await req.json().catch(() => ({}));
+
+  if (String(body.event || "") === "register") return register(supa, siteKey, body);
 
   const { data: rows } = await supa.from("clients")
     .select("id, name, url, partner_group_id, trello_card_id").eq("wp_api_key", siteKey).limit(2);
   const client = (rows || [])[0];
   if (!client) return json({ error: "this site isn't connected to the SEO Platform" }, 401);
 
-  const body = await req.json().catch(() => ({}));
   if (String(body.event || "") !== "published") return json({ error: "unsupported event" }, 400);
   const external = String(body.external_id || "").trim().slice(0, 64);
   if (!external) return json({ error: "external_id required" }, 400);
@@ -161,3 +172,64 @@ Deno.serve(async (req) => {
   }
   return finish(handle && !warnings.length ? "posted" : "posted_untagged", warnings.join("; "));
 });
+
+// ── REGISTER ────────────────────────────────────────────────────────────────
+async function register(supa: any, siteKey: string, body: any) {
+  const site = String(body.site || "").trim().slice(0, 300);
+  const host = hostOf(site);
+  if (!/^https?:\/\//i.test(site) || !host) return json({ error: "site address required" }, 400);
+  let origin = "";
+  try { origin = new URL(site).origin; } catch { return json({ error: "bad site address" }, 400); }
+
+  // Every client on this domain (www-insensitive). Duplicate client rows for
+  // one site all get the key.
+  const { data: all } = await supa.from("clients").select("id, name, url, status, wp_api_key").not("url", "is", null).limit(2000);
+  const matches = (all || []).filter((c: any) => hostOf(String(c.url || "")) === host);
+  if (!matches.length) return json({ error: `no SEO Platform client uses ${host}` }, 404);
+  if (matches.every((c: any) => c.wp_api_key === siteKey)) return json({ ok: true, already: true, clients: matches.length });
+
+  // Prove the key belongs to this site: call its own /status with it.
+  let rest = String(body.rest || "").trim();
+  if (!/^https?:\/\//i.test(rest) || hostOf(rest) !== host) rest = origin + "/wp-json/seo-platform/v1/status";
+  const probes = [rest, origin + "/?rest_route=/seo-platform/v1/status"];
+  let proven = false, why = "";
+  for (const u of probes) {
+    try {
+      const r = await fetch(u, { headers: { Authorization: `Bearer ${siteKey}`, "User-Agent": "Mozilla/5.0 (compatible; 44i-seo-platform/1.0)" }, signal: AbortSignal.timeout(20_000) });
+      const j = await r.json().catch(() => null);
+      if (r.ok && j && j.ok === true) { proven = true; break; }
+      why = `the site answered HTTP ${r.status}`;
+    } catch (e) { why = `couldn't reach the site (${String(e).slice(0, 120)})`; }
+  }
+  if (!proven) return json({ error: `couldn't confirm the key with the site: ${why}` }, 403);
+
+  const ids = matches.map((c: any) => c.id);
+  const { error: uErr } = await supa.from("clients").update({ wp_api_key: siteKey, wp_connected: true }).in("id", ids);
+  if (uErr) { console.error("wp-events register", uErr); return json({ error: "could not save the connection" }, 500); }
+  console.log("wp-events register", host, ids.length, String(body.plugin_version || ""));
+
+  // Search Console: property + verification tag (through this connector) +
+  // sitemaps. Retries on Google's per-minute limit, which a fleet-wide
+  // plugin update can hit.
+  const setup = (async () => {
+    for (const id of ids) {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        if (attempt) await new Promise((res) => setTimeout(res, 20_000 * attempt + Math.floor(Math.random() * 10_000)));
+        try {
+          const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/gsc-manage`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "setup", client_id: id }),
+            signal: AbortSignal.timeout(90_000),
+          });
+          const j: any = await r.json().catch(() => ({}));
+          if (/429|quota|rate/i.test(String(j.code || "") + String(j.error || ""))) continue;
+          break;
+        } catch { /* try again */ }
+      }
+    }
+  })();
+  const er = (globalThis as any).EdgeRuntime;
+  if (er?.waitUntil) er.waitUntil(setup);
+  return json({ ok: true, clients: ids.length });
+}

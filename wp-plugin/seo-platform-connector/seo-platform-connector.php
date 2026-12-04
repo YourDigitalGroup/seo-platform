@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Your Digital Group SEO Connector
  * Description: Securely receives SEO metadata, JSON-LD schema, and content from your agency's SEO platform — one item at a time via REST, or everything at once via a deploy-package file (Settings → SEO Platform → Import package). SEO-focused — it never changes your theme, layout, menus or visual settings; its only visible additions are optional (footer business address, an About box under platform-written posts) and switchable under Settings → SEO Platform. Unapproved content arrives as drafts; approved content publishes on its schedule.
- * Version: 1.16.0
+ * Version: 1.17.0
  * Author: Your Digital Group
  * License: GPL-2.0+
  * Requires at least: 5.0
@@ -38,7 +38,7 @@ if (!defined('WP_HTTP_BLOCK_EXTERNAL')) define('WP_HTTP_BLOCK_EXTERNAL', false);
 
 define('SEOP_NS', 'seo-platform/v1');
 define('SEOP_KEY_OPT', 'seoplatform_api_key');
-define('SEOP_VERSION', '1.16.0');
+define('SEOP_VERSION', '1.17.0');
 // v1.2: built-in AI auto-fix (fills MISSING SEO titles/descriptions and image
 // alts site-wide using the Anthropic API; never overwrites existing values).
 define('SEOP_OPT_AI_KEY',    'seoplatform_anthropic_key');
@@ -152,7 +152,68 @@ add_action('init', function () {
         wp_schedule_event(time() + HOUR_IN_SECONDS, 'seop_weekly', 'seop_ai_autofix_event');
     }
 });
-register_deactivation_hook(__FILE__, function () { wp_clear_scheduled_hook('seop_ai_autofix_event'); });
+register_deactivation_hook(__FILE__, function () {
+    wp_clear_scheduled_hook('seop_ai_autofix_event');
+    wp_clear_scheduled_hook('seop_register_event');
+});
+
+/* v1.17: SELF-REGISTRATION — the site connects itself to the SEO Platform, so
+ * nobody has to copy the API key into the console. The platform matches this
+ * site's address to a client, then calls THIS site's /status endpoint with the
+ * key to prove the key really belongs here before saving it, and runs the
+ * Search Console setup (the verification tag comes back through /verification).
+ * Runs from WP-Cron shortly after activation / update and retries daily until
+ * it succeeds; re-runs if the key or the site address changes. */
+define('SEOP_OPT_REGISTERED', 'seoplatform_registered');
+define('SEOP_OPT_REGISTER_ERR', 'seoplatform_register_error');
+function seop_register_fingerprint() {
+    return md5((string) get_option(SEOP_KEY_OPT) . '|' . home_url('/') . '|' . SEOP_VERSION);
+}
+function seop_register_with_platform() {
+    $key = (string) get_option(SEOP_KEY_OPT);
+    if ($key === '') {
+        $key = wp_generate_password(48, false, false);
+        update_option(SEOP_KEY_OPT, $key);
+    }
+    $r = wp_remote_post(SEOP_PLATFORM_EVENTS_URL, [
+        'timeout' => 30,
+        'headers' => ['Authorization' => 'Bearer ' . $key, 'Content-Type' => 'application/json'],
+        'body' => wp_json_encode([
+            'event' => 'register', 'site' => home_url('/'), 'rest' => rest_url('seo-platform/v1/status'),
+            'plugin_version' => SEOP_VERSION,
+        ]),
+    ]);
+    if (is_wp_error($r)) { update_option(SEOP_OPT_REGISTER_ERR, $r->get_error_message(), false); return false; }
+    $code = (int) wp_remote_retrieve_response_code($r);
+    $body = json_decode((string) wp_remote_retrieve_body($r), true);
+    if ($code === 200 && !empty($body['ok'])) {
+        update_option(SEOP_OPT_REGISTERED, seop_register_fingerprint(), false);
+        delete_option(SEOP_OPT_REGISTER_ERR);
+        return true;
+    }
+    $err = is_array($body) && !empty($body['error']) ? (string) $body['error'] : 'HTTP ' . $code;
+    update_option(SEOP_OPT_REGISTER_ERR, substr($err, 0, 300), false);
+    return false;
+}
+add_action('seop_register_event', 'seop_register_with_platform');
+add_action('init', function () {
+    if (get_option(SEOP_OPT_REGISTERED) === seop_register_fingerprint()) return;
+    // A separate cron request, a minute out: the platform's call back to
+    // /status must land after activation has finished, never inside it.
+    if (!wp_next_scheduled('seop_register_event')) {
+        wp_schedule_single_event(time() + MINUTE_IN_SECONDS, 'seop_register_event');
+    }
+    if (!wp_next_scheduled('seop_register_retry')) {
+        wp_schedule_event(time() + DAY_IN_SECONDS, 'daily', 'seop_register_retry');
+    }
+});
+add_action('seop_register_retry', function () {
+    if (get_option(SEOP_OPT_REGISTERED) === seop_register_fingerprint()) {
+        wp_clear_scheduled_hook('seop_register_retry');
+        return;
+    }
+    seop_register_with_platform();
+});
 
 function seop_status() {
     return [
@@ -1806,7 +1867,10 @@ function seop_settings_page() {
 
     echo '<h2>Connection</h2><table class="form-table">';
     echo '<tr><th>REST base URL</th><td><code>' . esc_html($base) . '</code></td></tr>';
-    echo '<tr><th>API key</th><td><code>' . esc_html($key) . '</code><p class="description">Set automatically when you import a deploy file from the SEO platform — nothing to copy. Regenerating it disconnects the site until the next import.</p></td></tr>';
+    echo '<tr><th>API key</th><td><code>' . esc_html($key) . '</code><p class="description">The site registers this key with the SEO platform by itself (1.17+) — nothing to copy. Regenerating it re-registers automatically.</p></td></tr>';
+    $regOk = get_option(SEOP_OPT_REGISTERED) === seop_register_fingerprint();
+    $regErr = (string) get_option(SEOP_OPT_REGISTER_ERR);
+    echo '<tr><th>Platform registration</th><td>' . ($regOk ? '<code>connected</code>' : '<em>pending</em>' . ($regErr !== '' ? ' — last attempt: ' . esc_html($regErr) : ' — runs automatically within a few minutes')) . '</td></tr>';
     echo '<tr><th>Active SEO plugin</th><td><code>' . esc_html(seop_seo_plugin()) . '</code></td></tr>';
     echo '<tr><th>Connector version</th><td><code>' . esc_html(SEOP_VERSION) . '</code></td></tr>';
     $biz = seop_business();
