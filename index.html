@@ -1058,7 +1058,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in →</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.46.2</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.46.3</div>
   </div>
   </div>
 </div>
@@ -1146,7 +1146,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.46.2</span>
+        <span>44i, Inc. · Internal Ops Console · V5.46.3</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1194,7 +1194,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.46.2</span>
+        <span>44i, Inc. · Internal Ops Console · V5.46.3</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1358,7 +1358,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.46.2 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.46.3 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1376,7 +1376,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.46.2</span>
+      <span>44i, Inc. · Internal Ops Console · V5.46.3</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1439,7 +1439,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.46.2</span>
+      <span>44i, Inc. · Internal Ops Console · V5.46.3</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -6961,6 +6961,15 @@ function splitDraft(md){
 // month (3 posts → ~6th, 16th, 26th), never in the past and at least 2 days
 // apart. The account manager / strategist posts them to the Business Profile
 // from the files on the card.
+// Contract month m runs from the engagement start's day-of-month to the day
+// before it a month later (start Oct 14 → month 1 = Oct 14–Nov 13, month 6 =
+// Mar 14–Apr 13), matching the contract end date. Times are 15:00 UTC
+// (~9–10am US).
+function contractMonthWindow(engS, m){
+  const y=engS.getUTCFullYear(), mo=engS.getUTCMonth(), d=engS.getUTCDate();
+  const at=k=>{ const last=new Date(Date.UTC(y,mo+k+1,0)).getUTCDate(); return Date.UTC(y,mo+k,Math.min(d,last),15,0,0); };
+  return { start:at(m-1), end:at(m)-864e5 };
+}
 // Website content publish dates (the Deploy file's schedule): each approved
 // piece publishes inside ITS campaign month, spread evenly, 2+ days apart,
 // never in the past. Shared by the Deploy file and "Submit to Trello".
@@ -6979,10 +6988,8 @@ function contentSchedule(){
     Object.keys(byM).map(Number).sort((a,b)=>a-b).forEach(m=>{
       const list=byM[m];
       let ws, we;
-      if(m>0){
-        ws=Date.UTC(engS.getUTCFullYear(), engS.getUTCMonth()+m-1, 2, 15, 0, 0);   // ~9-10am US, 2nd of the month
-        we=Date.UTC(engS.getUTCFullYear(), engS.getUTCMonth()+m, 0, 15, 0, 0);     // last day of that month
-      } else { ws=NOW+DAY; we=NOW+28*DAY; }
+      if(m>0){ const w=contractMonthWindow(engS, m); ws=w.start+DAY; we=w.end; }   // inside contract month m
+      else { ws=NOW+DAY; we=NOW+28*DAY; }
       const s0=Math.max(ws, NOW+DAY);                 // never schedule in the past
       const e0=Math.max(we, s0+2*DAY);
       const step=list.length>1?Math.max(2*DAY, Math.floor((e0-s0)/(list.length-1))):0;
@@ -6992,37 +6999,31 @@ function contentSchedule(){
   return schedFor;
 }
 function gbpSchedule(){
-  // Each GBP post is dated inside ITS campaign month (calendar months from the
-  // engagement start), spread evenly, 2+ days apart, never in the past.
-  // Posts from months that have already ended (never published) are
-  // CATCH-UP posts: they're dealt round-robin across the months still left in
-  // the contract, so the backlog is spread out instead of piling into the
-  // next few weeks. Posts with no campaign month go last.
+  // Each GBP post is dated inside ITS contract month (contractMonthWindow:
+  // start day to the day before it a month later), spread evenly, 2+ days
+  // apart, never in the past. Posts from contract months that have already
+  // ended (never published) are CATCH-UP posts: they go into the current
+  // contract month alongside its own posts, so the backlog clears now and
+  // every later month keeps its own posts through the contract end. Posts
+  // with no campaign month go last.
   const out={}; const DAY=864e5, now=Date.now(), tomorrow=Math.ceil((now+DAY)/DAY)*DAY+15*3600e3;
   const monthOfT={}; (PK.campaign||[]).forEach(d=>{ if(d.topic_id) monthOfT[d.topic_id]=d.month_offset||1; });
   const engS=activeClient&&activeClient.engagement_start_date ? new Date(activeClient.engagement_start_date+'T00:00:00Z') : new Date();
-  const y=engS.getUTCFullYear(), mo0=engS.getUTCMonth();
-  const mStart=m=>Date.UTC(y,mo0+m-1,1,15,0,0), mEnd=m=>Date.UTC(y,mo0+m,0,15,0,0);
   const byM={}; (PK.topics||[]).filter(t=>t.kind==='gbp_post').forEach(t=>{ const m=monthOfT[t._id]||0; (byM[m]=byM[m]||[]).push(t); });
   const months=Object.keys(byM).map(Number).filter(m=>m>0).sort((a,b)=>a-b);
-  const live=months.filter(m=>mEnd(m)>=tomorrow);
+  const live=months.filter(m=>contractMonthWindow(engS,m).end>=tomorrow);
   const plan={}; live.forEach(m=>{ plan[m]=byM[m].map(t=>({t, m, catchup:false})); });
-  const overdue=[]; months.filter(m=>mEnd(m)<tomorrow).forEach(m=>byM[m].forEach(t=>overdue.push({t, m, catchup:true})));
+  const overdue=[]; months.filter(m=>contractMonthWindow(engS,m).end<tomorrow).forEach(m=>byM[m].forEach(t=>overdue.push({t, m, catchup:true})));
   const tail=(byM[0]||[]).map(t=>({t, m:0, catchup:false}));
-  if(live.length){
-    // oldest backlog first, dealt one per remaining month in turn
-    overdue.forEach((x,i)=>{ const m=live[i%live.length]; plan[m].push(x); });
-  } else tail.unshift(...overdue);
+  if(live.length) plan[live[0]]=[...overdue, ...plan[live[0]]];   // backlog first, oldest first
+  else tail.unshift(...overdue);
   let prev=0;
   live.forEach(m=>{
-    const list=plan[m];
-    const s0=Math.max(mStart(m), tomorrow), e0=Math.max(mEnd(m), s0);
-    // own-month posts keep their place; catch-up posts interleave after them
-    list.sort((a,b)=>(a.catchup-b.catchup));
-    const own=list.filter(x=>!x.catchup), cu=list.filter(x=>x.catchup), mixed=[];
-    for(let i=0;i<Math.max(own.length,cu.length);i++){ if(own[i]) mixed.push(own[i]); if(cu[i]) mixed.push(cu[i]); }
-    const n=mixed.length, span=Math.max(0,e0-s0);
-    mixed.forEach((x,i)=>{
+    const list=plan[m], w=contractMonthWindow(engS,m), n=list.length;
+    const s0=Math.max(w.start+DAY, tomorrow);
+    const e0=Math.max(w.end, s0+2*DAY*n);   // a short window stretches to fit 2-day spacing
+    const span=e0-s0;
+    list.forEach((x,i)=>{
       let when=s0+Math.floor(span*(i+0.5)/n/DAY)*DAY;
       when=Math.max(when, tomorrow, prev?prev+2*DAY:0); prev=when;
       out[x.t._id||x.t.title]={ when:new Date(when), month:x.m||null, catchup:x.catchup };
@@ -7049,7 +7050,7 @@ function gbpPostFile(t, sch){
     'GOOGLE BUSINESS PROFILE POST',
     `Client: ${c.name||c.url||''}`,
     `Publish date: ${when?fmtPostDate(when):'not scheduled'}`,
-    sch&&sch.month?`Campaign month: ${sch.month}${sch.catchup?' (catch-up: this month has passed, so it posts later)':''}`:null,
+    sch&&sch.month?`Campaign month: ${sch.month}${sch.catchup?' (catch-up: this contract month has passed, so it posts in the current one)':''}`:null,
     `Title: ${t.title||''}`,
     t.keyword&&t.keyword!=='(manual)'?`Focus keyword: ${t.keyword}`:null,
     t.link?`Button link (Learn more): ${t.link}`:null,
