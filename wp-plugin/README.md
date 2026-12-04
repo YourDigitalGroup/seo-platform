@@ -167,5 +167,7 @@ see `docs/FOURGE_IMPORTER_PROMPT.md` for the spec.
   is a drop-in for any plugin that is already on every site. It reads
   `connector-latest.json` (version, zip URL, SHA-256) daily, installs or updates
   the connector when needed (checking the SHA-256) and activates it.
-  Releasing a new connector = rebuild the zip, update `connector-latest.json`
-  (version + `sha256sum seo-platform-connector.zip`), merge to main.
+  Releasing a new connector: run `./build-zip.sh`, copy the zip to
+  `dist/seo-platform-connector-<version>.zip` (the working zip is gitignored;
+  the dist copy is what sites download), point `connector-latest.json` at it
+  with the new version and `sha256sum` of that file, then merge to main.
