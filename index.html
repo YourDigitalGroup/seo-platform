@@ -1058,7 +1058,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in →</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.46.1</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.46.2</div>
   </div>
   </div>
 </div>
@@ -1146,7 +1146,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.46.1</span>
+        <span>44i, Inc. · Internal Ops Console · V5.46.2</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1194,7 +1194,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.46.1</span>
+        <span>44i, Inc. · Internal Ops Console · V5.46.2</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1358,7 +1358,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.46.1 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.46.2 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1376,7 +1376,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.46.1</span>
+      <span>44i, Inc. · Internal Ops Console · V5.46.2</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1439,7 +1439,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.46.1</span>
+      <span>44i, Inc. · Internal Ops Console · V5.46.2</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -5193,7 +5193,7 @@ function renderQueue(){
     const openable=(t.status==='drafted'||t.status==='approved');
     const gw=t.kind==='gbp_post'&&gSch[t._id||t.title];
     return `<div class="qrow qedit">
-      <span><input class="qtitle" value="${esc(t.title)}" oninput="editTopicTitle(${i},this.value)"><span class="qkw" style="font-size:11px;color:var(--muted);padding-left:10px">↳ ${esc(t.keyword)}${t.source==='manual'?' · manual':''}${gw?` · posts ${gw.when.toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'America/Chicago'})}`:''}</span>
+      <span><input class="qtitle" value="${esc(t.title)}" oninput="editTopicTitle(${i},this.value)"><span class="qkw" style="font-size:11px;color:var(--muted);padding-left:10px">↳ ${esc(t.keyword)}${t.source==='manual'?' · manual':''}${gw?` · posts ${gw.when.toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'America/Chicago'})}${gw.catchup?' (catch-up)':''}`:''}</span>
         ${(t.kind==='blog'||t.kind==='gbp_post'||t.kind==='pillar')?`<span class="qlink">links to <input value="${esc(t.link||'')}" placeholder="/page-to-link-back-to" onchange="setLinkTarget(${i},this.value)" title="The piece links its focus keyword back to this page — auto-picked, change it if the engine guessed wrong">${t.image?`<i class="fa-solid fa-image" title="image attached"></i>`:''}</span>`:''}</span>
       <span><select class="qsel" onchange="changeKind(${i},this.value)">${kindOpts(t.kind)}</select></span>
       <span><select class="qsel" onchange="changeModel(${i},this.value)">${modelOpts(t.model)}</select></span>
@@ -6992,26 +6992,45 @@ function contentSchedule(){
   return schedFor;
 }
 function gbpSchedule(){
+  // Each GBP post is dated inside ITS campaign month (calendar months from the
+  // engagement start), spread evenly, 2+ days apart, never in the past.
+  // Posts from months that have already ended (never published) are
+  // CATCH-UP posts: they're dealt round-robin across the months still left in
+  // the contract, so the backlog is spread out instead of piling into the
+  // next few weeks. Posts with no campaign month go last.
   const out={}; const DAY=864e5, now=Date.now(), tomorrow=Math.ceil((now+DAY)/DAY)*DAY+15*3600e3;
   const monthOfT={}; (PK.campaign||[]).forEach(d=>{ if(d.topic_id) monthOfT[d.topic_id]=d.month_offset||1; });
   const engS=activeClient&&activeClient.engagement_start_date ? new Date(activeClient.engagement_start_date+'T00:00:00Z') : new Date();
+  const y=engS.getUTCFullYear(), mo0=engS.getUTCMonth();
+  const mStart=m=>Date.UTC(y,mo0+m-1,1,15,0,0), mEnd=m=>Date.UTC(y,mo0+m,0,15,0,0);
   const byM={}; (PK.topics||[]).filter(t=>t.kind==='gbp_post').forEach(t=>{ const m=monthOfT[t._id]||0; (byM[m]=byM[m]||[]).push(t); });
-  // One running "last post" across ALL months: posts from contract months
-  // that have already passed (never published) catch up from tomorrow, 2+
-  // days apart, without landing on the same days as each other or as the
-  // current month's posts. Future months keep their own month. Posts with
-  // no campaign month go last.
+  const months=Object.keys(byM).map(Number).filter(m=>m>0).sort((a,b)=>a-b);
+  const live=months.filter(m=>mEnd(m)>=tomorrow);
+  const plan={}; live.forEach(m=>{ plan[m]=byM[m].map(t=>({t, m, catchup:false})); });
+  const overdue=[]; months.filter(m=>mEnd(m)<tomorrow).forEach(m=>byM[m].forEach(t=>overdue.push({t, m, catchup:true})));
+  const tail=(byM[0]||[]).map(t=>({t, m:0, catchup:false}));
+  if(live.length){
+    // oldest backlog first, dealt one per remaining month in turn
+    overdue.forEach((x,i)=>{ const m=live[i%live.length]; plan[m].push(x); });
+  } else tail.unshift(...overdue);
   let prev=0;
-  Object.keys(byM).map(Number).sort((a,b)=>(a||99)-(b||99)).forEach(m=>{
-    const list=byM[m];
-    const y=engS.getUTCFullYear(), mo=engS.getUTCMonth()+m-1;
-    const days=m>0?new Date(Date.UTC(y,mo+1,0)).getUTCDate():28;
-    list.forEach((t,i)=>{
-      const day=1+Math.floor((i+0.5)*days/list.length);
-      let when=m>0?Date.UTC(y,mo,day,15,0,0):tomorrow+Math.floor((i+0.5)*28/list.length)*DAY;
+  live.forEach(m=>{
+    const list=plan[m];
+    const s0=Math.max(mStart(m), tomorrow), e0=Math.max(mEnd(m), s0);
+    // own-month posts keep their place; catch-up posts interleave after them
+    list.sort((a,b)=>(a.catchup-b.catchup));
+    const own=list.filter(x=>!x.catchup), cu=list.filter(x=>x.catchup), mixed=[];
+    for(let i=0;i<Math.max(own.length,cu.length);i++){ if(own[i]) mixed.push(own[i]); if(cu[i]) mixed.push(cu[i]); }
+    const n=mixed.length, span=Math.max(0,e0-s0);
+    mixed.forEach((x,i)=>{
+      let when=s0+Math.floor(span*(i+0.5)/n/DAY)*DAY;
       when=Math.max(when, tomorrow, prev?prev+2*DAY:0); prev=when;
-      out[t._id||t.title]={ when:new Date(when), month:m||null };
+      out[x.t._id||x.t.title]={ when:new Date(when), month:x.m||null, catchup:x.catchup };
     });
+  });
+  tail.forEach((x,i)=>{
+    let when=Math.max(tomorrow+Math.floor((i+0.5)*28/Math.max(1,tail.length))*DAY, prev?prev+2*DAY:0); prev=when;
+    out[x.t._id||x.t.title]={ when:new Date(when), month:x.m||null, catchup:x.catchup };
   });
   return out;
 }
@@ -7030,7 +7049,7 @@ function gbpPostFile(t, sch){
     'GOOGLE BUSINESS PROFILE POST',
     `Client: ${c.name||c.url||''}`,
     `Publish date: ${when?fmtPostDate(when):'not scheduled'}`,
-    sch&&sch.month?`Campaign month: ${sch.month}`:null,
+    sch&&sch.month?`Campaign month: ${sch.month}${sch.catchup?' (catch-up: this month has passed, so it posts later)':''}`:null,
     `Title: ${t.title||''}`,
     t.keyword&&t.keyword!=='(manual)'?`Focus keyword: ${t.keyword}`:null,
     t.link?`Button link (Learn more): ${t.link}`:null,
