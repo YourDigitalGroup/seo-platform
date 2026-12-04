@@ -335,7 +335,7 @@ function eeatSignals(html: string, types: string[]){ const text=html.toLowerCase
 
 // Bump on EVERY behavior change. Returned in the response + notes so a stale
 // Supabase deployment is diagnosable in seconds instead of by symptom.
-const ENGINE_VERSION = "5.18.1";
+const ENGINE_VERSION = "5.18.2";
 
 /* Google Places weekday_text → the intake's compact hours format:
  * ["Monday: 8:00 AM – 5:00 PM", …] → "Mo-Fr 8:00 AM – 5:00 PM; Sa-Su Closed" */
@@ -1805,6 +1805,7 @@ async function runAuditPipeline(body: any): Promise<Response> {
     let topicCount = 0;
     let cycleMonth = 0;
     let campaignDriven = false;
+    let campaignSeeded = false;
     const topicsCreated: { kind: string; keyword: string; town: string | null }[] = [];
     const rejectedKw: { keyword: string; reason: string }[] = [];
     const recon = { kept: 0, retired: [] as { title: string; reason: string }[] };
@@ -2026,8 +2027,24 @@ async function runAuditPipeline(body: any): Promise<Response> {
           .eq("state", "planned").eq("auto", true).gte("month_offset", cycleMonth)
           .order("month_offset", { ascending: true });
         due = dRows || [];
+        if (!due.length) {
+          // A seeded campaign whose every slot already has a topic is FULLY
+          // FUNDED, not absent. Falling through to the per-cycle plan path
+          // here created extra, unlinked pieces on each new package (e.g. 3
+          // more GBP posts on a 6-month, 18-post contract). Only when the
+          // campaign covers this month onward — an evergreen client past
+          // its seeded horizon still gets per-cycle plan topics.
+          const { count: seeded } = await supa.from("deliverables")
+            .select("id", { count: "exact", head: true }).eq("client_id", client.id).eq("engine", "content").gte("month_offset", cycleMonth);
+          if ((seeded || 0) > 0) {
+            campaignSeeded = true;
+            note.push("Every planned content piece in the campaign already has a topic — no new content topics were created for this package.");
+          }
+        }
       }
-      if (due.length) {
+      if (campaignSeeded) {
+        campaignDriven = true;
+      } else if (due.length) {
         // CAMPAIGN-DRIVEN: one topic per scheduled content deliverable, pulled from live audit data
         campaignDriven = true;
         for (const d of due) {

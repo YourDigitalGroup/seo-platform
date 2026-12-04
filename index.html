@@ -1058,7 +1058,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in →</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.46.0</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.46.1</div>
   </div>
   </div>
 </div>
@@ -1146,7 +1146,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.46.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.46.1</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1194,7 +1194,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.46.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.46.1</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1358,7 +1358,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.46.0 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.46.1 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1376,7 +1376,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.46.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.46.1</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1439,7 +1439,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.46.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.46.1</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -2605,9 +2605,18 @@ async function loadLiveAudit(){
   // Writes go to THIS load's object: if another client is opened while this
   // load is awaiting, its late results land in an orphaned object instead of
   // the newly opened client's PK (which showed A's audit/package under B).
-  const pk = PK = {competitors:[], comp_pages:[], gaps:[], topics:[], fixes:[], metrics:[], severity:[], diag:null, audit:null, history:[]};
+  // The campaign roadmap (deliverable month + topic links) rides along: it's
+  // what dates every GBP post and website piece into its contract month.
+  // Dropping it here (the old behaviour) left every post "unscheduled" after
+  // a package was generated, so all of them stacked up from tomorrow.
+  const keepCamp=(PK&&PK._cid&&activeClient&&PK._cid===activeClient.id&&PK.campaign)||[];
+  const pk = PK = {competitors:[], comp_pages:[], gaps:[], topics:[], fixes:[], metrics:[], severity:[], diag:null, audit:null, history:[],
+    campaign:keepCamp, _cid:activeClient&&activeClient.id};
   const forClient = activeClient;
   if(OFFLINE || !forClient) return;
+  try{ const { data: dl } = await sb.from('deliverables').select('*').eq('client_id', forClient.id)
+    .order('month_offset',{ascending:true}).order('engine',{ascending:true});
+    if(dl) pk.campaign=dl; }catch(_){}
   await loadAuditHistory();
   const { data: aud } = await sb.from('audits').select('*')
     .eq('client_id', forClient.id).order('run_at',{ascending:false}).limit(1).maybeSingle();
@@ -6987,8 +6996,14 @@ function gbpSchedule(){
   const monthOfT={}; (PK.campaign||[]).forEach(d=>{ if(d.topic_id) monthOfT[d.topic_id]=d.month_offset||1; });
   const engS=activeClient&&activeClient.engagement_start_date ? new Date(activeClient.engagement_start_date+'T00:00:00Z') : new Date();
   const byM={}; (PK.topics||[]).filter(t=>t.kind==='gbp_post').forEach(t=>{ const m=monthOfT[t._id]||0; (byM[m]=byM[m]||[]).push(t); });
-  Object.keys(byM).map(Number).sort((a,b)=>a-b).forEach(m=>{
-    const list=byM[m]; let prev=0;
+  // One running "last post" across ALL months: posts from contract months
+  // that have already passed (never published) catch up from tomorrow, 2+
+  // days apart, without landing on the same days as each other or as the
+  // current month's posts. Future months keep their own month. Posts with
+  // no campaign month go last.
+  let prev=0;
+  Object.keys(byM).map(Number).sort((a,b)=>(a||99)-(b||99)).forEach(m=>{
+    const list=byM[m];
     const y=engS.getUTCFullYear(), mo=engS.getUTCMonth()+m-1;
     const days=m>0?new Date(Date.UTC(y,mo+1,0)).getUTCDate():28;
     list.forEach((t,i)=>{
