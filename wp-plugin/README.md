@@ -152,3 +152,20 @@ see `docs/FOURGE_IMPORTER_PROMPT.md` for the spec.
 - Per-site random API key; every request is checked with a constant-time compare.
 - Use HTTPS so the key isn't exposed in transit.
 - Regenerate the key anytime from the settings screen.
+
+## v1.17 — self-registration and fleet rollout
+
+- **The site connects itself.** About a minute after activation (and daily until
+  it succeeds), the connector posts `{event:"register", site}` to the platform's
+  `wp-events` function with its own API key. The platform matches the site's
+  domain to a client, calls the site's `/status` endpoint with that key to prove
+  it belongs there, saves it (`wp_api_key`, `wp_connected`) and runs the Search
+  Console setup: property, verification tag (pushed back through
+  `/verification`) and sitemaps. Nothing to copy. Status shows under
+  Settings → SEO Platform → Platform registration.
+- **Rollout through an existing agency plugin.** `bootstrap/seop-connector-bootstrap.php`
+  is a drop-in for any plugin that is already on every site. It reads
+  `connector-latest.json` (version, zip URL, SHA-256) daily, installs or updates
+  the connector when needed (checking the SHA-256) and activates it.
+  Releasing a new connector = rebuild the zip, update `connector-latest.json`
+  (version + `sha256sum seo-platform-connector.zip`), merge to main.
