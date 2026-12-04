@@ -186,9 +186,14 @@ async function register(supa: any, siteKey: string, body: any) {
   const { data: all } = await supa.from("clients").select("id, name, url, status, wp_api_key").not("url", "is", null).limit(2000);
   const matches = (all || []).filter((c: any) => hostOf(String(c.url || "")) === host);
   if (!matches.length) return json({ error: `no SEO Platform client uses ${host}` }, 404);
-  if (matches.every((c: any) => c.wp_api_key === siteKey)) return json({ ok: true, already: true, clients: matches.length });
+  // Already on file (e.g. a reinstall that kept its key): nothing to prove or
+  // save, but Search Console setup still runs below (idempotent; it's what
+  // gets the site verified when the earlier connector couldn't place a tag).
+  const already = matches.every((c: any) => c.wp_api_key === siteKey);
+  const ids = matches.map((c: any) => c.id);
 
   // Prove the key belongs to this site: call its own /status with it.
+  if (!already) {
   let rest = String(body.rest || "").trim();
   if (!/^https?:\/\//i.test(rest) || hostOf(rest) !== host) rest = origin + "/wp-json/seo-platform/v1/status";
   const probes = [rest, origin + "/?rest_route=/seo-platform/v1/status"];
@@ -203,10 +208,10 @@ async function register(supa: any, siteKey: string, body: any) {
   }
   if (!proven) return json({ error: `couldn't confirm the key with the site: ${why}` }, 403);
 
-  const ids = matches.map((c: any) => c.id);
   const { error: uErr } = await supa.from("clients").update({ wp_api_key: siteKey, wp_connected: true }).in("id", ids);
   if (uErr) { console.error("wp-events register", uErr); return json({ error: "could not save the connection" }, 500); }
   console.log("wp-events register", host, ids.length, String(body.plugin_version || ""));
+  }
 
   // Search Console: property + verification tag (through this connector) +
   // sitemaps. Retries on Google's per-minute limit, which a fleet-wide
@@ -231,5 +236,5 @@ async function register(supa: any, siteKey: string, body: any) {
   })();
   const er = (globalThis as any).EdgeRuntime;
   if (er?.waitUntil) er.waitUntil(setup);
-  return json({ ok: true, clients: ids.length });
+  return json({ ok: true, clients: ids.length, ...(already ? { already: true } : {}) });
 }
