@@ -39,7 +39,7 @@
 // ============================================================================
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const REPORT_VERSION = "2.5.0";
+const REPORT_VERSION = "2.5.1";
 const ENGINE_NAMES: Record<string, string> = {
   chatgpt: "ChatGPT", google_ai_overviews: "Google AI Overviews", google_ai_mode: "Google AI Mode",
   gemini: "Gemini", perplexity: "Perplexity", copilot: "Copilot", claude: "Claude", grok: "Grok",
@@ -188,8 +188,10 @@ Deno.serve(async (req) => {
     const cyclePkgIds = (clientPkgRows || []).map((p: any) => p.id);
     let approvedDrafts: any[] = [];
     if (cyclePkgIds.length) {
+      // Up to the build time (not the audit's): the program-to-date total
+      // counts everything approved so far, and the two must agree.
       let q = supa.from("content_drafts").select("id, title, kind, approved_at, updated_at")
-        .in("package_id", cyclePkgIds).eq("approved", true).lte("approved_at", currentAudit.run_at);
+        .in("package_id", cyclePkgIds).eq("approved", true);
       if (lastPrior && !isFirstCycle) q = q.gt("approved_at", lastPrior.run_at);
       const { data } = await q.order("approved_at", { ascending: true });
       approvedDrafts = data || [];
