@@ -153,6 +153,16 @@ see `docs/FOURGE_IMPORTER_PROMPT.md` for the spec.
 - Use HTTPS so the key isn't exposed in transit.
 - Regenerate the key anytime from the settings screen.
 
+## v1.17.1 — import fix
+
+- **Import & apply no longer crashes.** Since 1.15.1, a deploy file holding a
+  piece set to publish right away (an approved landing page that wasn't live
+  yet) stopped the import with WordPress's "There has been a critical error on
+  this website". The "went live" ping overwrote the imported item with the post
+  object, and the next field read failed. Items before the crash were applied;
+  everything after it was not. Update the plugin, then re-import the same file.
+  The piece that already went live is updated in place, not duplicated.
+
 ## v1.17 — self-registration and fleet rollout
 
 - **The site connects itself.** About a minute after activation (and daily until

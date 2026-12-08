@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Your Digital Group SEO Connector
  * Description: Securely receives SEO metadata, JSON-LD schema, and content from your agency's SEO platform — one item at a time via REST, or everything at once via a deploy-package file (Settings → SEO Platform → Import package). SEO-focused — it never changes your theme, layout, menus or visual settings; its only visible additions are optional (footer business address, an About box under platform-written posts) and switchable under Settings → SEO Platform. Unapproved content arrives as drafts; approved content publishes on its schedule.
- * Version: 1.17.0
+ * Version: 1.17.1
  * Author: Your Digital Group
  * License: GPL-2.0+
  * Requires at least: 5.0
@@ -38,7 +38,7 @@ if (!defined('WP_HTTP_BLOCK_EXTERNAL')) define('WP_HTTP_BLOCK_EXTERNAL', false);
 
 define('SEOP_NS', 'seo-platform/v1');
 define('SEOP_KEY_OPT', 'seoplatform_api_key');
-define('SEOP_VERSION', '1.17.0');
+define('SEOP_VERSION', '1.17.1');
 // v1.2: built-in AI auto-fix (fills MISSING SEO titles/descriptions and image
 // alts site-wide using the Anthropic API; never overwrites existing values).
 define('SEOP_OPT_AI_KEY',    'seoplatform_anthropic_key');
@@ -417,8 +417,11 @@ function seop_upsert_content($p) {
     // v1.15.1: a piece published straight from the import (targeted landing
     // pages go live right away) gets the same "went live" ping as a scheduled
     // post — WordPress fired its status hook before the external id was saved.
+    // v1.17.1: the post object gets its own variable — this used to overwrite
+    // $p (the imported item), and the next line's $p['focus_keyword'] read a
+    // WP_Post as an array: a fatal "critical error" on Import & apply.
     if ($status === 'publish' && !$was_live && !$kept_live && $external) {
-        $p = get_post($id); if ($p) seop_ping_published($p);
+        $live = get_post($id); if ($live) seop_ping_published($live);
     }
     if (!empty($p['focus_keyword'])) update_post_meta($id, '_seoplatform_focus_keyword', sanitize_text_field($p['focus_keyword']));
     // v1.8: featured image picked in the platform (Pexels). Sideloaded once —
