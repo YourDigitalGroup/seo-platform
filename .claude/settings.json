@@ -1,6 +1,9 @@
 {
   "permissions": {
-    "allow": ["mcp__Supabase__*"],
+    "allow": [
+      "mcp__Supabase",
+      "mcp__Supabase__*"
+    ],
     "ask": [
       "mcp__Supabase__create_project",
       "mcp__Supabase__pause_project",
