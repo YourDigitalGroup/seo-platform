@@ -5269,7 +5269,7 @@ function renderQueue(){
       <span><select class="qsel" onchange="changeKind(${i},this.value)">${kindOpts(t.kind)}</select></span>
       <span><select class="qsel" onchange="changeModel(${i},this.value)">${modelOpts(t.model)}</select></span>
       <span><span class="qstatus qs-${t.status}${t.status==='approved'&&t.approval?' qa-'+t.approval:''}">${statusLabel(t)}</span></span>
-      <span class="qacts">${openable?`<button class="qopen" onclick="openDraft(${i})">Open</button>`:''}${t.body&&t._id?`<button class="qopen qtrello" onclick="submitPieceToTrello(${i})" title="Put this piece on the client's Trello card as a .txt file (publish date + full content)"><i class="fa-brands fa-trello"></i> Trello</button>`:''}</span>
+      <span class="qacts">${openable?`<button class="qopen" onclick="openDraft(${i})">Open</button>`:''}${openable&&t._id?`<button class="qopen" onclick="redraftTopic(${i})" title="Rewrite this piece from scratch for its current target keyword"><i class="fa-solid fa-rotate"></i> Redraft</button>`:''}${t.body&&t._id?`<button class="qopen qtrello" onclick="submitPieceToTrello(${i})" title="Put this piece on the client's Trello card as a .txt file (publish date + full content)"><i class="fa-brands fa-trello"></i> Trello</button>`:''}</span>
       <span class="cx">${t._id&&t.status!=='approved'?`<button class="cxbtn" title="Retire — remove from the campaign permanently (logged in the internal review)" onclick="retireTopic(${i})"><i class="fa-solid fa-ban"></i></button>`:''}<button class="cxbtn" title="Remove from queue" onclick="removeTopic(${i})">✕</button></span>
     </div>`;
   };
@@ -5768,11 +5768,18 @@ async function saveTopicKeyword(i,v){
   const ok=confirm(`Keyword changed to "${v}".\n\nRewrite this piece's draft for the new keyword now?`+
     (t.status==='approved'?'\n\nIt is approved — the new draft will need approving again.':'')+
     '\n\nCancel keeps the current draft (it was written for "'+old+'").');
-  if(!ok){ renderQueue(); showToast('Keyword saved — draft unchanged'); return; }
-  t.status='drafting'; renderQueue(); showToast(`Rewriting "${t.title}" for "${v}"…`);
+  if(!ok){ renderQueue(); showToast('Keyword saved — draft unchanged (click Redraft to rewrite it later)'); return; }
+  return redraftTopic(i,true);
+}
+// V5.51.0: Redraft — a fresh piece written for the topic's CURRENT keyword
+// (not an edit of the old copy). Approved pieces go back to drafted.
+async function redraftTopic(i,confirmed){
+  const t=PK.topics[i]; if(!t||!t._id) return;
+  if(t.status==='drafting'){ showToast('Already being written — hang on',true); return; }
+  if(!confirmed && !confirm(`Redraft "${t.title}" from scratch for "${t.keyword}"?\n\nThe current draft is replaced (it stays in the revision history).`+
+      (t.status==='approved'?'\n\nIt is approved — the new draft will need approving again.':''))) return;
+  t.status='drafting'; renderQueue(); showToast(`Redrafting "${t.title}" for "${t.keyword}"…`);
   try{
-    // No instruction: a fresh piece for the new keyword, not an edit of copy
-    // written around the old one.
     const { data, error:gErr } = await sb.functions.invoke('generate-content', { body:{ topic_id:t._id } });
     if(gErr||(data&&data.error)) throw new Error((data&&data.error)||gErr.message);
     try{ await sb.from('deliverables').update({ state:'ready', draft_id:(data&&data.draft_id)||null }).eq('topic_id', t._id); }catch(_){}
@@ -5780,10 +5787,10 @@ async function saveTopicKeyword(i,v){
     if(!d) ({data:d}=await sb.from('content_drafts').select('body,revision').eq('topic_id',t._id).order('revision',{ascending:false}).limit(1).maybeSingle());
     if(d){ t.body=d.body; t.revision=d.revision; t.generated=('generated_body' in d)?(d.generated_body||null):d.body; t.approval=d.approval_type||null; }
     t.status='drafted'; t.edited=false;
-    renderQueue(); showToast(`"${t.title}" rewritten for "${v}" — open it to review`, false, true);
+    renderQueue(); showToast(`"${t.title}" redrafted for "${t.keyword}" — open it to review`, false, true);
   }catch(e){
     t.status='queued'; renderQueue();
-    showToast('Keyword saved, but the rewrite failed — click Generate drafts to try again',true);
+    showToast('Redraft failed — click Generate drafts to try again',true);
   }
 }
 function changeKind(i,k){ PK.topics[i].kind=k; PK.topics[i].model=modelForKind(k); renderQueue(); }
