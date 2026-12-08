@@ -8,7 +8,9 @@
 --    client's packages. title = content title, category = type label,
 --    item_date = approval date. It is the list behind content_published_total
 --    ("What You Own So Far"); 'content_published' stays the cycle's list.
---    Read live from the content tables, so past reports get it too.
+--    Read live from the content tables, so past reports get it too. The
+--    cutoff is the snapshot's build time, or data.content_cutoff when a
+--    report was restated to include later work.
 -- Idempotent.
 
 alter table public.content_drafts add column if not exists approved_at timestamptz;
@@ -105,7 +107,7 @@ UNION ALL
        AND coalesce(t.status, '') <> 'retired'
        AND (t.status IN ('approved', 'published') OR d.updated_at IS NOT NULL)
        AND coalesce(d.approved_at, d.updated_at, t.created_at)
-           <= coalesce((SELECT rs.built_at FROM report_snapshots rs WHERE rs.id = r.report_id), r.report_date)
+           <= coalesce((SELECT coalesce((rs.data->>'content_cutoff')::timestamptz, rs.built_at) FROM report_snapshots rs WHERE rs.id = r.report_id), r.report_date)
    ) o;
 
 revoke all on public.looker_report_items_monthly from anon, authenticated;
