@@ -65,7 +65,7 @@ const CORS = {
 const json = (b: unknown, s = 200) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 
-const VERSION = "1.3.2";
+const VERSION = "1.4.0";
 const PLACES = "https://places.googleapis.com/v1";
 const DETAIL_FIELDS = "id,displayName,formattedAddress,rating,userRatingCount,reviews,googleMapsUri,websiteUri,businessStatus";
 const SEARCH_FIELDS = "places.id,places.displayName,places.formattedAddress,places.rating,places.userRatingCount,places.websiteUri,places.googleMapsUri";
@@ -296,6 +296,15 @@ async function saveMonthly(supa: any, clientId: string, loc: any, reviews: any[]
   const now = new Date();
   const lifeTotal = num(life.reviewStatistics?.total_reviews) ?? 0, lifeAvg = num(life.reviewStatistics?.avgReviewRating);
   const lifeSites = (Object.values(life.reviewResponseBySite || {}) as any[]).map((x) => ({ site: siteName(x.name), total: num(x.review_count) ?? 0, avg: num(x.avgRating) }));
+  // Lifetime star breakdown (every review, not just the last 12 months):
+  // Local Incite's lifetime figure as of now, minus the reviews published
+  // after each report month ended. Null when Local Incite doesn't give one.
+  const lifeStars = life.allReviewStats && typeof life.allReviewStats === "object" ? life.allReviewStats : null;
+  const starsAllAsOf = (later: any[]) => {
+    if (!lifeStars) return null;
+    return Object.fromEntries([1, 2, 3, 4, 5].map((n) => [String(n),
+      Math.max(0, (num(lifeStars[String(n)]) ?? 0) - later.filter((r) => r.rating === n).length)]));
+  };
   const asOf = (total: number, avg: number | null, later: any[]) => {
     const rated = later.filter((r) => r.rating != null);
     const t = Math.max(0, total - later.length), tr = total - rated.length;
@@ -329,7 +338,7 @@ async function saveMonthly(supa: any, clientId: string, loc: any, reviews: any[]
     if (!stars) stars = await starsFromStored(supa, clientId, from, end);
     return { client_id: clientId, month: ymd(m), source: "local_incite", location_name: loc.full_name, location_address: loc.address || null,
       total_reviews: overall.total, overall_rating: overall.rating, period_reviews: inMonth.length, period_rating: avgRating(inMonth),
-      sites, stars_12m: stars, captured_at: now.toISOString() };
+      sites, stars_12m: stars, stars_all: starsAllAsOf(later), captured_at: now.toISOString() };
   }));
   if (rows.length) {
     const { error } = await supa.from("reputation_monthly").upsert(rows, { onConflict: "client_id,month,source" });
