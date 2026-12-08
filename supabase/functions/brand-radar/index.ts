@@ -13,7 +13,9 @@
 //  Cost: report/prompt management and custom-prompt data reads are free API
 //  calls. Ahrefs bills the prompt CHECKS themselves (prompts x engines x
 //  runs), so tracking starts OFF (app_settings.ai_tracking.enabled) and a
-//  Super Admin turns it on in Team & access.
+//  Super Admin turns it on in Team & access. ai_tracking.tiers limits the
+//  checks to clients on those plans (empty = every plan); other clients'
+//  reports keep their prompts with every engine set to "off".
 //
 //  Actions (POST { action, ... }):
 //    status                       any staff   settings + Ahrefs reachability
@@ -54,7 +56,7 @@ const CORS = {
 const json = (b: unknown, s = 200) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 
-const VERSION = "1.0.1";
+const VERSION = "1.1.0";
 const AH = "https://api.ahrefs.com/v3";
 const ALL_ENGINES = ["chatgpt", "google_ai_overviews", "google_ai_mode", "gemini", "perplexity", "copilot"];
 const ENGINE_LABEL: Record<string, string> = {
@@ -62,7 +64,9 @@ const ENGINE_LABEL: Record<string, string> = {
   gemini: "Gemini", perplexity: "Perplexity", copilot: "Copilot", claude: "Claude", grok: "Grok",
 };
 const FREQS = ["daily", "weekly", "monthly"];
-const DEFAULTS = { enabled: false, engines: ["chatgpt", "google_ai_overviews", "perplexity"], frequency: "weekly", prompts_per_client: 5, country: "us" };
+const DEFAULTS = { enabled: false, engines: ["chatgpt", "google_ai_overviews", "perplexity"], frequency: "weekly", prompts_per_client: 5, country: "us", tiers: [] as string[] };
+// Plans whose clients are tracked; an empty list means every plan.
+const ALL_TIERS = ["starter", "builder", "pro"];
 
 async function gateCaller(req: Request, roles?: string[]): Promise<{ userId: string | null; role: string } | Response> {
   const tok = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
@@ -118,13 +122,30 @@ function cleanSettings(v: any) {
   if (!FREQS.includes(s.frequency)) s.frequency = "weekly";
   s.prompts_per_client = Math.min(Math.max(1, Number(s.prompts_per_client) || 5), 20);
   s.country = /^[a-z]{2}$/.test(String(s.country)) ? s.country : "us";
+  s.tiers = (Array.isArray(s.tiers) ? s.tiers : []).map((t: unknown) => String(t)).filter((t: string) => ALL_TIERS.includes(t));
+  if (s.tiers.length === ALL_TIERS.length) s.tiers = [];
   return s;
 }
-const frequencyPlan = (s: any) => ALL_ENGINES.map((e) => ({ data_source: e, frequency: s.enabled && s.engines.includes(e) ? s.frequency : "off" }));
+// Is a client on this plan tracked? (empty tiers = every plan)
+const tierTracked = (s: any, tier: unknown) => !s.tiers.length || s.tiers.includes(String(tier || ""));
+// Per-engine check frequency for one client's report: off unless tracking is
+// on, the engine is selected and the client's plan is tracked.
+const frequencyPlan = (s: any, tier?: unknown) => ALL_ENGINES.map((e) => ({
+  data_source: e, frequency: s.enabled && s.engines.includes(e) && tierTracked(s, tier) ? s.frequency : "off" }));
+// Push every report's frequency to match the settings and its client's plan
+// (Ahrefs management calls are free). Also catches clients whose plan changed.
+async function syncFrequencies(supa: any, s: any) {
+  const { data: cl } = await supa.from("clients").select("brand_radar_report_id, tier").not("brand_radar_report_id", "is", null);
+  const rows = (cl || []).filter((c: any) => c.brand_radar_report_id);
+  return eachClient(rows.map((c: any) => `${c.brand_radar_report_id}|${c.tier}`), (k) => {
+    const [rid, tier] = k.split("|");
+    return ahrefs("PATCH", "management/brand-radar-reports", {}, { report_id: rid, prompts_frequency: frequencyPlan(s, tier) });
+  }, 4);
+}
 
 // What the latest audit learned about the business: services, type, city, local competitors.
 async function clientContext(supa: any, clientId: string) {
-  const { data: c } = await supa.from("clients").select("id, name, url, market, status, intake, brand_radar_report_id").eq("id", clientId).maybeSingle();
+  const { data: c } = await supa.from("clients").select("id, name, url, market, status, tier, intake, brand_radar_report_id").eq("id", clientId).maybeSingle();
   if (!c) throw new Error("client not found");
   const { data: a } = await supa.from("audits").select("id, raw->business, raw->tradeArea, raw->competitorsDetail")
     .eq("client_id", clientId).order("run_at", { ascending: false }).limit(1).maybeSingle();
@@ -176,7 +197,7 @@ async function setupClient(supa: any, clientId: string, s: any, overridePrompts?
       name: `${ctx.c.name || ctx.root} (${ctx.root})`.slice(0, 120),
       brand: [{ names: [ctx.c.name || ctx.root], url_groups: [{ target: ctx.root, scope: "domain" }] }],
       competitors: ctx.comps.map((d) => ({ url_groups: [{ target: d, scope: "domain" }] })),
-      prompts_frequency: frequencyPlan(s),
+      prompts_frequency: frequencyPlan(s, ctx.c.tier),
     });
     reportId = String(res?.reports?.[0]?.report_id || "");
     if (!reportId) throw new Error("Ahrefs created no report id");
@@ -305,12 +326,15 @@ Deno.serve(async (req) => {
       let ahrefsOk = false, ahrefsError: string | null = null, reportsInAhrefs: number | null = null;
       try { const r = await ahrefs("GET", "management/brand-radar-reports"); ahrefsOk = true; reportsInAhrefs = (r?.reports || []).length; }
       catch (e) { ahrefsError = String((e as any)?.message || e); }
-      const { data: cl } = await supa.from("clients").select("id, brand_radar_report_id").eq("status", "active");
-      const tracked = (cl || []).filter((c: any) => c.brand_radar_report_id).length;
+      const { data: cl } = await supa.from("clients").select("id, tier, brand_radar_report_id").eq("status", "active");
+      const withReport = (cl || []).filter((c: any) => c.brand_radar_report_id);
+      const tracked = withReport.filter((c: any) => tierTracked(s, c.tier)).length;
       const { data: last } = await supa.from("ai_visibility").select("captured_at").order("captured_at", { ascending: false }).limit(1).maybeSingle();
       const monthlyRuns = s.frequency === "daily" ? 30 : s.frequency === "weekly" ? 4.33 : 1;
       return json({ ok: true, version: VERSION, settings: s, ahrefs_ok: ahrefsOk, ahrefs_error: ahrefsError, reports_in_ahrefs: reportsInAhrefs,
-        active_clients: (cl || []).length, clients_with_report: tracked, last_snapshot: last?.captured_at || null,
+        active_clients: (cl || []).length, clients_with_report: withReport.length, clients_tracked: tracked,
+        clients_by_tier: Object.fromEntries(ALL_TIERS.map((t) => [t, withReport.filter((c: any) => c.tier === t).length])),
+        last_snapshot: last?.captured_at || null,
         est_checks_per_month: Math.round(tracked * s.prompts_per_client * s.engines.length * monthlyRuns) });
     }
 
@@ -318,17 +342,16 @@ Deno.serve(async (req) => {
       const clean = cleanSettings({ ...s, ...(body.settings || {}) });
       const { error: sErr } = await supa.from("app_settings").upsert({ key: "ai_tracking", value: clean });
       if (sErr) return json({ error: `saving settings: ${sErr.message}` }, 500);
-      const { data: cl } = await supa.from("clients").select("id, brand_radar_report_id").not("brand_radar_report_id", "is", null);
-      const ids = (cl || []).filter((c: any) => c.brand_radar_report_id).map((c: any) => String(c.brand_radar_report_id));
-      const stats = await eachClient(ids, (rid) => ahrefs("PATCH", "management/brand-radar-reports", {}, { report_id: rid, prompts_frequency: frequencyPlan(clean) }), 4);
+      const stats = await syncFrequencies(supa, clean);
       return json({ ok: stats.failed === 0, settings: clean, reports_updated: stats.ok, failed: stats.failed, errors: stats.errors.slice(0, 10) });
     }
 
     if (action === "setup_all" || action === "collect_all") {
-      const { data: cl } = await supa.from("clients").select("id, brand_radar_report_id").eq("status", "active");
-      const ids = (cl || []).filter((c: any) => action === "setup_all" ? !c.brand_radar_report_id : !!c.brand_radar_report_id).map((c: any) => c.id);
+      const { data: cl } = await supa.from("clients").select("id, tier, brand_radar_report_id").eq("status", "active");
+      const ids = (cl || []).filter((c: any) => action === "setup_all" ? !c.brand_radar_report_id : (!!c.brand_radar_report_id && tierTracked(s, c.tier))).map((c: any) => c.id);
       if (action === "collect_all" && !s.enabled && body.force !== true) return json({ ok: true, skipped: "tracking is off", clients: ids.length });
-      const work = eachClient(ids, (id) => action === "setup_all" ? setupClient(supa, id, s) : collectClient(supa, id, s));
+      const work = action === "setup_all" ? eachClient(ids, (id) => setupClient(supa, id, s))
+        : syncFrequencies(supa, s).then(() => eachClient(ids, (id) => collectClient(supa, id, s)));
       inBackground(action, work);
       return json({ ok: true, background: true, clients: ids.length }, 202);
     }
