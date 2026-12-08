@@ -65,7 +65,7 @@ const CORS = {
 const json = (b: unknown, s = 200) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 
-const VERSION = "1.3.1";
+const VERSION = "1.3.2";
 const PLACES = "https://places.googleapis.com/v1";
 const DETAIL_FIELDS = "id,displayName,formattedAddress,rating,userRatingCount,reviews,googleMapsUri,websiteUri,businessStatus";
 const SEARCH_FIELDS = "places.id,places.displayName,places.formattedAddress,places.rating,places.userRatingCount,places.websiteUri,places.googleMapsUri";
@@ -277,6 +277,18 @@ async function liReviewStats(locationId: string, days: number) {
   return j?.statistics?.ReviewResponseStatistics || {};
 }
 
+// 12-month star breakdown counted from stored reviews: Local Incite's own
+// reviews when this client has any, else the ones pulled from Google.
+async function starsFromStored(supa: any, clientId: string, from: Date, end: Date) {
+  const { count: li } = await supa.from("reputation_reviews").select("review_id", { count: "exact", head: true })
+    .eq("client_id", clientId).eq("source", "local_incite");
+  const { data } = await supa.from("reputation_reviews").select("rating").eq("client_id", clientId)
+    .eq("source", (li || 0) > 0 ? "local_incite" : "google")
+    .gte("published_at", from.toISOString()).lt("published_at", end.toISOString()).limit(5000);
+  const rows = data || [];
+  return Object.fromEntries([1, 2, 3, 4, 5].map((n) => [String(n), rows.filter((r: any) => Number(r.rating) === n).length]));
+}
+
 // reputation_monthly rows for `months` (first days), from the lifetime
 // statistics (as of now) minus the reviews published after each month ended.
 // `reviews` must cover every month asked for, through today.
@@ -290,7 +302,7 @@ async function saveMonthly(supa: any, clientId: string, loc: any, reviews: any[]
     const rating = avg == null || tr <= 0 ? null : Math.round(((avg * total - rated.reduce((a, r) => a + r.rating, 0)) / tr) * 100) / 100;
     return { total: t, rating: rating == null ? null : Math.min(5, Math.max(0, rating)) };
   };
-  const rows = months.map((m) => {
+  const rows = await Promise.all(months.map(async (m) => {
     const end = monthStart(m, 1), isCurrent = end > now;
     const inMonth = reviews.filter((r) => r.published_at && new Date(r.published_at) >= m && new Date(r.published_at) < end);
     const later = isCurrent ? [] : reviews.filter((r) => r.published_at && new Date(r.published_at) >= end);
@@ -304,18 +316,21 @@ async function saveMonthly(supa: any, clientId: string, loc: any, reviews: any[]
     // Star breakdown for the 12 months to the month's end: the API's own figure
     // for the current / just-closed month, otherwise counted from the reviews.
     let stars: any = null;
+    const from = monthStart(m, -11);
     if (isCurrent || monthStart(now, -1).getTime() === m.getTime()) stars = year.allReviewStats || null;
-    else {
-      const from = monthStart(m, -11);
-      if (since <= from) {
-        const win = reviews.filter((r) => r.published_at && new Date(r.published_at) >= from && new Date(r.published_at) < end);
-        stars = Object.fromEntries([1, 2, 3, 4, 5].map((n) => [String(n), win.filter((r) => r.rating === n).length]));
-      }
+    else if (since <= from) {
+      const win = reviews.filter((r) => r.published_at && new Date(r.published_at) >= from && new Date(r.published_at) < end);
+      stars = Object.fromEntries([1, 2, 3, 4, 5].map((n) => [String(n), win.filter((r) => r.rating === n).length]));
     }
+    // Local Incite leaves the breakdown out when the location had no reviews
+    // in the window, and a daily run only fetches the last month or two of
+    // reviews. Count from the stored review history instead of leaving it
+    // null (Looker showed star_count as null).
+    if (!stars) stars = await starsFromStored(supa, clientId, from, end);
     return { client_id: clientId, month: ymd(m), source: "local_incite", location_name: loc.full_name, location_address: loc.address || null,
       total_reviews: overall.total, overall_rating: overall.rating, period_reviews: inMonth.length, period_rating: avgRating(inMonth),
       sites, stars_12m: stars, captured_at: now.toISOString() };
-  });
+  }));
   if (rows.length) {
     const { error } = await supa.from("reputation_monthly").upsert(rows, { onConflict: "client_id,month,source" });
     if (error) throw new Error(`saving monthly reputation: ${error.message}`);
