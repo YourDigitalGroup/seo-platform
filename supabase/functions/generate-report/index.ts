@@ -39,7 +39,7 @@
 // ============================================================================
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const REPORT_VERSION = "2.4.0";
+const REPORT_VERSION = "2.5.0";
 const ENGINE_NAMES: Record<string, string> = {
   chatgpt: "ChatGPT", google_ai_overviews: "Google AI Overviews", google_ai_mode: "Google AI Mode",
   gemini: "Gemini", perplexity: "Perplexity", copilot: "Copilot", claude: "Claude", grok: "Grok",
@@ -181,7 +181,19 @@ Deno.serve(async (req) => {
 
     // ── 3. Work executed + content quality gate ──────────────────────────────
     const { data: pushedFixes } = await supa.from("fixes").select("id, kind, target_page, status").eq("audit_id", pkg.audit_id).in("status", ["pushed", "verified"]);
-    const { data: approvedDrafts } = await supa.from("content_drafts").select("id, title, kind").eq("package_id", pkg.id).eq("approved", true);
+    // This cycle's content: drafts approved since the last reporting cycle,
+    // across ALL of the client's packages (a newer package must not hide work
+    // approved in an older one). First cycle: everything approved so far.
+    const { data: clientPkgRows } = await supa.from("packages").select("id").eq("client_id", client.id);
+    const cyclePkgIds = (clientPkgRows || []).map((p: any) => p.id);
+    let approvedDrafts: any[] = [];
+    if (cyclePkgIds.length) {
+      let q = supa.from("content_drafts").select("id, title, kind, approved_at, updated_at")
+        .in("package_id", cyclePkgIds).eq("approved", true).lte("approved_at", currentAudit.run_at);
+      if (lastPrior && !isFirstCycle) q = q.gt("approved_at", lastPrior.run_at);
+      const { data } = await q.order("approved_at", { ascending: true });
+      approvedDrafts = data || [];
+    }
     // Near-duplicate gate: pages differing only by a city token are counted
     // once in the client deliverable (variants logged in meta, never listed).
     const raw = currentAudit.raw || {};
