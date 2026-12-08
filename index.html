@@ -1058,7 +1058,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in →</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.48.1</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.49.0</div>
   </div>
   </div>
 </div>
@@ -1146,7 +1146,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.48.1</span>
+        <span>44i, Inc. · Internal Ops Console · V5.49.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1194,7 +1194,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.48.1</span>
+        <span>44i, Inc. · Internal Ops Console · V5.49.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1358,7 +1358,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.48.1 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.49.0 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1376,7 +1376,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.48.1</span>
+      <span>44i, Inc. · Internal Ops Console · V5.49.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1439,7 +1439,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.48.1</span>
+      <span>44i, Inc. · Internal Ops Console · V5.49.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -6136,7 +6136,7 @@ const INTAKE_FIELDS=[
   ['logo_url','Business logo image URL','https://…'],['cover_image_url','Business cover image URL','https://…'],['gallery_image_urls','Gallery image URLs (one per line)','https://…'],
   ['appointment_url','Appointment / quote link','https://…'],
   ['gbp_shortname','GBP shortname','only used in GBP'],
-  ['landing_targets','Targeted landing pages','one per line — a page topic or URL; the plan builds these first'],
+  ['landing_targets','Pages to build','one page per line, e.g. Organic Lawn Care Solon, IA'],
   ['competitors','Known competitors','one per line — a business name or its website (e.g. BankPlus or bankplus.net); the audit benchmarks against these first']];
 // The kickoff form renders in sections, not one wall of boxes.
 
@@ -6324,15 +6324,18 @@ async function renderBizFacts(){
   const ct=document.getElementById('content-targets');
   if(ct) ct.innerHTML=`
     <div class="section-h" style="margin-top:22px"><h2>Content Targeting</h2><div class="ln"></div><span class="tag">drives topic &amp; content generation</span></div>
-    <div class="bf-sec"><h4>Target keywords</h4>
-      <div class="wmeta" style="margin:-2px 0 10px">Up to five searches the campaign must win — content is written for these first. Location can be a city, city + state, or ZIP; blank uses the business city.</div>
+    <div class="bf-sec"><h4>Searches to win <span style="text-transform:none;letter-spacing:0;font-weight:500;color:var(--s-mut)">· target keywords</span></h4>
+      <div class="wmeta" style="margin:-2px 0 10px">What a customer types into Google, plus where. Every blog, pillar page, Business Profile post and FAQ is written to win these first. Up to five; location can be a city, city + state or ZIP (blank uses the business city).</div>
       <div id="bf-kwrows">${(()=>{
         let maxN=5; for(let n=6;n<=40;n++) if(String(iv['kw'+n]||'').trim()||String(iv['kwl'+n]||'').trim()) maxN=n;
         return Array.from({length:maxN},(_,x)=>x+1).map(n=>bfKwRow(n, iv['kw'+n]||sug['kw'+n]||'', iv['kwl'+n]||sug['kwl'+n]||'', !iv['kw'+n]&&sug['kw'+n])).join('');
       })()}</div>
       <button class="tbtn" style="margin-top:4px" onclick="bfAddKw()"><i class="fa-solid fa-plus"></i> Add keyword</button>
     </div>
-    <div class="bf-sec"><h4>Targeted landing pages</h4><div class="bf-grid">${field('landing_targets','',true)}</div></div>
+    <div class="bf-sec"><h4>Pages to build <span style="text-transform:none;letter-spacing:0;font-weight:500;color:var(--s-mut)">· targeted landing pages</span></h4>
+      <div class="wmeta" style="margin:-2px 0 10px">The dedicated pages to create, one per line, written as the page's topic (usually service + town, e.g. <i>Organic Lawn Care Solon, IA</i>). Each line becomes its own landing page, and the Targeted Landing Pages report tracks it. A search above doesn't get its own page unless it's listed here too.</div>
+      <div class="bf-grid">${field('landing_targets','',true)}</div>
+      <button class="tbtn" style="margin-top:6px" onclick="bfKwToPages()"><i class="fa-solid fa-arrow-down"></i> Add a page for each search above</button></div>
     <div class="bf-sec"><h4>Known competitors</h4><div class="bf-grid">${field('competitors','',true)}</div></div>`;
   LLO_IMAGE_FIELDS.forEach(lloImagePreview);
   if(!iv.logo_url&&!sug.logo_url)lloDetectLogo(true);
@@ -6393,6 +6396,23 @@ function bfKwRow(n,kw,loc,isSug){
     <span class="bf-kwin">in</span>
     <input id="bf-kwl${n}" value="${esc(loc||'')}" placeholder="city, ST (optional)" oninput="bfAutoSave()">
   </div>`;
+}
+// Fill "Pages to build" with one page per target search ("keyword town"),
+// skipping any already listed.
+function bfKwToPages(){
+  const ta=document.getElementById('bf-landing_targets'); if(!ta) return;
+  const have=String(ta.value||'').split(/\n+/).map(x=>x.trim()).filter(Boolean);
+  const seen=new Set(have.map(x=>x.toLowerCase()));
+  let added=0;
+  document.querySelectorAll('#bf-kwrows .bf-kwrow').forEach((row,i)=>{
+    const k=(document.getElementById('bf-kw'+(i+1))?.value||'').trim(); if(!k) return;
+    const l=(document.getElementById('bf-kwl'+(i+1))?.value||'').trim();
+    const line=l&&!k.toLowerCase().includes(l.split(',')[0].trim().toLowerCase())?`${k} ${l}`:k;
+    if(!seen.has(line.toLowerCase())){ have.push(line); seen.add(line.toLowerCase()); added++; }
+  });
+  if(!added){ showToast('Every search above already has a page listed'); return; }
+  ta.value=have.join('\n'); ta.dataset.touched='1'; bfAutoSave();
+  showToast(`${added} page${added===1?'':'s'} added — save to keep them`);
 }
 function bfAddKw(){
   const wrap=document.getElementById('bf-kwrows'); if(!wrap) return;
