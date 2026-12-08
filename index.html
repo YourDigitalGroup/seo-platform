@@ -317,6 +317,8 @@ body[data-theme=dark] .sctile[data-tip]:hover::after{background:#0d1728;border:1
 .qlink{display:block;font-size:11px;color:var(--muted);padding-left:10px;margin-top:2px}
 .qlink input{font-family:inherit;font-size:11px;padding:2px 8px;border:1px solid var(--line);border-radius:7px;background:var(--mist);color:var(--ink);width:230px}
 .qlink .fa-image{color:var(--grow-d);margin-left:6px}
+.qkwin{font-family:inherit;font-size:11px;padding:1px 6px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--muted);width:220px}
+.qkwin:hover,.qkwin:focus{border-color:var(--line);background:var(--mist);color:var(--ink);outline:none}
 .qmonth{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--s-head);padding:14px 4px 6px;border-bottom:1px solid var(--line);margin-bottom:6px}
 /* ── kickoff form (LLO accordion) — sectioned, not a wall of boxes ── */
 .bf-sec{margin-top:14px;padding:14px 16px;background:var(--mist);border:1px solid var(--line);border-radius:var(--r-sm)}
@@ -1058,7 +1060,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in →</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.50.0</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.51.0</div>
   </div>
   </div>
 </div>
@@ -1146,7 +1148,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.50.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.51.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1194,7 +1196,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.50.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.51.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1358,7 +1360,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.50.0 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.51.0 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1376,7 +1378,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.50.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.51.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1439,7 +1441,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.50.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.51.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -5262,7 +5264,7 @@ function renderQueue(){
     const openable=(t.status==='drafted'||t.status==='approved');
     const gw=t.kind==='gbp_post'&&gSch[t._id||t.title];
     return `<div class="qrow qedit">
-      <span><input class="qtitle" value="${esc(t.title)}" oninput="editTopicTitle(${i},this.value)"><span class="qkw" style="font-size:11px;color:var(--muted);padding-left:10px">↳ ${esc(t.keyword)}${t.source==='manual'?' · manual':''}${gw?` · posts ${gw.when.toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'America/Chicago'})}${gw.catchup?' (catch-up)':''}`:''}</span>
+      <span><input class="qtitle" value="${esc(t.title)}" oninput="editTopicTitle(${i},this.value)" onchange="saveTopicTitle(${i},this.value)"><span class="qkw" style="font-size:11px;color:var(--muted);padding-left:10px">↳ <input class="qkwin" value="${esc(t.keyword)}" placeholder="target keyword" onchange="saveTopicKeyword(${i},this.value)" title="Target keyword the piece is written around. Change it here; you'll be asked whether to rewrite the draft for the new keyword.">${t.source==='manual'?' · manual':''}${gw?` · posts ${gw.when.toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'America/Chicago'})}${gw.catchup?' (catch-up)':''}`:''}</span>
         ${(t.kind==='blog'||t.kind==='gbp_post'||t.kind==='pillar')?`<span class="qlink">links to <input value="${esc(t.link||'')}" placeholder="/page-to-link-back-to" onchange="setLinkTarget(${i},this.value)" title="The piece links its focus keyword back to this page — auto-picked, change it if the engine guessed wrong">${t.image?`<i class="fa-solid fa-image" title="image attached"></i>`:''}</span>`:''}</span>
       <span><select class="qsel" onchange="changeKind(${i},this.value)">${kindOpts(t.kind)}</select></span>
       <span><select class="qsel" onchange="changeModel(${i},this.value)">${modelOpts(t.model)}</select></span>
@@ -5740,6 +5742,50 @@ async function autoFixFlagged(){
   showToast(still?`Rewrites done — ${still} draft(s) still flagged; open them to review or retire.`:`All flagged drafts rewritten clean ✓`, false, !still);
 }
 function editTopicTitle(i,v){ PK.topics[i].title=v; /* no re-render: keep focus */ }
+// V5.51.0: title and keyword edits are saved. A title edit used to stay in
+// the browser only, and the keyword could not be changed at all.
+async function saveTopicTitle(i,v){
+  const t=PK.topics[i]; if(!t) return; v=String(v||'').trim();
+  if(!v){ showToast('Title cannot be empty',true); renderQueue(); return; }
+  t.title=v;
+  if(OFFLINE||!t._id) return;
+  const {error}=await sb.from('content_topics').update({title:v}).eq('id',t._id);
+  if(error){ showToast('Title not saved: '+error.message,true); return; }
+  try{ await sb.from('content_drafts').update({title:v}).eq('topic_id',t._id); }catch(_){}
+  showToast('Title saved');
+}
+async function saveTopicKeyword(i,v){
+  const t=PK.topics[i]; if(!t) return; v=String(v||'').trim().replace(/\s+/g,' ');
+  if(!v){ showToast('Keyword cannot be empty',true); renderQueue(); return; }
+  if(v===t.keyword) return;
+  const old=t.keyword; t.keyword=v;
+  if(OFFLINE||!t._id){ renderQueue(); return; }
+  const {error}=await sb.from('content_topics').update({target_keyword:v}).eq('id',t._id);
+  if(error){ t.keyword=old; renderQueue(); showToast('Keyword not saved: '+error.message,true); return; }
+  if(t.source==='gap'){ const g=PK.gaps.find(g=>g.kw===old); if(g) g.sel=false; t.source='manual'; }
+  const hasDraft=t.status==='drafted'||t.status==='approved'||!!t.body;
+  if(!hasDraft){ renderQueue(); showToast(`Keyword saved — the piece will be written for "${v}"`); return; }
+  const ok=confirm(`Keyword changed to "${v}".\n\nRewrite this piece's draft for the new keyword now?`+
+    (t.status==='approved'?'\n\nIt is approved — the new draft will need approving again.':'')+
+    '\n\nCancel keeps the current draft (it was written for "'+old+'").');
+  if(!ok){ renderQueue(); showToast('Keyword saved — draft unchanged'); return; }
+  t.status='drafting'; renderQueue(); showToast(`Rewriting "${t.title}" for "${v}"…`);
+  try{
+    // No instruction: a fresh piece for the new keyword, not an edit of copy
+    // written around the old one.
+    const { data, error:gErr } = await sb.functions.invoke('generate-content', { body:{ topic_id:t._id } });
+    if(gErr||(data&&data.error)) throw new Error((data&&data.error)||gErr.message);
+    try{ await sb.from('deliverables').update({ state:'ready', draft_id:(data&&data.draft_id)||null }).eq('topic_id', t._id); }catch(_){}
+    let {data:d}=await sb.from('content_drafts').select('body,revision,generated_body,approval_type').eq('topic_id',t._id).order('revision',{ascending:false}).limit(1).maybeSingle();
+    if(!d) ({data:d}=await sb.from('content_drafts').select('body,revision').eq('topic_id',t._id).order('revision',{ascending:false}).limit(1).maybeSingle());
+    if(d){ t.body=d.body; t.revision=d.revision; t.generated=('generated_body' in d)?(d.generated_body||null):d.body; t.approval=d.approval_type||null; }
+    t.status='drafted'; t.edited=false;
+    renderQueue(); showToast(`"${t.title}" rewritten for "${v}" — open it to review`, false, true);
+  }catch(e){
+    t.status='queued'; renderQueue();
+    showToast('Keyword saved, but the rewrite failed — click Generate drafts to try again',true);
+  }
+}
 function changeKind(i,k){ PK.topics[i].kind=k; PK.topics[i].model=modelForKind(k); renderQueue(); }
 function changeModel(i,m){ PK.topics[i].model=m; renderQueue(); }
 function removeTopic(i){
