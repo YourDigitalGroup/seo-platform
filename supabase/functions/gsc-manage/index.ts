@@ -282,7 +282,10 @@ async function setup(supa: any, id: string) {
   const { siteEntry } = await g(token, "GET", `${WMT}/sites`);
   let prop = pickProperty(siteEntry || [], host, origin);
   const steps: string[] = [];
-  if (prop && canManage(prop.perm)) {
+  // A manageable property only counts when it covers the live origin: a www
+  // property is near-empty for a site that redirects www to the bare domain.
+  const covers = !!prop && (prop.url === origin || prop.url.startsWith("sc-domain:"));
+  if (prop && canManage(prop.perm) && covers) {
     steps.push(`Property ${prop.url} already set up (${prop.perm === "siteOwner" ? "owner" : "full access"}).`);
   } else {
     if (!prop || prop.url !== origin) {

@@ -118,7 +118,7 @@ Deno.serve(async (req) => {
     }
 
     const { data: client, error: cErr } = await supa.from("clients")
-      .select("id, url, intake, gsc_account_override, partner_groups(gsc_account)").eq("id", client_id).single();
+      .select("id, url, intake, gsc_property, gsc_account_override, partner_groups(gsc_account)").eq("id", client_id).single();
     if (cErr || !client) return json({ error: "client not found", detail: cErr?.message }, 404);
     // The GSC credential is fixed by partner group, not by individual client.
     // Keep the legacy write action as an explicit rejection so old clients
@@ -193,7 +193,11 @@ Deno.serve(async (req) => {
        ? new URL(String(client.url)).protocol : "https:";
     const preferredUrl = exactUrlSites.find((u:string)=>new URL(u).protocol===canonicalUrl);
     const exactDomain = sites.find((u:string)=>u.toLowerCase()===("sc-domain:"+domain.toLowerCase()));
-    const match = preferredUrl ?? exactDomain ?? exactUrlSites[0];
+    // The property gsc-manage picked for the site's live origin (it follows
+    // www <-> bare redirects) wins when this account can see it — otherwise a
+    // site that redirects www to the bare domain reads the near-empty www one.
+    const pinned = (client as any).gsc_property && sites.includes((client as any).gsc_property) ? String((client as any).gsc_property) : null;
+    const match = pinned ?? preferredUrl ?? exactDomain ?? exactUrlSites[0];
     if (!match) {
       return json({
         error: "service_account_not_added",
