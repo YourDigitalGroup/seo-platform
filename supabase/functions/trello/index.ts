@@ -23,6 +23,8 @@
 //   · attach  — attaches the campaign document to the client's card (the
 //       console calls it after Generate package, or from "Attach campaign doc").
 //   · comment — approval-trail comments on the client's card.
+//   · reassign — the client's strategist changed: moves the card to the new
+//       strategist's column, swaps strategist members, @mentions them.
 //   · attach_files — files on the client's card, one per item (GBP posts:
 //       publish date + full post). A file with the same name is replaced, so
 //       re-sending an edited post never leaves a stale copy. Plain text
@@ -76,11 +78,23 @@ Deno.serve(async (req) => {
 
     // staff only: a signed-in account WITHOUT a profiles row is a stranger
     // (email sign-up is open), not a team member.
+    // Server-side callers (pg_cron / seop_invoke_function) send the service
+    // key, a legacy JWT the gateway has already verified: trust its role.
     const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
-    const { data: caller } = await supa.auth.getUser(jwt);
-    if (!caller?.user) return json({ error: "sign in required" }, 401);
-    const { data: staff } = await supa.from("profiles").select("id").eq("id", caller.user.id).maybeSingle();
-    if (!staff) return json({ error: "staff only — this account has no staff profile" }, 403);
+    let service = !!jwt && jwt === (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "");
+    if (!service) {
+      try {
+        const part = jwt.split(".")[1] || "";
+        const claims = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "=")));
+        service = claims?.role === "service_role";
+      } catch { /* not a JWT */ }
+    }
+    if (!service) {
+      const { data: caller } = await supa.auth.getUser(jwt);
+      if (!caller?.user) return json({ error: "sign in required" }, 401);
+      const { data: staff } = await supa.from("profiles").select("id").eq("id", caller.user.id).maybeSingle();
+      if (!staff) return json({ error: "staff only — this account has no staff profile" }, 403);
+    }
 
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || "");
@@ -113,6 +127,36 @@ Deno.serve(async (req) => {
       const txt = await r.text();
       if (!r.ok) throw new Error(`Trello ${method} ${path} → HTTP ${r.status}: ${txt.slice(0, 200)}`);
       try { return JSON.parse(txt); } catch { return txt; }
+    };
+
+    // The strategist's column: the mapped list (settings.lists), else a list
+    // whose name has their first name and "seo", created if missing.
+    const strategistList = async (strategist: string, profileId: string, warnings: string[]) => {
+      const mapped = (settings.lists || {})[profileId] || "";
+      if (mapped) return { listId: mapped, listName: "(mapped column)" };
+      const first = strategist.split(/\s+/)[0].toLowerCase();
+      const lists: any[] = await trello("GET", `/boards/${BOARD}/lists`, { filter: "open" });
+      let list = lists.find((l) => { const n = String(l.name || "").toLowerCase(); return n.includes(first) && n.includes("seo"); });
+      if (!list) list = await trello("POST", "/lists", { name: `${strategist} SEO/AEO`, idBoard: BOARD, pos: "bottom" });
+      warnings.push("no column mapped for this strategist — used/created a list by name; map it in Team & access → Trello integration");
+      return { listId: String(list.id), listName: String(list.name) };
+    };
+    // The strategist's Trello member id and @handle (profiles.trello_username).
+    const strategistMember = async (profileId: string, warnings: string[]) => {
+      let memberId = "", atName = "";
+      if (profileId) {
+        try {
+          const { data: prof } = await supa.from("profiles").select("trello_username").eq("id", profileId).maybeSingle();
+          atName = String(prof?.trello_username || "").replace(/^@/, "").trim();
+        } catch (_) { /* trello_settings.sql not run yet */ }
+      }
+      if (atName) {
+        try { const m = await trello("GET", `/members/${encodeURIComponent(atName)}`, { fields: "id,username" }); memberId = m?.id || ""; }
+        catch (_) { warnings.push(`Trello user @${atName} not found — check the @username in Team & access`); }
+      } else {
+        warnings.push("no Trello @username on this strategist — set it in Team & access to enable tagging");
+      }
+      return { memberId, atName };
     };
 
     if (action === "lists") {
@@ -154,19 +198,7 @@ Deno.serve(async (req) => {
       if (!strategist) return json({ error: "strategist_name required" }, 400);
       const warnings: string[] = [];
 
-      // ── Column: the strategist's mapped list; fallback = find/create by name
-      let listId = (settings.lists || {})[profileId] || "";
-      let listName = "";
-      if (listId) {
-        listName = "(mapped column)";
-      } else {
-        const first = strategist.split(/\s+/)[0].toLowerCase();
-        const lists: any[] = await trello("GET", `/boards/${BOARD}/lists`, { filter: "open" });
-        let list = lists.find((l) => { const n = String(l.name || "").toLowerCase(); return n.includes(first) && n.includes("seo"); });
-        if (!list) list = await trello("POST", "/lists", { name: `${strategist} SEO/AEO`, idBoard: BOARD, pos: "bottom" });
-        listId = list.id; listName = list.name;
-        warnings.push("no column mapped for this strategist — used/created a list by name; map it in Team & access → Trello integration");
-      }
+      const { listId, listName } = await strategistList(strategist, profileId, warnings);
 
       // ── Title from the template ({domain} {client} {group} {plan} {market})
       let groupName = "";
@@ -182,19 +214,7 @@ Deno.serve(async (req) => {
       const name = template.replace(/\{(domain|client|group|plan|market)\}/gi, (_, k) => vars[k.toLowerCase()] || "").replace(/\s{2,}/g, " ").trim();
 
       // ── Strategist tagging: card member + @mention (profiles.trello_username)
-      let memberId = "", atName = "";
-      if (profileId) {
-        try {
-          const { data: prof } = await supa.from("profiles").select("trello_username").eq("id", profileId).maybeSingle();
-          atName = String(prof?.trello_username || "").replace(/^@/, "").trim();
-        } catch (_) { /* trello_settings.sql not run yet */ }
-      }
-      if (atName) {
-        try { const m = await trello("GET", `/members/${encodeURIComponent(atName)}`, { fields: "id,username" }); memberId = m?.id || ""; }
-        catch (_) { warnings.push(`Trello user @${atName} not found — check the @username in Team & access`); }
-      } else {
-        warnings.push("no Trello @username on this strategist — set it in Team & access to enable tagging");
-      }
+      const { memberId, atName } = await strategistMember(profileId, warnings);
 
       const due = new Date(Date.now() + DUE_DAYS * 86400000).toISOString();
       const iv = (client.intake || {}) as Record<string, string>;
@@ -344,6 +364,43 @@ Deno.serve(async (req) => {
         } catch (e) { failed.push(`comment (${String((e as any)?.message || e).slice(0, 60)})`); }
       }
       return json({ ok: failed.length === 0, attached, replaced, tagged: tagged || null, ...(failed.length ? { failed } : {}) });
+    }
+
+    // Strategist changed after the card went up: move the card to the new
+    // strategist's column, swap the strategist members (other staff on the
+    // card stay), and @mention the new strategist.
+    if (action === "reassign") {
+      if (!client.trello_card_id) return json({ error: "no Trello card on this client — submit to a specialist first" }, 400);
+      if (!BOARD) return json({ error: "no board id — set it in Team & access → Trello integration" }, 400);
+      const strategist = String(body.strategist_name || "").trim();
+      const profileId = String(body.strategist_profile_id || "").trim();
+      if (!strategist || !profileId) return json({ error: "strategist_name and strategist_profile_id required" }, 400);
+      const warnings: string[] = [];
+      const cardId = String(client.trello_card_id);
+      const { listId, listName } = await strategistList(strategist, profileId, warnings);
+      const { memberId, atName } = await strategistMember(profileId, warnings);
+      await trello("PUT", `/cards/${cardId}`, { idList: listId, pos: "top" });
+      const { data: others } = await supa.from("profiles").select("trello_username").eq("role", "strategist").neq("id", profileId);
+      const card = await trello("GET", `/cards/${cardId}`, { fields: "idMembers,shortUrl", members: "true", member_fields: "username" });
+      const drop = new Set((others || []).map((p: any) => String(p.trello_username || "").replace(/^@/, "").toLowerCase()).filter(Boolean));
+      const removed: string[] = [];
+      for (const m of (card?.members || [])) {
+        if (drop.has(String(m.username || "").toLowerCase())) {
+          try { await trello("DELETE", `/cards/${cardId}/idMembers/${m.id}`); removed.push(m.username); }
+          catch (_) { warnings.push(`could not remove @${m.username} from the card`); }
+        }
+      }
+      if (memberId && !(card?.idMembers || []).includes(memberId)) {
+        try { await trello("POST", `/cards/${cardId}/idMembers`, { value: memberId }); }
+        catch (_) { warnings.push(`could not add @${atName} to the card`); }
+      }
+      const note = String(body.note || "").trim();
+      try {
+        await trello("POST", `/cards/${cardId}/actions/comments`, {
+          text: `${atName ? "@" + atName : strategist} This package has been reassigned to you.${note ? " " + note : ""}`.slice(0, 1000) });
+      } catch (_) { warnings.push("card moved but the reassignment comment failed"); }
+      return json({ ok: true, card_url: card?.shortUrl || null, list: listName, removed, tagged: !!memberId,
+        warning: warnings.length ? warnings.join("; ") : null });
     }
 
     if (action === "comment") {

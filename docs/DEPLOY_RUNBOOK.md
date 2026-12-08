@@ -296,7 +296,16 @@ integration** set the Board ID, the card-title template (variables {domain}
 {client} {group} {plan} {market}), and each strategist's column — "Load
 board columns" lists them by name. Each user row also takes a Trello
 @username so the strategist is added to the card and @mentioned. Cards get
-one checklist per campaign month with that month's deliverables.
+one checklist per campaign month with that month's deliverables. Changing a
+client's strategist moves its card to the new strategist's column and tags
+them (`reassign`).
+
+**Default strategist per partner group.** Each group's Social media strategist
+(Partner groups → Edit) also handles its SEO/AEO and email. Run
+`supabase/migrations/default_strategist.sql`: a client added without a
+strategist gets the group's person (per-client override first), and the Add
+client form pre-selects them. The automatic hand-off uses the same person
+before falling back to the agency default.
 Both need `supabase/migrations/platform_extras.sql` run first (draft image
 columns, topic link_target, clients.trello_card_id). For Looker Studio and
 TapClicks (the full progress report — every section — plus platform data), run `looker_views.sql`, redeploy `generate-report` (2.2.0 saves the report snapshots the views read), deploy `report-feed` (secret:

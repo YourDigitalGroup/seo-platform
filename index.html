@@ -1058,7 +1058,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in →</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.46.4</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.47.0</div>
   </div>
   </div>
 </div>
@@ -1146,7 +1146,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.46.4</span>
+        <span>44i, Inc. · Internal Ops Console · V5.47.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1194,7 +1194,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.46.4</span>
+        <span>44i, Inc. · Internal Ops Console · V5.47.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1358,7 +1358,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.46.4 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.47.0 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1376,7 +1376,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.46.4</span>
+      <span>44i, Inc. · Internal Ops Console · V5.47.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1439,7 +1439,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.46.4</span>
+      <span>44i, Inc. · Internal Ops Console · V5.47.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1691,11 +1691,12 @@ async function loadStaff(){
 }
 const userById = id => USERS.find(u=>u.id===id);
 // Who gets the hand-off by default: the client's own strategist when they
-// have one, otherwise the agency's default specialist (Sarah — the account
+// have one, then the partner group's strategist, otherwise the agency's default specialist (Sarah — the account
 // whose Trello column is mapped), otherwise the first strategist.
 const DEFAULT_SPECIALIST_EMAIL='sarahb@44interactive.com';
 function defaultSpecialist(c){
   return (c&&STRATEGISTS.find(s=>s.id===c.strategist_id))
+    || (c&&groupDefaultStrategist(c.grpId||(activeGroup&&activeGroup.id)))
     || STRATEGISTS.find(s=>String(s.email||'').toLowerCase()===DEFAULT_SPECIALIST_EMAIL)
     || STRATEGISTS[0] || null;
 }
@@ -2958,6 +2959,24 @@ function groupStrategistName(gid, fallback){
   const p=(SOCIAL.people||[]).find(x=>x.trello===h) || USERS.find(u=>u.trello===h);
   return p?p.name:(fallback||'@'+h);
 }
+// The group's strategist (Social media strategist on the group = the same
+// person handles SEO/AEO and email) as an assignable account: the default
+// for new clients in that group.
+function groupDefaultStrategist(gid){
+  const h=String((SOCIAL.groups||{})[gid]||'').toLowerCase(); if(!h) return null;
+  return STRATEGISTS.find(u=>String(u.trello||'').toLowerCase()===h)||null;
+}
+// Strategist changed on a client that already has a Trello card: move the
+// card to the new strategist's column and tag them.
+async function reassignTrelloCard(c, stratId){
+  const su=userById(stratId);
+  if(OFFLINE||!c||!c.trello_card_id||c.trello_card_id==='pending'||!su) return;
+  try{
+    const {data,error}=await sb.functions.invoke('trello',{body:{action:'reassign', client_id:c.id, strategist_name:su.name, strategist_profile_id:su.id}});
+    if(error||(data&&data.error)) throw new Error((data&&data.error)||error.message);
+    showToast(`Trello card moved to ${su.name}${data.list&&data.list!=='(mapped column)'?` (${data.list})`:''}`+(data.warning?` · ${data.warning}`:''));
+  }catch(e){ showToast('Assigned, but the Trello card was not moved — '+String(e.message||e),true); }
+}
 async function editGroupPeople(gid){
   const g=GROUPS.find(x=>x.id===gid); if(!g||!canAssign()) return;
   try{ await fetchSocial(); }catch(_){}
@@ -3171,7 +3190,8 @@ function openAddModal(){
   document.getElementById('m-started').checked=false;
   document.getElementById('m-startmonth-wrap').style.display='none';
   document.getElementById('m-startmonth').innerHTML=Array.from({length:23},(_,i)=>`<option value="${i+2}">Month ${i+2}</option>`).join('');
-  document.getElementById('m-strat').innerHTML=`<option value="">— assign later —</option>`+STRATEGISTS.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+  const defStrat=activeGroup&&groupDefaultStrategist(activeGroup.id);
+  document.getElementById('m-strat').innerHTML=`<option value="">— assign later —</option>`+STRATEGISTS.map(s=>`<option value="${esc(s.id)}"${defStrat&&s.id===defStrat.id?' selected':''}>${esc(s.name)}</option>`).join('');
   fillSocialSelect(activeGroup&&activeGroup.id, null);
   document.getElementById('modal-grp').innerHTML=`Adding to <b>${esc(activeGroup.name)}</b> — package deploys in this partner's brand. As ${ROLE_LABEL[me.role]||'staff'}, assign the SEO/AEO strategist here.`;
   document.getElementById('modal').classList.add('open');
@@ -3318,7 +3338,9 @@ async function saveClientEdits(){
     ({error}=await sb.from('clients').update(upd).eq('id',c.id));
   }
   if(error){ showToast('Could not save the changes: '+error.message,true); return; }
+  const stratChanged=strat&&strat!==(c.strategist_id||null);
   Object.assign(c,upd);
+  if(stratChanged) reassignTrelloCard(c, strat);
   if(activeClient&&activeClient.id===c.id){ Object.assign(activeClient,upd); activeTier=activeClient.tier; }
   await saveClientSocial(c.id);
   closeAddModal();
@@ -3440,6 +3462,7 @@ function assignStrategist(id){
     sb.from('clients').update({strategist_id:id||null, assigned_by: id?me.id:null, assigned_at: id?new Date().toISOString():null})
       .eq('id',activeClient.id).then(({error})=>{ if(error){ console.error(error); showToast('Could not save assignment',true);} });
     const gc=groupClients.find(c=>c.id===activeClient.id); if(gc) gc.strategist_id=id||null;
+    if(id) reassignTrelloCard(activeClient, id);
   }
   showToast(su?`Assigned to ${su.name}`:'Strategist unassigned');
 }
@@ -5462,7 +5485,7 @@ function renderKickoffSubmit(){
         <button class="tbtn" id="ks-attach" onclick="attachCampaignDocToTrello(false)" title="Attach the latest campaign document to the card"><i class="fa-solid fa-paperclip"></i> Attach campaign doc</button>
         <a class="tbtn" href="https://trello.com/c/${esc(c.trello_card_id)}" target="_blank" rel="noopener">Open Trello card</a></span>`;
   } else {
-    el.innerHTML=`<div><b>Hand off to an SEO/AEO specialist</b><div class="wmeta">Happens automatically when the package finishes generating (to the client's strategist, or Sarah by default). Use the button to hand off now or to someone else: it creates a Trello card in their list with a 2-day deadline, the kickoff facts, client notes and the campaign doc.</div></div>
+    el.innerHTML=`<div><b>Hand off to an SEO/AEO specialist</b><div class="wmeta">Happens automatically when the package finishes generating (to the client's strategist, else the partner group's strategist). Use the button to hand off now or to someone else: it creates a Trello card in their list with a 2-day deadline, the kickoff facts, client notes and the campaign doc.</div></div>
       <span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <select class="fsel" id="ks-strat">${(()=>{ const d=defaultSpecialist(c); return STRATEGISTS.map(s=>`<option value="${esc(s.id)}" data-name="${esc(s.name)}"${d&&s.id===d.id?' selected':''}>${esc(s.name)}${STRATEGISTS.filter(x=>x.name===s.name).length>1?` (${esc(s.email||'')})`:''}</option>`).join(''); })()||'<option value="">— no strategists —</option>'}</select>
         <button class="tbtn" id="ks-btn" onclick="submitToSpecialist(false)">Submit to specialist</button></span>`;
