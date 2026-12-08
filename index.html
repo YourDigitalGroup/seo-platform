@@ -1058,7 +1058,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in →</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.47.0</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.48.0</div>
   </div>
   </div>
 </div>
@@ -1146,7 +1146,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.47.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.48.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1194,7 +1194,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.47.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.48.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1358,7 +1358,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.47.0 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.48.0 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1376,7 +1376,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.47.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.48.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1439,7 +1439,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.47.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.48.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -4635,14 +4635,20 @@ async function loadAiTracking(){
   try{ AI_STATUS=await brInvoke({action:'status'}); renderAiTracking(); }
   catch(e){ el.innerHTML=`<div class="wmeta" style="color:#c0392b">Could not load — ${esc(String(e.message||e))}</div>`; }
 }
+const AI_TIER_OPTS=[['starter','Starter'],['builder','Builder'],['pro','Pro']];
+function aiPickedTiers(){
+  const t=AI_TIER_OPTS.map(([k])=>k).filter(k=>document.getElementById('ai-tier-'+k)?.checked);
+  return t.length===AI_TIER_OPTS.length?[]:t;   // all plans = no filter
+}
 function aiEstimate(){
-  const st=AI_STATUS||{}; const n=st.clients_with_report||0;
+  const st=AI_STATUS||{}, by=st.clients_by_tier||null, tiers=aiPickedTiers();
+  const n=by?(tiers.length?tiers:AI_TIER_OPTS.map(([k])=>k)).reduce((a,k)=>a+(by[k]||0),0):(st.clients_with_report||0);
   const eng=AI_ENGINE_OPTS.filter(([k])=>document.getElementById('ai-eng-'+k)?.checked).length;
   const per=Number(document.getElementById('ai-ppc')?.value)||5;
   const f=document.getElementById('ai-freq')?.value||'weekly';
   const runs=f==='daily'?30:f==='weekly'?4.33:1;
   const out=document.getElementById('ai-est');
-  if(out) out.textContent=`About ${Math.round(n*per*eng*runs).toLocaleString()} Ahrefs prompt checks a month (${n} clients × ${per} questions × ${eng} engines × ${f}).`;
+  if(out) out.textContent=`About ${Math.round(n*per*eng*runs).toLocaleString()} Ahrefs prompt checks a month (${n} ${tiers.length?tiers.join(' + ')+' ':''}clients × ${per} questions × ${eng} engines × ${f}).`;
 }
 function renderAiTracking(){
   const el=document.getElementById('ai-tracking-settings'); if(!el||!AI_STATUS) return;
@@ -4653,10 +4659,12 @@ function renderAiTracking(){
       · ${st.clients_with_report||0} of ${st.active_clients||0} active clients set up
       · last answers checked ${st.last_snapshot?new Date(st.last_snapshot).toLocaleString():'never'}</div>
     <label style="display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:700;margin-bottom:12px;cursor:pointer">
-      <input type="checkbox" id="ai-enabled" ${s.enabled?'checked':''}> Tracking on — Ahrefs asks every client's questions on the engines below (billed as prompt checks on the Ahrefs plan)</label>
+      <input type="checkbox" id="ai-enabled" ${s.enabled?'checked':''}> Tracking on — Ahrefs asks the questions of every client on the plans below, on the engines below (billed as prompt checks on the Ahrefs plan)</label>
     <div class="bf-grid" style="margin-bottom:12px">
       <div class="bf-field bf-wide"><label>AI engines</label>
         <div style="display:flex;gap:14px;flex-wrap:wrap;padding-top:4px">${AI_ENGINE_OPTS.map(([k,l])=>`<label style="display:flex;gap:6px;align-items:center;font-size:13px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--ink);cursor:pointer"><input type="checkbox" id="ai-eng-${k}" onchange="aiEstimate()" ${(s.engines||[]).includes(k)?'checked':''}> ${l}</label>`).join('')}</div></div>
+      <div class="bf-field bf-wide"><label>Plans tracked</label>
+        <div style="display:flex;gap:14px;flex-wrap:wrap;padding-top:4px">${AI_TIER_OPTS.map(([k,l])=>`<label style="display:flex;gap:6px;align-items:center;font-size:13px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--ink);cursor:pointer"><input type="checkbox" id="ai-tier-${k}" onchange="aiEstimate()" ${!(s.tiers||[]).length||(s.tiers||[]).includes(k)?'checked':''}> ${l}</label>`).join('')}</div></div>
       <div class="bf-field"><label>How often</label><select id="ai-freq" onchange="aiEstimate()">${['weekly','monthly','daily'].map(f=>`<option value="${f}" ${s.frequency===f?'selected':''}>${f[0].toUpperCase()+f.slice(1)}</option>`).join('')}</select></div>
       <div class="bf-field"><label>Questions per new client</label><input id="ai-ppc" type="number" min="1" max="20" value="${Number(s.prompts_per_client)||5}" oninput="aiEstimate()"></div>
     </div>
@@ -4675,9 +4683,11 @@ async function saveAiTracking(){
     engines:AI_ENGINE_OPTS.map(([k])=>k).filter(k=>document.getElementById('ai-eng-'+k)?.checked),
     frequency:document.getElementById('ai-freq')?.value||'weekly',
     prompts_per_client:Number(document.getElementById('ai-ppc')?.value)||5,
+    tiers:aiPickedTiers(),
   };
+  if(!AI_TIER_OPTS.some(([k])=>document.getElementById('ai-tier-'+k)?.checked)){ showToast('Pick at least one plan',true); return; }
   if(!settings.engines.length){ showToast('Pick at least one AI engine',true); return; }
-  if(settings.enabled&&!(AI_STATUS?.settings?.enabled)&&!confirm('Turn AI citation tracking on? Ahrefs will start running (and billing) prompt checks for every client that is set up.')) return;
+  if(settings.enabled&&!(AI_STATUS?.settings?.enabled)&&!confirm('Turn AI citation tracking on? Ahrefs will start running (and billing) prompt checks for every set-up client on the selected plans.')) return;
   showToast('Saving and updating every Brand Radar report…');
   try{ const r=await brInvoke({action:'apply_settings', settings});
     showToast(r.failed?`Saved — ${r.reports_updated} reports updated, ${r.failed} failed: ${(r.errors||[])[0]||''}`:`Saved — ${r.reports_updated} reports updated`, !!r.failed, !r.failed); }
