@@ -12,7 +12,8 @@
       "mcp__Supabase__delete_branch",
       "mcp__Supabase__merge_branch",
       "mcp__Supabase__reset_branch",
-      "mcp__Supabase__rebase_branch"
+      "mcp__Supabase__rebase_branch",
+      "Bash(gh api -X PUT repos/YourDigitalGroup/seo-platform/pulls/*/merge*)"
     ]
   }
 }
