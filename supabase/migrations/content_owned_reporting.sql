@@ -4,7 +4,7 @@
 --    trigger; cleared if it is un-approved). Existing approvals are backfilled
 --    from updated_at, the closest record available.
 -- 2. looker_report_items_monthly gains section 'content_owned' (section 2):
---    every piece approved up to each report's date, across ALL of the
+--    every piece approved up to each report's build time, across ALL of the
 --    client's packages. title = content title, category = type label,
 --    item_date = approval date. It is the list behind content_published_total
 --    ("What You Own So Far"); 'content_published' stays the cycle's list.
@@ -104,7 +104,8 @@ UNION ALL
      WHERE p.client_id = r.client_id
        AND coalesce(t.status, '') <> 'retired'
        AND (t.status IN ('approved', 'published') OR d.updated_at IS NOT NULL)
-       AND coalesce(d.approved_at, d.updated_at, t.created_at) <= r.report_date
+       AND coalesce(d.approved_at, d.updated_at, t.created_at)
+           <= coalesce((SELECT rs.built_at FROM report_snapshots rs WHERE rs.id = r.report_id), r.report_date)
    ) o;
 
 revoke all on public.looker_report_items_monthly from anon, authenticated;
