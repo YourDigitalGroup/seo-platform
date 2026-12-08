@@ -17,7 +17,7 @@ the fallback for TapClicks plans without a database connector.
 |---|---|---|
 | `looker_reports` | report | every headline number: program month/phase/state + summary (§1), content published, fixes deployed, schema types, audit checks passing vs baseline (§2), this cycle's counts (§3), Search Console query surface/impressions/clicks/striking distance with last-cycle and baseline (§4), ranking keywords, est. visits, domain authority with baseline and the delta notes (§5), AEO readiness %, AI citation metrics (§6), next-actions count and review flag (§8). `is_latest` marks each client's newest report. |
 | `looker_report_grades` | pillar per report | §7: baseline / last cycle / now, not-assessed + coverage, regression, and the "Notes & next moves" text |
-| `looker_report_items` | list line per report | every table in the report, keyed by `section`: `content_by_type`, `schema_types` (§2) · `fixes_deployed`, `content_published` (§3) · `gsc_trend`, `early_movement` (§4) · `position_improvements`, `newly_ranking` (§5) · `citation_trend` (§6) · `next_actions`, `verified_fixed`, `not_pursuing`, `roadmap` (§8) |
+| `looker_report_items` | list line per report | every table in the report, keyed by `section`: `content_by_type`, `schema_types` (§2) · `fixes_deployed`, `content_published` (§3: content approved this cycle, across all of the client's packages) · `gsc_trend`, `early_movement` (§4) · `position_improvements`, `newly_ranking` (§5) · `citation_trend` (§6) · `next_actions`, `verified_fixed`, `not_pursuing`, `roadmap` (§8) |
 
 **Monthly dashboards: use the `_monthly` versions.** The weekly rebuild
 (plus any manual Rebuild) leaves several reports per client per month, so a
@@ -47,6 +47,15 @@ build & deploy assets"), `phase_title`, `phase_detail`, `program_label`,
 
 Every view carries `client_id`, `client_url` and `partner_group`. Blend on
 `report_id` (report views) or `client_id` (everything).
+
+## Content lists
+
+`looker_report_items_monthly` section **`content_owned`** lists every piece
+behind the "Content Published" total ("What You Own So Far"): `title`,
+`category` (type: Landing page, Blog article, ...) and `item_date` (approval
+date), for each monthly report. Use it for the program-to-date content table;
+`content_published` is only the current cycle's work and is often empty in a
+month with no new approvals. (`content_owned_reporting.sql`)
 
 ## Reputation Monitoring pages
 
