@@ -15,7 +15,7 @@
 //  Loaded after the main console script and uses its globals (sb, me, PK,
 //  activeClient, showToast, esc, buildDeployPackage, contentSchedule…).
 // ════════════════════════════════════════════════════════════
-const SF_VERSION = '5.54.0';
+const SF_VERSION = '5.55.0';
 const SF = { mode: null, step: 0, saveTimer: null, wp: null, wpChecking: false, lastPush: null, busy: false };
 
 const SF_GOALS = [
@@ -274,6 +274,10 @@ function sfStyles() {
   .sf-sumc h4{margin:0 0 6px;font-size:13px;display:flex;gap:8px;align-items:center}
   .sf-sumc p{margin:2px 0;font-size:13px;color:var(--s-mut)} .sf-sumc a{font-size:12.5px;cursor:pointer;color:var(--s-blue-text)}
   .sf-one{max-width:760px}
+  .sf-box.sharing .sf-why,.sf-box.sharing .sf-ask,.sf-box.sharing .sf-hint,.sf-box.sharing .sf-sugg,.sf-box.sharing .sf-missing{display:none!important}
+  .sf-tog{border:1.5px solid var(--s-border);background:var(--s-card);color:var(--s-ink);border-radius:99px;padding:6px 12px;font-size:12.5px;font-weight:700;display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+  .sf-tog.on{background:#2C4863;border-color:#2C4863;color:#fff} .sf-tog.coach{border-color:#629AD0;color:var(--s-blue-text)} .sf-tog.coach.on{background:#A2D29C;border-color:#A2D29C;color:#1B3145}
+  @media (max-width:900px){.sf-save{display:none}}
   .sf-sec{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--s-blue-text);margin:4px 0 8px}
   .sf-sec span{color:var(--s-mut);font-weight:600}
   .sf-one h2{font-size:28px;line-height:1.2;margin-bottom:10px}
@@ -305,6 +309,7 @@ function sfClose() {
   if (SF.saveTimer) sfSaveNow();
   const o = document.getElementById('sf-ov'); if (o) o.remove();
   SF.mode = null;
+  if (SF.coachWin) sfRenderCoach();
   document.removeEventListener('keydown', sfKey);
   // the Setup tab's Business Facts form reads the same intake: redraw it
   try { if (typeof renderBizFacts === 'function') renderBizFacts(); } catch (_) {}
@@ -379,6 +384,7 @@ function sfRefreshChrome() {
   const miss = sfScreenMissing(scr);
   const m = document.getElementById('sf-missing');
   if (m) m.innerHTML = miss.length ? `<i class="fa-solid fa-circle-info"></i> Still needed: ${esc(miss.join(', '))}` : '';
+  if (SF.coachWin) { clearTimeout(SF.coachT); SF.coachT = setTimeout(sfRenderCoach, 400); }
   const nb = document.getElementById('sf-next');
   if (nb) { nb.classList.toggle('ghost', !!miss.length); nb.innerHTML = miss.length ? 'Skip for now <i class="fa-solid fa-arrow-right"></i>' : 'Next <i class="fa-solid fa-arrow-right"></i>'; }
 }
@@ -466,14 +472,17 @@ function sfRenderIntake() {
   const sec = SF_AM_STEPS[SF.step], scr = sec.screens[SF.sub];
   const lastSec = SF.step === SF_AM_STEPS.length - 1, lastScr = lastSec && SF.sub === sec.screens.length - 1;
   const pos = SF_POS() + 1, total = SF_TOTAL();
-  o.innerHTML = `<div class="sf-box" role="dialog" aria-modal="true" aria-label="Client setup">
+  o.innerHTML = `<div class="sf-box${SF.sharing ? ' sharing' : ''}" role="dialog" aria-modal="true" aria-label="Client setup">
     <nav class="sf-rail"><h3>Client setup</h3><div class="sf-cl">${esc(c.name || c.url || '')}</div>
       ${SF_AM_STEPS.map((x, i) => { const ok = i !== SF.step && sfSectionDone(x); return `<button type="button" class="sf-st${i === SF.step ? ' on' : ''}${ok ? ' ok' : ''}" id="sf-st-${i}" onclick="sfGo(${i})">
         <span class="sf-n">${ok ? '<i class="fa-solid fa-check"></i>' : i + 1}</span>${esc(x.title)}</button>`; }).join('')}
     </nav>
     <section class="sf-main">
       <div class="sf-top"><span style="font-size:13px;font-weight:700;white-space:nowrap">${pos} of ${total}</span><div class="sf-prog"><i style="width:${Math.round(100 * (pos - 1) / (total - 1))}%"></i></div>
-        <span class="sf-save" id="sf-save"><i class="fa-solid fa-check"></i> Saves as you type</span><button class="sf-x" onclick="sfClose()" aria-label="Close" title="Close (you can come back any time)"><i class="fa-solid fa-xmark"></i></button></div>
+        <span class="sf-save" id="sf-save"><i class="fa-solid fa-check"></i> Saves as you type</span>
+        <button class="sf-tog${SF.sharing ? ' on' : ''}" onclick="sfSetSharing(${SF.sharing ? 'false' : 'true'})" title="Hides every tip and hint on this form, so it's safe to show the client"><i class="fa-solid ${SF.sharing ? 'fa-eye-slash' : 'fa-eye'}"></i> ${SF.sharing ? 'Screen-share safe' : 'Tips showing'}</button>
+        <button class="sf-tog coach${SF.coachWin ? ' on' : ''}" onclick="sfOpenCoach()" title="Open the private tips in their own window. It follows this form screen by screen."><i class="fa-solid fa-user-secret"></i> ${SF.coachWin ? 'Coach open' : 'Call coach'}</button>
+        <button class="sf-x" onclick="sfClose()" aria-label="Close" title="Close (you can come back any time)"><i class="fa-solid fa-xmark"></i></button></div>
       <div class="sf-body sf-one">
         <div class="sf-sec"><i class="fa-solid ${sec.icon}"></i> ${esc(sec.title)} <span>· ${SF.sub + 1} of ${sec.screens.length}</span></div>
         <h2>${esc(scr.q)}</h2>
@@ -495,6 +504,7 @@ function sfRenderIntake() {
     if (e.key === 'Enter' && !e.shiftKey && inp.id !== 'sf-catname' && !/^sf-kwl?\d+$/.test(inp.id)) { e.preventDefault(); sfNext(); }
   }));
   sfRefreshChrome();
+  if (SF.coachWin) sfRenderCoach();
   const first = o.querySelector('.sf-body input:not([type=checkbox]),.sf-body textarea'); if (first && !first.value) first.focus();
 }
 
@@ -603,6 +613,104 @@ async function sfHandoff() {
     sfClose();
   } catch (e) { showToast('Hand-off failed: ' + e.message, true); }
   finally { SF.busy = false; if (b) { b.disabled = false; b.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Hand off to strategist'; } }
+}
+
+// ════════════════════════════════════════════════════════════
+//  CALL COACH (V5.55.0): the private tips, in their own window
+//  A small always-on-top window (Chrome/Edge Document Picture-in-Picture;
+//  a regular pop-up elsewhere) that follows the intake screen by screen and
+//  can drive it (Back / Next). It isn't part of the console tab or window,
+//  so when the account manager shares the TAB (Meet: Present > A tab) or the
+//  browser WINDOW (Zoom), the client never sees it. Screen-share safe mode
+//  strips every tip and hint from the form itself.
+// ════════════════════════════════════════════════════════════
+SF.sharing = (() => { try { return localStorage.getItem('sf-sharing') === '1'; } catch (_) { return false; } })();
+SF.coachWin = null;
+function sfSetSharing(on) {
+  SF.sharing = !!on;
+  try { localStorage.setItem('sf-sharing', on ? '1' : '0'); } catch (_) {}
+  if (SF.mode === 'intake') sfRenderIntake();
+}
+const SF_COACH_CSS = `
+  *{box-sizing:border-box} body{margin:0;font-family:'Manrope',system-ui,sans-serif;background:#F4F6F9;color:#1F2933;font-size:14px;line-height:1.5}
+  .h{background:#2C4863;color:#fff;padding:12px 16px 14px;position:sticky;top:0;z-index:2}
+  .h .tag{display:inline-flex;gap:6px;align-items:center;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#A2D29C}
+  .h .cl{font-size:12px;color:#C3D4E5;margin-top:2px}
+  .h .sec{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#A9CFEC;margin-top:10px}
+  .h h1{font-size:18px;line-height:1.25;margin:2px 0 0;font-weight:800}
+  .b{padding:12px 14px 90px}
+  .card{background:#fff;border:1px solid #E3E6EA;border-radius:14px;padding:11px 13px;margin:0 0 10px}
+  .card h2{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;margin:0 0 6px;display:flex;gap:7px;align-items:center}
+  .card p,.card li{margin:4px 0;font-size:14px} .card ul{margin:0;padding-left:18px}
+  .say{background:#E8F1FA;border-color:#C9DDF1} .say h2{color:#2F6FA8} .say p{font-size:15px;font-weight:600;color:#1B3145}
+  .listen h2{color:#3E8E41} .probe h2{color:#629AD0} .avoid h2{color:#C0392B} .ifs h2{color:#B7791F} .why h2{color:#51708D}
+  .if b{display:block;font-size:13px} .if span{display:block;font-size:13.5px;color:#3C4A5C;margin-bottom:6px}
+  .miss{background:#FFF7E6;border:1px solid #F4C26B;color:#8A5A00;border-radius:12px;padding:8px 12px;font-size:13px;margin:0 0 10px}
+  .next{font-size:12.5px;color:#6B7280;margin:4px 2px}
+  .f{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px 12px;background:#fff;border-top:1px solid #E3E6EA}
+  .f button{flex:1;border:0;border-radius:99px;padding:10px 12px;font:inherit;font-weight:700;font-size:14px;cursor:pointer;background:#629AD0;color:#fff;display:inline-flex;gap:8px;align-items:center;justify-content:center}
+  .f button.g{background:#EEF1F4;color:#1F2933;flex:0 0 auto}
+  .f button:disabled{opacity:.45;cursor:default}
+  .closed{padding:40px 20px;text-align:center;color:#6B7280}`;
+async function sfOpenCoach() {
+  if (SF.coachWin && !SF.coachWin.closed) { try { SF.coachWin.focus(); } catch (_) {} return; }
+  let w = null;
+  try {
+    if (window.documentPictureInPicture && window.documentPictureInPicture.requestWindow) {
+      w = await window.documentPictureInPicture.requestWindow({ width: 420, height: 680 });
+    }
+  } catch (e) { console.warn('coach pip', e); w = null; }
+  if (!w) w = window.open('', 'sf-coach', 'popup,width=440,height=720');
+  if (!w) { showToast('Your browser blocked the pop-out. Allow pop-ups for this site and try again.', true); return; }
+  SF.coachWin = w;
+  const d = w.document;
+  d.title = 'Call coach';
+  d.head.innerHTML = `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"><style>${SF_COACH_CSS}</style>`;
+  w.addEventListener('pagehide', () => { if (SF.coachWin === w) { SF.coachWin = null; if (SF.mode === 'intake') sfRenderIntake(); } });
+  if (!SF.sharing) sfSetSharing(true);
+  sfRenderCoach();
+  if (SF.mode === 'intake') sfRenderIntake();
+  showToast('Call coach is open. On the call, share the TAB (Meet: Present > A tab) or the browser WINDOW (Zoom), not your whole screen.', false, true);
+}
+function sfCoachClose() { if (SF.coachWin && !SF.coachWin.closed) { try { SF.coachWin.close(); } catch (_) {} } SF.coachWin = null; }
+function sfRenderCoach() {
+  const w = SF.coachWin; if (!w || w.closed) { SF.coachWin = null; return; }
+  const d = w.document, c = activeClient || {};
+  if (SF.mode !== 'intake') {
+    d.body.innerHTML = `<div class="h"><span class="tag"><i class="fa-solid fa-headset"></i> Call coach · only you see this</span><div class="cl">${esc(c.name || '')}</div></div>
+      <div class="closed">The setup form is closed.<br>Open it again and this window picks up where you are.</div>`;
+    return;
+  }
+  const sec = SF_AM_STEPS[SF.step], scr = sec.screens[SF.sub];
+  const co = (typeof SF_COACH !== 'undefined' && SF_COACH[SF.step] && SF_COACH[SF.step].screens[SF.sub]) || {};
+  const list = (arr, cls, icon, title) => arr && arr.length ? `<div class="card ${cls}"><h2><i class="fa-solid ${icon}"></i> ${title}</h2>${cls === 'say' ? arr.map(x => `<p>${esc(x)}</p>`).join('') : `<ul>${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`}</div>` : '';
+  const miss = sfScreenMissing(scr);
+  // what comes next (so you can bridge to it naturally)
+  let nx = null;
+  if (SF.sub < sec.screens.length - 1) nx = sec.screens[SF.sub + 1].q;
+  else if (SF.step < SF_AM_STEPS.length - 1) nx = SF_AM_STEPS[SF.step + 1].title + ': ' + SF_AM_STEPS[SF.step + 1].screens[0].q;
+  const first = SF.step === 0 && SF.sub === 0, last = SF.step === SF_AM_STEPS.length - 1 && SF.sub === sec.screens.length - 1;
+  d.body.innerHTML = `<div class="h"><span class="tag"><i class="fa-solid fa-user-secret"></i> Call coach · only you see this</span><div class="cl">${esc(c.name || '')} · ${SF_POS() + 1} of ${SF_TOTAL()}</div>
+      <div class="sec">${esc(sec.title)} · ${SF.sub + 1} of ${sec.screens.length}</div><h1>${esc(scr.q)}</h1></div>
+    <div class="b">
+      ${miss.length ? `<div class="miss"><i class="fa-solid fa-circle-info"></i> Still needed: ${esc(miss.join(', '))}</div>` : ''}
+      ${list(co.say || (scr.ask ? [scr.ask] : []), 'say', 'fa-comment-dots', 'Say')}
+      ${list(co.listen, 'listen', 'fa-ear-listen', 'Listen for')}
+      ${list(co.probe, 'probe', 'fa-magnifying-glass', 'If the answer is vague')}
+      ${co.ifs && co.ifs.length ? `<div class="card ifs"><h2><i class="fa-solid fa-signs-post"></i> If…</h2>${co.ifs.map(x => `<div class="if"><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join('')}</div>` : ''}
+      ${list(co.avoid, 'avoid', 'fa-triangle-exclamation', 'Watch out')}
+      ${co.why ? `<div class="card why"><h2><i class="fa-solid fa-lightbulb"></i> Why it matters</h2><p>${esc(co.why)}</p></div>` : ''}
+      ${nx ? `<div class="next"><i class="fa-solid fa-arrow-turn-down"></i> Up next: ${esc(nx)}</div>` : ''}
+    </div>
+    <div class="f"><button class="g" id="cb" ${first ? 'disabled' : ''}><i class="fa-solid fa-arrow-left"></i></button>
+      <button id="cn" ${last ? 'disabled' : ''}>${last ? 'Last screen' : (miss.length ? 'Skip for now' : 'Next')} <i class="fa-solid fa-arrow-right"></i></button></div>`;
+  // handlers run in the console window (inline onclick would look in this one)
+  const cb = d.getElementById('cb'), cn = d.getElementById('cn');
+  if (cb) cb.addEventListener('click', () => sfBack());
+  if (cn) cn.addEventListener('click', () => sfNext());
+  try { w.scrollTo(0, 0); } catch (_) {}
 }
 
 // ════════════════════════════════════════════════════════════
