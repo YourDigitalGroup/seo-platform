@@ -216,6 +216,16 @@ function dashStyles() {
   .dh-refresh{border:1.5px solid var(--s-border,#E1E7EE);background:var(--s-card,#fff);color:var(--s-ink,#1B3145);border-radius:999px;padding:8px 16px;font:inherit;font-size:13px;font-weight:700;display:inline-flex;gap:8px;align-items:center;cursor:pointer;transition:border-color .15s,background .15s}
   .dh-refresh:hover{border-color:#629AD0;background:var(--s-sunk,#F3F6F9)} .dh-refresh i{color:#629AD0}
   .dh-top+.dh-hero{margin-top:0}
+  .dh-switch .s{display:none}
+  @media (max-width:640px){
+    .dh-top{display:grid;grid-template-columns:1fr auto;gap:12px 10px;align-items:center;margin:0 0 20px}
+    .dh-topr{display:contents}
+    .dh-top .dh-eyebrow{grid-column:1;grid-row:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .dh-refresh{grid-column:2;grid-row:1;width:40px;height:40px;padding:0;justify-content:center;font-size:0;gap:0} .dh-refresh i{font-size:15px}
+    .dh-switch{grid-column:1/-1;grid-row:2;flex-wrap:nowrap;width:100%;box-sizing:border-box;gap:2px}
+    .dh-switch button{flex:1 1 0;min-width:0;padding:9px 6px;white-space:nowrap}
+    .dh-switch .l{display:none} .dh-switch .s{display:inline}
+  }
   .md-hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:40px;align-items:center;background:#2C4863;color:#fff;border-radius:28px;padding:44px 48px;margin:0 0 36px;box-shadow:0 40px 80px -40px rgba(32,72,101,.6);position:relative;overflow:hidden;animation:dhUp .45s both}
   .md-hero::after{content:"";position:absolute;right:-120px;top:-120px;width:360px;height:360px;border-radius:50%;background:radial-gradient(circle,rgba(98,154,208,.35),transparent 70%);pointer-events:none}
   .md-hero h2{margin:0 0 14px;font-size:44px;line-height:1.06;font-weight:500;letter-spacing:-.02em;color:#fff;text-transform:none;border:0;padding:0}
@@ -271,7 +281,7 @@ async function renderHome(force) {
   const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'America/Chicago' });
   // V5.74.0: one header on every dashboard: the eyebrow on the left, the team
   // switcher (admins) and a Refresh button on the right. View as lives on Admin.
-  const switcher = dashIsAdmin() && !me.viewing ? `<div class="dh-switch">${Object.entries(DASH_TEAMS).map(([k, l]) => `<button class="${team === k ? 'on' : ''}" onclick="DASH.team='${k}';renderHome()">${k === 'admin' ? 'Everything' : l + 's'}</button>`).join('')}</div>` : '';
+  const switcher = dashIsAdmin() && !me.viewing ? `<div class="dh-switch">${Object.entries(DASH_TEAMS).map(([k, l]) => `<button class="${team === k ? 'on' : ''}" onclick="DASH.team='${k}';renderHome()"><span class="l">${k === 'admin' ? 'Everything' : l + 's'}</span><span class="s">${({ admin: 'All', digital: 'Digital', seo: 'SEO', am: 'AMs' })[k] || l}</span></button>`).join('')}</div>` : '';
   const heads = {
     admin: [`${hello}, <strong>${esc(first)}</strong>.`, `${today}. Everything across the platform, in one place.`],
     digital: [`Reporting for <strong>${esc(dashMonthName(dashMonthStart(-1)))}</strong>`, `${today}. Check each client's report before it goes out, and see who has what.`],

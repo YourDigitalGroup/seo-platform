@@ -83,9 +83,16 @@ function shStyles() {
     body:not(.sh-off) .sidebar>*:not(.sh-nav){display:none!important}
     .sh-nav{display:flex;flex:1;gap:2px} .sh-div{display:none}
     .sh-nav .sh-item{flex:1;flex-direction:column;gap:4px;padding:8px 2px;font-size:11px;justify-content:center} body.sh-collapsed .sh-nav .sh-item span{display:inline} .sh-nav .sh-item .bd{position:absolute;top:4px;right:18%;min-width:18px;height:18px;font-size:10px}
-    body:not(.sh-off) .main{padding-bottom:70px}
+    body:not(.sh-off) .main{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+    body:not(.sh-off) .sidebar{height:calc(64px + env(safe-area-inset-bottom))!important;padding-bottom:env(safe-area-inset-bottom)!important}
+    body:not(.sh-off) #v-app{overflow-x:clip}
+    .sh-tbl{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap}
     body:not(.sh-off) #home-body,body:not(.sh-off) #cal-all,body:not(.sh-off) .sh-page{padding:22px 16px 40px} body:not(.sh-off) .topbar{padding:0 16px} body:not(.sh-off) .wrap{padding:0 16px}
     .sh-h1{font-size:30px}
+  }
+  @media (max-width:640px){
+    .sh-filters>.sh-in,.sh-filters>select.sh-in{flex:1 1 100%!important;width:100%;min-width:0}
+    .sh-filters>select.sh-in{flex:1 1 calc(50% - 6px)!important;width:auto}
   }
   `;
   document.head.appendChild(s);
