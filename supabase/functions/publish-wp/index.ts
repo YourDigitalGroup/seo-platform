@@ -45,6 +45,13 @@ async function gateCaller(req: Request, roles?: string[]): Promise<{ userId: str
   const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
   if (!tok) return json({ error: "sign in required" }, 401);
   if (svc && tok === svc) return { userId: null, role: "service" };
+  // The gateway verifies the JWT signature (verify_jwt on), so a service_role
+  // claim here is genuine (pg_cron / seop_invoke_function send that form).
+  try {
+    const part = tok.split(".")[1] || "";
+    const claims = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "=")));
+    if (claims?.role === "service_role") return { userId: null, role: "service" };
+  } catch { /* not a JWT */ }
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, svc, { auth: { persistSession: false } });
   const { data } = await admin.auth.getUser(tok);
   if (!data?.user) return json({ error: "sign in required" }, 401);

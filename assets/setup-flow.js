@@ -36,59 +36,92 @@ const SF_VOICES = [
 const SF_PLATFORMS = [['wordpress', 'WordPress'], ['squarespace', 'Squarespace'], ['wix', 'Wix'], ['shopify', 'Shopify'], ['fourge', 'Fourge CMS'], ['other', 'Other / not sure']];
 const SF_ACCESS = [['have', 'We already have access'], ['requested', 'Asked the client today'], ['none', 'They don\'t have one']];
 
-// ── the account-manager wizard ─────────────────────────────────────────────
+// ── the account-manager wizard: sections (left rail) made of small screens ──
+// One or two questions per screen, one line to say to the client, then Next.
 const SF_AM_STEPS = [
-  { id: 'start', title: 'Before you start', icon: 'fa-flag-checkered',
-    why: 'Confirm you have the right client and contract, and who you\'re talking to. Everything after this is saved as you type, so you can stop and come back.',
-    ask: ['"Thanks for making time. This call takes about 20 minutes. I\'ll ask about the business, your goals, and the searches you want to show up for."',
-          '"Who\'s the best person for us to work with day to day?"'],
-    req: ['contact_name'] },
-  { id: 'basics', title: 'Business basics', icon: 'fa-address-card',
-    why: 'These have to match Google, Facebook and every directory exactly. Mismatched phone numbers or addresses cost rankings.',
-    ask: ['"What phone number should customers call? Is that the same one on Google?"',
-          '"What\'s the exact address customers see? Suite number?"',
-          '"What are your hours? Any days you\'re closed or open late?"'],
-    req: ['phone', 'street', 'city', 'state', 'zip', 'hours'] },
-  { id: 'business', title: 'What they do', icon: 'fa-briefcase',
-    why: 'This is what the audit, the plan and every article are built from. Specific beats general: "emergency furnace repair" beats "HVAC".',
-    ask: ['"In a couple of sentences, how would you describe the business to a new customer?"',
-          '"What services do you offer? Which ones do you want more of?"',
-          '"Which towns or areas do you serve? Is there anywhere you don\'t want work from?"'],
-    req: ['description', 'category_primary', 'services', 'service_areas'] },
-  { id: 'goals', title: 'Goals', icon: 'fa-bullseye',
-    why: 'The strategist plans the whole campaign around this. Get the client to say what "working" looks like in their own words.',
-    ask: ['"If this goes really well, what changes for your business in the next 90 days?"',
-          '"Who is your best customer? Who do you want more of?"',
-          '"Are there busy and slow seasons we should plan around?"'],
-    req: ['goal_primary', 'success_90d'] },
-  { id: 'keywords', title: 'Searches to win', icon: 'fa-magnifying-glass',
-    why: 'Every blog, page and Google post is written to win these searches first. Aim for 5 or more. Service plus town works best.',
-    ask: ['"If you were a customer looking for you, what would you type into Google?"',
-          '"Which service would you most like to get calls for?"',
-          '"Are there towns nearby you want to show up in?"'],
-    req: ['kw_min3'] },
-  { id: 'competitors', title: 'Competitors and credibility', icon: 'fa-trophy',
-    why: 'We benchmark against the competitors they name first. Credentials and awards make the content more trustworthy to Google and AI answers.',
-    ask: ['"Who do you lose jobs to? Who shows up above you on Google?"',
-          '"Any licenses, certifications, awards or associations we should mention?"',
-          '"Who\'s the owner or public face of the business?"'],
-    req: ['competitors'] },
-  { id: 'voice', title: 'Voice and approvals', icon: 'fa-comments',
-    why: 'So the content sounds like them and nobody is surprised by what goes live.',
-    ask: ['"How do you want to sound: friendly, expert, premium, or plain-spoken?"',
-          '"Anything we should always mention? Anything we should never say or promise?"',
-          '"Who should see the content before it goes live?"'],
-    req: ['voice', 'approver_name', 'approval_pref'] },
-  { id: 'access', title: 'Access', icon: 'fa-key',
-    why: 'Without access the strategist can\'t publish, verify, or report. Ask for these on the call and note what you requested.',
-    ask: ['"What is your website built on? Who manages it?"',
-          '"Who manages your Google Business Profile? Can you add us as a manager?"',
-          '"Do you have Google Search Console or Google Analytics set up?"'],
-    req: ['site_platform', 'access_gbp'] },
-  { id: 'handoff', title: 'Review and hand off', icon: 'fa-handshake',
-    why: 'Check the summary, add anything the strategist should know, and hand it off. The strategist gets an email with a link straight to their guided setup.',
-    ask: ['"Here\'s what happens next: your strategist reviews this, runs the audit, and you\'ll see the first content for approval."'],
-    req: [] },
+  { id: 'start', title: 'Before you start', icon: 'fa-flag-checkered', screens: [
+    { q: 'Is this the right client and contract?', why: 'Check this before the call. Everything after this saves as you type, so you can stop and come back any time.',
+      ask: '"Thanks for making time. This takes about 20 minutes. I\'ll ask about the business, your goals, and what you want to show up for on Google."',
+      req: [], body: () => sfScrClient() },
+    { q: 'Who are you talking to?', ask: '"Who\'s the best person for us to work with day to day?"', req: ['contact_name'],
+      body: () => sfGrid(sfIn('contact_name', 'Their name', { req: true, ph: 'e.g. Dana Miller' }) + sfIn('contact_role', 'Their role', { ph: 'Owner, office manager, marketing lead' })) },
+    { q: 'How do we reach them?', ask: '"What\'s the best email and phone number for you directly?"', req: [],
+      body: () => sfGrid(sfIn('contact_email', 'Email', { ph: 'dana@business.com', type: 'email' }) + sfIn('contact_phone', 'Direct phone', { ph: '(605) 555-0134' })) },
+  ] },
+  { id: 'basics', title: 'Business basics', icon: 'fa-address-card', screens: [
+    { q: 'What phone number should customers call?', why: 'The phone, address and hours have to match Google and every directory exactly. Mismatches cost rankings.',
+      ask: '"What number should customers call? Is that the same one that\'s on Google?"', req: ['phone'],
+      body: () => sfGrid(sfIn('phone', 'Public phone number', { req: true, ph: '(605) 555-0134', hint: 'Exactly as it appears on Google.' }) + sfIn('email', 'Public email (optional)', { ph: 'office@business.com' })) },
+    { q: 'What\'s the address customers see?', ask: '"What\'s the exact address? Is there a suite number?"', req: ['street', 'city', 'state', 'zip'], body: () => sfScrAddress() },
+    { q: 'What are their hours?', ask: '"What are your hours? Any days you\'re closed or open late?"', req: ['hours'],
+      body: () => sfGrid(sfIn('hours', 'Hours', { req: true, wide: true, ph: 'Mon-Fri 8am-5pm, Sat 9am-noon, closed Sunday', hint: 'Include the days they\'re closed.' })) },
+  ] },
+  { id: 'business', title: 'What they do', icon: 'fa-briefcase', screens: [
+    { q: 'How would they describe the business?', why: 'The audit, the plan and every article are built from this. Specific beats general.',
+      ask: '"In a couple of sentences, how would you describe the business to a new customer?"', req: ['description'], body: () => sfScrDescription() },
+    { q: 'What\'s their Google category?', ask: '"What category is your Google Business Profile listed under?"', req: ['category_primary'],
+      body: () => sfGrid(sfCategoryField() + sfIn('year_established', 'Year established (optional)', { ph: '2016' })) },
+    { q: 'What services do they offer?', ask: '"What services do you offer? Which ones do you want more of?"', req: ['services'],
+      body: () => sfGrid(sfIn('services', 'Services', { req: true, area: true, rows: 5, wide: true, ph: 'One per line. Most important first.', hint: 'Put the ones they want more of at the top.' })) },
+    { q: 'Where do they work?', ask: '"Which towns or areas do you serve? Anywhere you don\'t want work from?"', req: ['service_areas'],
+      body: () => sfGrid(sfIn('service_areas', 'Areas they serve', { req: true, area: true, rows: 4, wide: true, ph: 'Cities, counties or ZIPs, one per line', hint: 'If there are areas they don\'t want, write "not: …" on its own line.' })) },
+  ] },
+  { id: 'goals', title: 'Goals', icon: 'fa-bullseye', screens: [
+    { q: 'What do they want most?', why: 'The strategist plans the whole campaign around this.',
+      ask: '"If we could only fix one thing, what would you want more of?"', req: ['goal_primary'], auto: 'goal_primary',
+      body: () => sfCards('goal_primary', SF_GOALS, true) },
+    { q: 'What does success look like in 90 days?', ask: '"If this goes really well, what\'s different for your business three months from now?"', req: ['success_90d'],
+      body: () => sfGrid(sfIn('success_90d', 'In their words', { req: true, area: true, wide: true, ph: 'e.g. "10 more furnace calls a week before winter"', hint: 'Write it the way they say it. Numbers are great if they have them.' })) },
+    { q: 'Who is their best customer?', ask: '"Who\'s your best customer? Who do you want more of?"', req: [],
+      body: () => sfGrid(sfIn('ideal_customer', 'Best customer', { area: true, wide: true, ph: 'e.g. homeowners 35-65 with older homes, property managers' }) + sfIn('priority_services', 'Services to push hardest', { area: true, wide: true, ph: 'Most profitable or most wanted' })) },
+    { q: 'Any busy or slow seasons?', ask: '"Are there times of year you\'re slammed, or slow and want more work?"', req: [],
+      body: () => sfGrid(sfIn('seasonality', 'Seasons', { area: true, wide: true, ph: 'e.g. slow Jan-Feb, slammed in May' }) + sfIn('goal_detail', 'Anything else about their goals', { area: true, wide: true, ph: 'A new location, a service launch, a target number…' })) },
+  ] },
+  { id: 'keywords', title: 'Searches to win', icon: 'fa-magnifying-glass', screens: [
+    { q: 'What would a customer type into Google?', why: 'Every blog, page and Google post is written to win these first. Service plus town works best.',
+      ask: '"If you were a customer looking for you, what would you type into Google? Which towns?"', req: ['kw_min3'], body: () => sfScrKeywords() },
+    { q: 'Any specific pages they want?', ask: '"Is there a service or town you want its own page for?"', req: [],
+      body: () => sfGrid(sfIn('landing_targets', 'Pages (optional)', { area: true, wide: true, rows: 4, ph: 'One per line, e.g. Furnace Repair Sioux Falls, SD', hint: 'Only if the client asks. The strategist plans the rest.' })) },
+  ] },
+  { id: 'competitors', title: 'Competitors and credibility', icon: 'fa-trophy', screens: [
+    { q: 'Who are their competitors?', why: 'The audit benchmarks against the competitors they name first.',
+      ask: '"Who do you lose jobs to? Who shows up above you on Google?"', req: ['competitors'],
+      body: () => sfGrid(sfIn('competitors', 'Competitors', { req: true, area: true, rows: 4, wide: true, ph: 'One per line: a business name or website', hint: 'Even one helps.' })) },
+    { q: 'Who is the face of the business?', ask: '"Who\'s the owner or the person customers know?"', req: [],
+      body: () => sfGrid(sfIn('owner', 'Owner or public face', { ph: 'Name, title' }) + sfIn('license', 'License number (if any)', {})) },
+    { q: 'What makes them credible?', ask: '"Any licenses, certifications, awards or associations we should mention?"', req: [],
+      body: () => sfGrid(sfIn('credentials', 'Credentials and awards', { area: true, wide: true, ph: 'Licenses, certifications, awards, years in business' }) + sfIn('associations', 'Associations and memberships', { area: true, wide: true, ph: 'Chamber, trade groups, BBB' })) },
+  ] },
+  { id: 'voice', title: 'Voice and approvals', icon: 'fa-comments', screens: [
+    { q: 'How should the content sound?', why: 'So the content sounds like them and nobody is surprised by what goes live.',
+      ask: '"How do you want to come across: friendly, expert, premium, or plain-spoken?"', req: ['voice'], auto: 'voice',
+      body: () => sfCards('voice', SF_VOICES, false) },
+    { q: 'Anything to always say, or never say?', ask: '"Anything we should always mention? Anything we should never say or promise?"', req: [],
+      body: () => sfGrid(sfIn('must_mention', 'Always mention', { area: true, wide: true, ph: 'e.g. family-owned, 24/7 emergency service, free estimates' }) + sfIn('avoid', 'Never say or promise', { area: true, wide: true, ph: 'e.g. no prices, don\'t name competitors, never say "cheapest"' })) },
+    { q: 'Who approves content?', ask: '"Who should see the content before it goes live?"', req: ['approver_name'],
+      body: () => sfGrid(sfIn('approver_name', 'Name', { req: true }) + sfIn('approver_email', 'Email', { type: 'email', ph: 'name@business.com' })) },
+    { q: 'How do they want to approve?', ask: '"Do you want to see each piece, or just the first month, or trust us to run with it?"', req: ['approval_pref'], auto: 'approval_pref',
+      body: () => sfCards('approval_pref', SF_APPROVALS, false) },
+  ] },
+  { id: 'access', title: 'Access', icon: 'fa-key', screens: [
+    { q: 'What is the website built on?', why: 'Without access the strategist can\'t publish, verify or report.',
+      ask: '"What is your website built on? Who takes care of it?"', req: ['site_platform'], body: () => sfScrPlatform() },
+    { q: 'Can we manage their Google Business Profile?', ask: '"Who manages your Google Business Profile? Can you add us as a manager today?"', req: ['access_gbp'], body: () => sfScrGbp() },
+    { q: 'Search Console and Analytics?', ask: '"Do you have Google Search Console or Google Analytics set up?"', req: [],
+      body: () => `<div style="display:flex;flex-direction:column;gap:14px"><div class="sf-f w"><label>Google Search Console</label>${sfCards('access_gsc', SF_ACCESS, false)}</div>
+        <div class="sf-f w"><label>Google Analytics (GA4)</label>${sfCards('access_ga4', SF_ACCESS, false)}</div></div>
+        <div style="margin-top:14px">${sfGrid(sfIn('access_notes', 'Access notes (optional)', { area: true, wide: true, ph: 'Anything you couldn\'t get, who to follow up with' }))}</div>` },
+  ] },
+  { id: 'handoff', title: 'Review and hand off', icon: 'fa-handshake', screens: [
+    { q: 'Anything missing?', why: 'A quick check before the strategist takes over. Click any section to fill a gap.',
+      ask: '"Here\'s what happens next: your strategist reviews this, builds the plan, and you\'ll see the first content for approval."', req: [], body: () => sfScrReview() },
+    { q: 'Hand it to the strategist', ask: '', req: [], body: () => sfScrHandoff() },
+  ] },
+];
+const SF_APPROVALS = [
+  ['trust', 'Our strategist approves', 'Content goes live on schedule. The client sees it in the monthly report.'],
+  ['first_month', 'Client reviews month 1, then we take it', 'Most common. Builds trust, then gets out of the way.'],
+  ['every_piece', 'Client reviews every piece', 'Slower. Posts wait until the client signs off.'],
 ];
 
 // ── the strategist's guided setup ──────────────────────────────────────────
@@ -118,7 +151,8 @@ const sfIsStrat = () => me && (me.role === 'strategist' || me.role === 'admin');
 
 function sfReqMissing(step) {
   const iv = sfIv(), miss = [];
-  (step.req || []).forEach(k => {
+  const req = step.screens ? step.screens.reduce((a, x) => a.concat(x.req || []), []) : (step.req || []);
+  req.forEach(k => {
     if (k === 'kw_min3') { if (sfKwCount() < 3) miss.push('at least 3 searches'); return; }
     if (k === 'street' && iv.no_storefront === 'yes') return;
     if (!String(iv[k] || '').trim()) miss.push(SF_LABELS[k] || k);
@@ -239,6 +273,10 @@ function sfStyles() {
   .sf-sumc{border:1px solid var(--s-border);border-radius:14px;padding:12px 14px}
   .sf-sumc h4{margin:0 0 6px;font-size:13px;display:flex;gap:8px;align-items:center}
   .sf-sumc p{margin:2px 0;font-size:13px;color:var(--s-mut)} .sf-sumc a{font-size:12.5px;cursor:pointer;color:var(--s-blue-text)}
+  .sf-one{max-width:760px}
+  .sf-sec{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--s-blue-text);margin:4px 0 8px}
+  .sf-sec span{color:var(--s-mut);font-weight:600}
+  .sf-one h2{font-size:28px;line-height:1.2;margin-bottom:10px}
   .sf-mut{color:var(--s-mut)} .sf-ok{color:#3E8E41} .sf-bad{color:#C0392B} .sf-wait{color:#B7791F}
   .sf-chk{display:flex;flex-direction:column;gap:10px;margin:0 0 18px}
   .sf-row{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--s-border);border-radius:14px;padding:12px 14px}
@@ -288,37 +326,176 @@ function sfOpenShell() {
 // ════════════════════════════════════════════════════════════
 //  1. INTAKE WIZARD (account managers)
 // ════════════════════════════════════════════════════════════
-async function openIntakeWizard(step) {
+const SF_TOTAL = () => SF_AM_STEPS.reduce((n, s) => n + s.screens.length, 0);
+const SF_POS = () => SF_AM_STEPS.slice(0, SF.step).reduce((n, s) => n + s.screens.length, 0) + SF.sub;
+async function openIntakeWizard(step, sub) {
   const c = activeClient; if (!c) { showToast('Open a client first', true); return; }
   if (OFFLINE) { showToast('The setup wizard needs the live console', true); return; }
   try { if (typeof bfFlush === 'function') await bfFlush(); } catch (_) {}
   await sfEnsureIntake();
-  const su = sfSetup();
+  const su = sfSetup(), am = su.am || {};
   SF.mode = 'intake';
-  SF.step = step != null ? step : Math.min(Number((su.am && su.am.step) || 0), SF_AM_STEPS.length - 1);
-  if (!su.am || !su.am.started_at) sfSaveSetup({ am: { started_at: new Date().toISOString(), started_by: me.id, step: SF.step } });
+  SF.step = Math.max(0, Math.min(SF_AM_STEPS.length - 1, step != null ? step : Number(am.step || 0)));
+  SF.sub = Math.max(0, Math.min(SF_AM_STEPS[SF.step].screens.length - 1, sub != null ? sub : (step != null ? 0 : Number(am.sub || 0))));
+  if (!am.started_at) sfSaveSetup({ am: { started_at: new Date().toISOString(), started_by: me.id, step: SF.step, sub: SF.sub } });
   sfRenderIntake();
 }
-function sfGo(n) {
+function sfIntakeMove(step, sub) {
   if (SF.saveTimer) sfSaveNow();
-  const max = (SF.mode === 'intake' ? SF_AM_STEPS : SF_ST_STEPS).length - 1;
-  SF.step = Math.max(0, Math.min(max, n));
-  if (SF.mode === 'intake') { const su = sfSetup(); if (!su.am || !su.am.done_at) sfSaveSetup({ am: { step: SF.step } }); sfRenderIntake(); }
-  else { sfSaveSetup({ strat: { step: SF.step } }); sfRenderGuide(); }
+  SF.step = Math.max(0, Math.min(SF_AM_STEPS.length - 1, step));
+  SF.sub = Math.max(0, Math.min(SF_AM_STEPS[SF.step].screens.length - 1, sub || 0));
+  const su = sfSetup(); if (!su.am || !su.am.done_at) sfSaveSetup({ am: { step: SF.step, sub: SF.sub } });
+  sfRenderIntake();
   const b = document.querySelector('.sf-body'); if (b) b.scrollTop = 0;
 }
+function sfNext() {
+  const sec = SF_AM_STEPS[SF.step];
+  if (SF.sub < sec.screens.length - 1) sfIntakeMove(SF.step, SF.sub + 1);
+  else if (SF.step < SF_AM_STEPS.length - 1) sfIntakeMove(SF.step + 1, 0);
+}
+function sfBack() {
+  if (SF.sub > 0) sfIntakeMove(SF.step, SF.sub - 1);
+  else if (SF.step > 0) sfIntakeMove(SF.step - 1, SF_AM_STEPS[SF.step - 1].screens.length - 1);
+}
+function sfGo(n) {
+  if (SF.mode === 'intake') { sfIntakeMove(n, 0); return; }
+  if (SF.saveTimer) sfSaveNow();
+  SF.step = Math.max(0, Math.min(SF_ST_STEPS.length - 1, n));
+  sfSaveSetup({ strat: { step: SF.step } }); sfRenderGuide();
+  const b = document.querySelector('.sf-body'); if (b) b.scrollTop = 0;
+}
+function sfSectionDone(s) { return s.id !== 'handoff' && !sfReqMissing(s).length; }
 function sfRefreshChrome() {
-  // update the rail ticks + footer without re-rendering the fields (keeps focus)
+  // update the rail ticks, the footer and the Next button without re-rendering
+  // the fields (keeps the cursor where it is)
   if (SF.mode !== 'intake') return;
   SF_AM_STEPS.forEach((s, i) => {
     const el = document.getElementById('sf-st-' + i); if (!el) return;
-    el.classList.toggle('ok', i !== SF.step && s.id !== 'handoff' && !sfReqMissing(s).length);
+    const ok = i !== SF.step && sfSectionDone(s);
+    el.classList.toggle('ok', ok);
+    const n = el.querySelector('.sf-n'); if (n) n.innerHTML = ok ? '<i class="fa-solid fa-check"></i>' : String(i + 1);
   });
-  const miss = sfReqMissing(SF_AM_STEPS[SF.step]);
+  const scr = SF_AM_STEPS[SF.step].screens[SF.sub];
+  const miss = sfScreenMissing(scr);
   const m = document.getElementById('sf-missing');
-  if (m) m.innerHTML = miss.length ? `<i class="fa-solid fa-circle-exclamation"></i> Still needed: ${esc(miss.join(', '))}` : '';
-  const pct = Math.round(100 * SF_AM_STEPS.filter(s => s.id !== 'handoff' && !sfReqMissing(s).length).length / (SF_AM_STEPS.length - 1));
-  const p = document.getElementById('sf-prog'); if (p) p.style.width = pct + '%';
+  if (m) m.innerHTML = miss.length ? `<i class="fa-solid fa-circle-info"></i> Still needed: ${esc(miss.join(', '))}` : '';
+  const nb = document.getElementById('sf-next');
+  if (nb) { nb.classList.toggle('ghost', !!miss.length); nb.innerHTML = miss.length ? 'Skip for now <i class="fa-solid fa-arrow-right"></i>' : 'Next <i class="fa-solid fa-arrow-right"></i>'; }
+}
+function sfScreenMissing(scr) { return sfReqMissing({ req: scr.req || [] }); }
+
+// ── screen bodies ──────────────────────────────────────────────────────────
+const sfGrid = html => `<div class="sf-grid">${html}</div>`;
+function sfScrClient() {
+  const c = activeClient || {};
+  const contract = c.contract_is_evergreen ? 'Evergreen (no end date)'
+    : [c.engagement_start_date ? 'Starts ' + sfFmt(c.engagement_start_date + 'T12:00:00Z') : '', c.contract_end_date ? 'ends ' + sfFmt(c.contract_end_date + 'T12:00:00Z') : '', (c.contract_length_months || '') + ' months'].filter(Boolean).join(', ');
+  return `<div class="sf-sum">
+      <div class="sf-sumc"><h4><i class="fa-solid fa-building"></i> Client</h4><p><b>${esc(c.name || '')}</b></p><p>${esc(c.url || '')}</p><p>${esc(c.market || '')}</p></div>
+      <div class="sf-sumc"><h4><i class="fa-solid fa-file-signature"></i> Plan and contract</h4><p>${esc(typeof planLabel === 'function' ? planLabel(c.tier) : (c.tier || ''))}</p><p>${esc(contract)}</p>
+        ${typeof openEditModal === 'function' ? `<a onclick="sfClose();openEditModal('${esc(c.id)}')">Something wrong? Edit it</a>` : ''}</div>
+    </div><div class="sf-hint">Looks right? Click Next.</div>`;
+}
+function sfScrAddress() {
+  const sab = sfIv().no_storefront === 'yes';
+  return sfGrid(`${sfIn('street', 'Street address', { req: !sab, ph: '769 W State Route 22', wide: true })}
+    <div class="sf-f w"><label style="font-weight:500;display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto" ${sab ? 'checked' : ''} onchange="sfSet('no_storefront',this.checked?'yes':'');sfRenderIntake()"> They go to their customers and don't show an address publicly</label></div>
+    ${sfIn('city', 'City', { req: true })}${sfIn('state', 'State', { req: true, ph: 'SD' })}${sfIn('zip', 'ZIP', { req: true })}`);
+}
+function sfScrDescription() {
+  const d = sfVal('description') || String(sfSug().description || '');
+  return sfGrid(sfIn('description', 'Business description', { req: true, area: true, rows: 5, wide: true,
+    ph: 'What they do, who they serve, what makes them different, how long they\'ve been at it.',
+    hint: `Aim for 250 to 750 characters. <b id="sf-desclen">${d.length}</b> so far.` }));
+}
+function sfScrKeywords() {
+  const ideas = sfKwIdeas();
+  return `<div class="sf-hint" style="margin-bottom:8px">Left: what they'd type. Right: where. Get at least 3. The strategist can refine them later.</div>
+    <div id="sf-kwrows">${sfKwRows()}</div>
+    <div><button type="button" class="sf-mini" onclick="sfKwAdd()"><i class="fa-solid fa-plus"></i> Add another</button> <span class="sf-hint">${sfKwCount()} entered</span></div>
+    ${ideas.length ? `<div class="sf-hint" style="margin-top:12px">Ideas from their services. Click to add:</div><div class="sf-chips">${ideas.map(x => `<button type="button" class="sf-chip" data-kw="${esc(x.kw)}" data-loc="${esc(x.loc)}" onclick="sfKwUse(this.dataset.kw,this.dataset.loc)"><i class="fa-solid fa-plus"></i> ${esc(x.kw)}${x.loc ? ' · ' + esc(x.loc) : ''}</button>`).join('')}</div>` : ''}`;
+}
+function sfScrPlatform() {
+  const c = activeClient || {};
+  const wp = !!(c.wp && c.wp_api_key);
+  const plat = sfVal('site_platform') || (wp ? 'wordpress' : '');
+  if (wp && !sfVal('site_platform')) setTimeout(() => sfSet('site_platform', 'wordpress'), 0);
+  return `${wp ? sfRow('ok', 'WordPress, already connected', 'The SEO connector is on this site. Content can be scheduled from the platform with no logins.', '') + '<div style="height:12px"></div>' : ''}
+    <div class="sf-cards">${SF_PLATFORMS.map(o => `<button type="button" class="sf-card${plat === o[0] ? ' on' : ''}" onclick="sfPick('site_platform','${o[0]}')"><div>${esc(o[1])}</div></button>`).join('')}</div>
+    ${plat && plat !== 'wordpress' && plat !== 'fourge' ? '<div class="sf-hint" style="margin-top:8px">Not WordPress: content is placed by hand. The strategist gets a reminder for each piece.</div>' : ''}
+    ${plat === 'wordpress' && !wp ? '<div class="sf-hint" style="margin-top:8px">WordPress sites on our hosting get the connector automatically through Fortified 44i.</div>' : ''}
+    <div style="margin-top:14px">${sfGrid(sfIn('site_manager', 'Who takes care of the website? (optional)', { wide: true, ph: 'Us, or their web person (name, email)' }))}</div>`;
+}
+function sfScrGbp() {
+  return `${sfCards('access_gbp', SF_ACCESS, false)}
+    <div class="sf-note" style="margin-top:16px"><b>What to tell the client</b>
+Open your Business Profile, then Menu, Business Profile settings, Managers, Add. Enter yourdigitalgroup@gmail.com as a Manager.
+For Search Console and Analytics: add yourdigitalgroup@gmail.com as a user with Full access.
+<button type="button" class="sf-mini" style="margin-top:8px" onclick="sfCopyAccess()"><i class="fa-regular fa-copy"></i> Copy these instructions for your follow-up email</button></div>`;
+}
+function sfScrReview() {
+  const steps = SF_AM_STEPS.filter(s => s.id !== 'handoff');
+  return `<div class="sf-sum">${steps.map((s, i) => {
+    const miss = sfReqMissing(s);
+    return `<div class="sf-sumc"><h4><i class="fa-solid ${miss.length ? 'fa-circle-exclamation sf-wait' : 'fa-circle-check sf-ok'}"></i> ${esc(s.title)}</h4>
+      <p>${miss.length ? 'Missing: ' + esc(miss.join(', ')) : 'Complete'}</p><a onclick="sfIntakeMove(${i},0)">${miss.length ? 'Fill it in' : 'Review'}</a></div>`;
+  }).join('')}</div>
+  <div class="sf-hint">${steps.reduce((n, s) => n + sfReqMissing(s).length, 0) ? 'You can hand off with gaps. The strategist sees what\'s missing and can ask you.' : 'Everything required is in. Nice work.'}</div>`;
+}
+function sfScrHandoff() {
+  const c = activeClient || {}, su = sfSetup();
+  const def = (typeof defaultSpecialist === 'function') ? defaultSpecialist(c) : null;
+  const cur = c.strategist_id || (def && def.id) || '';
+  const done = su.am && su.am.done_at;
+  return `${done ? sfRow('ok', `Handed off to ${esc((su.handoff && su.handoff.to_name) || sfUserName(c.strategist_id) || 'the strategist')} on ${esc(sfFmtLong(su.am.done_at))}`, 'You can still edit anything. Handing off again re-sends the email.', '') + '<div style="height:14px"></div>' : ''}
+    <div class="sf-grid">
+      <div class="sf-f"><label for="sf-strat">Strategist<span class="rq">*</span></label>
+        <select id="sf-strat">${(STRATEGISTS || []).map(s => `<option value="${esc(s.id)}"${s.id === cur ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
+        <div class="sf-hint">They get an email with a link to their guided setup.</div></div>
+      <div></div>
+      <div class="sf-f w"><label for="sf-note">Anything they should know? <small>optional</small></label>
+        <textarea id="sf-note" rows="4" placeholder="e.g. Owner is detail-oriented and wants to see month 1 first. They lost a lot of calls to ABC Heating last winter." oninput="SF.note=this.value">${esc(SF.note != null ? SF.note : ((su.am && su.am.note) || ''))}</textarea></div>
+    </div>`;
+}
+function sfCopyAccess() {
+  const t = 'To give 44i access:\n\n1. Google Business Profile: open your profile, then Menu > Business Profile settings > Managers > Add, and enter yourdigitalgroup@gmail.com as a Manager.\n2. Google Search Console and Google Analytics: add yourdigitalgroup@gmail.com as a user with Full access.\n\nThanks!';
+  try { navigator.clipboard.writeText(t); showToast('Copied. Paste it into your follow-up email.', false, true); } catch (_) { showToast('Could not copy', true); }
+}
+function sfRenderIntake() {
+  const o = sfOpenShell(), c = activeClient || {};
+  const sec = SF_AM_STEPS[SF.step], scr = sec.screens[SF.sub];
+  const lastSec = SF.step === SF_AM_STEPS.length - 1, lastScr = lastSec && SF.sub === sec.screens.length - 1;
+  const pos = SF_POS() + 1, total = SF_TOTAL();
+  o.innerHTML = `<div class="sf-box" role="dialog" aria-modal="true" aria-label="Client setup">
+    <nav class="sf-rail"><h3>Client setup</h3><div class="sf-cl">${esc(c.name || c.url || '')}</div>
+      ${SF_AM_STEPS.map((x, i) => { const ok = i !== SF.step && sfSectionDone(x); return `<button type="button" class="sf-st${i === SF.step ? ' on' : ''}${ok ? ' ok' : ''}" id="sf-st-${i}" onclick="sfGo(${i})">
+        <span class="sf-n">${ok ? '<i class="fa-solid fa-check"></i>' : i + 1}</span>${esc(x.title)}</button>`; }).join('')}
+    </nav>
+    <section class="sf-main">
+      <div class="sf-top"><span style="font-size:13px;font-weight:700;white-space:nowrap">${pos} of ${total}</span><div class="sf-prog"><i style="width:${Math.round(100 * (pos - 1) / (total - 1))}%"></i></div>
+        <span class="sf-save" id="sf-save"><i class="fa-solid fa-check"></i> Saves as you type</span><button class="sf-x" onclick="sfClose()" aria-label="Close" title="Close (you can come back any time)"><i class="fa-solid fa-xmark"></i></button></div>
+      <div class="sf-body sf-one">
+        <div class="sf-sec"><i class="fa-solid ${sec.icon}"></i> ${esc(sec.title)} <span>· ${SF.sub + 1} of ${sec.screens.length}</span></div>
+        <h2>${esc(scr.q)}</h2>
+        ${scr.why ? `<p class="sf-why">${esc(scr.why)}</p>` : ''}
+        ${scr.ask ? `<div class="sf-ask"><b><i class="fa-solid fa-headset"></i> Say to the client</b><div>${esc(scr.ask)}</div></div>` : ''}
+        ${scr.body()}
+      </div>
+      <div class="sf-foot">
+        ${SF.step > 0 || SF.sub > 0 ? `<button class="sf-btn ghost" onclick="sfBack()"><i class="fa-solid fa-arrow-left"></i> Back</button>` : ''}
+        <span class="sf-missing" id="sf-missing"></span>
+        ${lastScr ? `<button class="sf-btn navy" id="sf-handoff" onclick="sfHandoff()"><i class="fa-solid fa-paper-plane"></i> Hand off to strategist</button>`
+                  : `<button class="sf-btn" id="sf-next" onclick="sfNext()">Next <i class="fa-solid fa-arrow-right"></i></button>`}
+      </div>
+    </section></div>`;
+  const desc = document.getElementById('sf-description');
+  if (desc) desc.addEventListener('input', () => { const n = document.getElementById('sf-desclen'); if (n) n.textContent = desc.value.length; });
+  // Enter in a one-line answer moves on, like a conversation
+  o.querySelectorAll('.sf-body input:not([type=checkbox])').forEach(inp => inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey && inp.id !== 'sf-catname' && !/^sf-kwl?\d+$/.test(inp.id)) { e.preventDefault(); sfNext(); }
+  }));
+  sfRefreshChrome();
+  const first = o.querySelector('.sf-body input:not([type=checkbox]),.sf-body textarea'); if (first && !first.value) first.focus();
 }
 
 // field builders (values come from the saved intake, else the site scrape)
@@ -345,7 +522,14 @@ function sfCards(k, opts, withIcons) {
   return `<div class="sf-cards">${opts.map(o => `<button type="button" class="sf-card${v === o[0] ? ' on' : ''}" onclick="sfPick('${k}','${o[0]}')">
     ${withIcons && o[2] && o[2].startsWith('fa-') ? `<i class="fa-solid ${o[2]}"></i>` : ''}<div>${esc(o[1])}${o[2] && !o[2].startsWith('fa-') ? `<small>${esc(o[2])}</small>` : ''}</div></button>`).join('')}</div>`;
 }
-function sfPick(k, v) { sfSet(k, v, true); sfSaveNow(); SF.mode === 'intake' ? sfRenderIntake() : sfRenderGuide(); }
+function sfPick(k, v) {
+  sfSet(k, v, true); sfSaveNow();
+  if (SF.mode !== 'intake') { sfRenderGuide(); return; }
+  sfRenderIntake();
+  // a one-choice question moves on by itself, like a conversation
+  const scr = SF_AM_STEPS[SF.step].screens[SF.sub];
+  if (scr && scr.auto === k) setTimeout(() => { if (SF.mode === 'intake' && SF_AM_STEPS[SF.step].screens[SF.sub] === scr) sfNext(); }, 450);
+}
 function sfCategoryField() {
   const id = sfVal('category_primary') || String(sfSug().category_primary || '');
   const name = id && typeof GBP_NAMES !== 'undefined' ? (GBP_NAMES.get(id) || id) : '';
@@ -393,173 +577,6 @@ function sfKwUse(kw, loc) {
   sfRenderIntake();
 }
 
-function sfStepBody(s) {
-  const c = activeClient || {}, iv = sfIv();
-  if (s.id === 'start') {
-    const contract = c.contract_is_evergreen ? 'Evergreen (no end date)'
-      : [c.engagement_start_date ? 'Starts ' + sfFmt(c.engagement_start_date + 'T12:00:00Z') : '', c.contract_end_date ? 'ends ' + sfFmt(c.contract_end_date + 'T12:00:00Z') : '', (c.contract_length_months || '') + ' months'].filter(Boolean).join(', ');
-    return `<div class="sf-sum">
-        <div class="sf-sumc"><h4><i class="fa-solid fa-building"></i> Client</h4><p><b>${esc(c.name || '')}</b></p><p>${esc(c.url || '')}</p><p>${esc(c.market || '')}</p></div>
-        <div class="sf-sumc"><h4><i class="fa-solid fa-file-signature"></i> Plan and contract</h4><p>${esc(typeof planLabel === 'function' ? planLabel(c.tier) : (c.tier || ''))}</p><p>${esc(contract)}</p>
-          ${typeof openEditModal === 'function' ? `<a onclick="sfClose();openEditModal('${esc(c.id)}')">Wrong? Edit the contract</a>` : ''}</div>
-      </div>
-      <div class="sf-grid">
-        ${sfIn('contact_name', 'Client contact on the call', { req: true, ph: 'e.g. Dana Miller' })}
-        ${sfIn('contact_role', 'Their role', { ph: 'Owner, office manager, marketing lead' })}
-        ${sfIn('contact_email', 'Their email', { ph: 'dana@business.com', type: 'email' })}
-        ${sfIn('contact_phone', 'Their direct phone', { ph: '(605) 555-0134' })}
-      </div>`;
-  }
-  if (s.id === 'basics') {
-    const sab = iv.no_storefront === 'yes';
-    return `<div class="sf-grid">
-      ${sfIn('phone', 'Public phone number', { req: true, ph: '(605) 555-0134', hint: 'The number customers call. It must match Google exactly.' })}
-      ${sfIn('email', 'Public email', { ph: 'office@business.com' })}
-      ${sfIn('street', 'Street address', { req: !sab, ph: '769 W State Route 22', wide: true })}
-      <div class="sf-f w"><label style="font-weight:500;display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto" ${sab ? 'checked' : ''} onchange="sfSet('no_storefront',this.checked?'yes':'');sfRenderIntake()"> They work at customers' locations and don't show an address publicly (service-area business)</label></div>
-      ${sfIn('city', 'City', { req: true })}
-      ${sfIn('state', 'State', { req: true, ph: 'SD' })}
-      ${sfIn('zip', 'ZIP', { req: true })}
-      ${sfIn('hours', 'Hours', { req: true, ph: 'Mon-Fri 8am-5pm, Sat 9am-noon', hint: 'Include days they\'re closed.' })}
-    </div>`;
-  }
-  if (s.id === 'business') {
-    const d = sfVal('description') || String(sfSug().description || '');
-    return `<div class="sf-grid">
-      ${sfIn('description', 'Business description', { req: true, area: true, rows: 4, wide: true, ph: 'What they do, who they serve, what makes them different, how long they\'ve been at it.',
-        hint: `Aim for 250 to 750 characters. <b id="sf-desclen">${d.length}</b> so far.` })}
-      ${sfCategoryField()}
-      ${sfIn('year_established', 'Year established', { ph: '2016' })}
-      ${sfIn('services', 'Services they offer', { req: true, area: true, rows: 3, ph: 'One per line or comma-separated. Most important first.', hint: 'Put the ones they want more of at the top.' })}
-      ${sfIn('service_areas', 'Areas they serve', { req: true, area: true, rows: 3, ph: 'Cities, counties or ZIPs', hint: 'Note any areas they do NOT want work from in the next step\'s notes.' })}
-    </div>`;
-  }
-  if (s.id === 'goals') {
-    return `<div class="sf-f w" style="margin-bottom:14px"><label>Main goal<span class="rq">*</span><small>pick the one that matters most</small></label>${sfCards('goal_primary', SF_GOALS, true)}</div>
-      <div class="sf-grid">
-        ${sfIn('success_90d', 'What does success look like in 90 days?', { req: true, area: true, wide: true, ph: 'In their words, e.g. "10 more furnace calls a week before winter"' })}
-        ${sfIn('goal_detail', 'Anything else about the goal', { area: true, ph: 'Numbers, targets, a new location, a service launch…' })}
-        ${sfIn('ideal_customer', 'Their best customer', { area: true, ph: 'e.g. homeowners 35-65 with older homes, property managers' })}
-        ${sfIn('priority_services', 'Services to push hardest', { area: true, ph: 'Most profitable or most wanted' })}
-        ${sfIn('seasonality', 'Busy and slow seasons', { area: true, ph: 'e.g. slow Jan-Feb, slammed in May' })}
-      </div>`;
-  }
-  if (s.id === 'keywords') {
-    const ideas = sfKwIdeas();
-    return `<div class="sf-f w"><label>Searches to win<span class="rq">*</span><small>at least 3, ideally 5 or more</small></label>
-        <div class="sf-hint" style="margin-bottom:8px">Left: what a customer types. Right: where. The strategist can refine these later.</div>
-        <div id="sf-kwrows">${sfKwRows()}</div>
-        <div><button type="button" class="sf-mini" onclick="sfKwAdd()"><i class="fa-solid fa-plus"></i> Add a search</button> <span class="sf-hint">${sfKwCount()} entered</span></div>
-        ${ideas.length ? `<div class="sf-hint" style="margin-top:12px">From their services. Click to add:</div><div class="sf-chips">${ideas.map(x => `<button type="button" class="sf-chip" data-kw="${esc(x.kw)}" data-loc="${esc(x.loc)}" onclick="sfKwUse(this.dataset.kw,this.dataset.loc)"><i class="fa-solid fa-plus"></i> ${esc(x.kw)}${x.loc ? ' · ' + esc(x.loc) : ''}</button>`).join('')}</div>` : ''}
-      </div>
-      <div class="sf-grid" style="margin-top:16px">${sfIn('landing_targets', 'Pages they want (optional)', { area: true, wide: true, rows: 3, ph: 'One per line, e.g. Furnace Repair Sioux Falls, SD', hint: 'Only if the client asks for specific service or town pages. The strategist decides the rest.' })}</div>`;
-  }
-  if (s.id === 'competitors') {
-    return `<div class="sf-grid">
-      ${sfIn('competitors', 'Competitors', { req: true, area: true, rows: 4, wide: true, ph: 'One per line: a business name or website, e.g. BankPlus or bankplus.net', hint: 'The audit benchmarks against these first.' })}
-      ${sfIn('owner', 'Owner or public face', { ph: 'Name, title' })}
-      ${sfIn('license', 'License number', { ph: 'if they have one' })}
-      ${sfIn('credentials', 'Credentials and awards', { area: true, ph: 'Licenses, certifications, awards, years in business' })}
-      ${sfIn('associations', 'Associations and memberships', { area: true, ph: 'Chamber, trade groups, BBB' })}
-    </div>`;
-  }
-  if (s.id === 'voice') {
-    return `<div class="sf-f w" style="margin-bottom:14px"><label>How should the content sound?<span class="rq">*</span></label>${sfCards('voice', SF_VOICES, false)}</div>
-      <div class="sf-grid">
-        ${sfIn('must_mention', 'Always mention', { area: true, ph: 'e.g. family-owned, 24/7 emergency service, free estimates' })}
-        ${sfIn('avoid', 'Never say or promise', { area: true, ph: 'e.g. no prices, don\'t mention competitors, no "cheapest"' })}
-        ${sfIn('approver_name', 'Who approves content', { req: true, ph: 'Name' })}
-        ${sfIn('approver_email', 'Their email', { type: 'email', ph: 'name@business.com' })}
-      </div>
-      <div class="sf-f w" style="margin-top:14px"><label>How do they want to approve?<span class="rq">*</span></label>${sfCards('approval_pref', [
-        ['trust', 'Our strategist approves', 'Content goes live on schedule. The client sees it in the monthly report.'],
-        ['first_month', 'Client reviews month 1, then we take it', 'Most common. Builds trust, then gets out of the way.'],
-        ['every_piece', 'Client reviews every piece', 'Slower. Posts wait until the client signs off.']], false)}</div>`;
-  }
-  if (s.id === 'access') {
-    const wp = !!(c.wp && c.wp_api_key);
-    const plat = sfVal('site_platform') || (wp ? 'wordpress' : '');
-    if (wp && !sfVal('site_platform')) setTimeout(() => sfSet('site_platform', 'wordpress', true), 0);
-    const req = (label, k) => `<div class="sf-f w"><label>${esc(label)}</label>${sfCards(k, SF_ACCESS, false)}</div>`;
-    return `<div class="sf-f w" style="margin-bottom:14px"><label>What is the website built on?<span class="rq">*</span></label>
-        ${wp ? '<div class="sf-row" style="margin-bottom:10px"><i class="fa-solid fa-circle-check sf-ok"></i><div><b>WordPress, already connected</b><span>The SEO connector is on this site. Content can be scheduled from the platform with no logins.</span></div></div>' : ''}
-        <div class="sf-cards">${SF_PLATFORMS.map(o => `<button type="button" class="sf-card${plat === o[0] ? ' on' : ''}" onclick="sfPick('site_platform','${o[0]}')"><div>${esc(o[1])}</div></button>`).join('')}</div>
-        ${plat && plat !== 'wordpress' && plat !== 'fourge' ? '<div class="sf-hint" style="margin-top:6px">Not WordPress: content is placed by hand. The strategist gets a reminder for each piece.</div>' : ''}
-        ${plat === 'wordpress' && !wp ? '<div class="sf-hint" style="margin-top:6px">WordPress sites on our hosting get the connector automatically through Fortified 44i. If the client hosts it elsewhere, ask who manages it.</div>' : ''}
-      </div>
-      <div class="sf-grid">${sfIn('site_manager', 'Who manages the website?', { ph: 'Us / their web person (name, email)' })}<div></div></div>
-      <div style="display:flex;flex-direction:column;gap:14px;margin-top:14px">
-        ${req('Google Business Profile manager access *', 'access_gbp')}
-        ${req('Google Search Console', 'access_gsc')}
-        ${req('Google Analytics (GA4)', 'access_ga4')}
-      </div>
-      <div class="sf-note" style="margin-top:16px"><b>What to tell the client</b>
-To add us to Google Business Profile: open the profile, then Menu, Business Profile settings, Managers, Add, and enter yourdigitalgroup@gmail.com as a Manager.
-For Search Console and Analytics: add yourdigitalgroup@gmail.com as a user with Full access.
-<button type="button" class="sf-mini" style="margin-top:8px" onclick="sfCopyAccess()"><i class="fa-regular fa-copy"></i> Copy these instructions</button></div>
-      ${sfIn('access_notes', 'Access notes', { area: true, ph: 'Anything you couldn\'t get, who to follow up with' })}`;
-  }
-  if (s.id === 'handoff') return sfHandoffBody();
-  return '';
-}
-function sfCopyAccess() {
-  const t = 'To give 44i access:\n\n1. Google Business Profile: open your profile, then Menu > Business Profile settings > Managers > Add, and enter yourdigitalgroup@gmail.com as a Manager.\n2. Google Search Console and Google Analytics: add yourdigitalgroup@gmail.com as a user with Full access.\n\nThanks!';
-  try { navigator.clipboard.writeText(t); showToast('Copied. Paste it into your follow-up email.', false, true); } catch (_) { showToast('Could not copy', true); }
-}
-function sfHandoffBody() {
-  const c = activeClient || {}, su = sfSetup();
-  const steps = SF_AM_STEPS.filter(s => s.id !== 'handoff');
-  const cards = steps.map((s, i) => {
-    const miss = sfReqMissing(s);
-    return `<div class="sf-sumc"><h4><i class="fa-solid ${miss.length ? 'fa-circle-exclamation sf-wait' : 'fa-circle-check sf-ok'}"></i> ${esc(s.title)}</h4>
-      <p>${miss.length ? 'Missing: ' + esc(miss.join(', ')) : 'Complete'}</p><a onclick="sfGo(${i})">${miss.length ? 'Finish it' : 'Review'}</a></div>`;
-  }).join('');
-  const missingAll = steps.reduce((n, s) => n + sfReqMissing(s).length, 0);
-  const def = (typeof defaultSpecialist === 'function') ? defaultSpecialist(c) : null;
-  const cur = c.strategist_id || (def && def.id) || '';
-  const done = su.am && su.am.done_at;
-  return `${done ? `<div class="sf-row" style="margin-bottom:16px"><i class="fa-solid fa-circle-check sf-ok"></i><div><b>Handed off to ${esc((su.handoff && su.handoff.to_name) || sfUserName(c.strategist_id) || 'the strategist')} on ${esc(sfFmtLong(su.am.done_at))}</b><span>You can still edit anything above. Hand off again to re-send the email.</span></div></div>` : ''}
-    <div class="sf-sum">${cards}</div>
-    <div class="sf-grid">
-      <div class="sf-f"><label for="sf-strat">Strategist<span class="rq">*</span></label>
-        <select id="sf-strat">${(STRATEGISTS || []).map(s => `<option value="${esc(s.id)}"${s.id === cur ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
-        <div class="sf-hint">They get an email with a link to their guided setup.</div></div>
-      <div></div>
-      <div class="sf-f w"><label for="sf-note">Note for the strategist<small>what you'd tell them in the hallway</small></label>
-        <textarea id="sf-note" rows="4" placeholder="e.g. Owner is detail-oriented and wants to see month 1 first. They lost a lot of calls to ABC Heating last winter." oninput="SF.note=this.value">${esc(SF.note != null ? SF.note : ((su.am && su.am.note) || ''))}</textarea></div>
-    </div>
-    ${missingAll ? `<div class="sf-hint" style="margin-top:10px"><i class="fa-solid fa-circle-exclamation sf-wait"></i> ${missingAll} required answer${missingAll > 1 ? 's are' : ' is'} still missing. You can hand off anyway; the strategist will see what's missing and can ask you.</div>` : ''}`;
-}
-function sfRenderIntake() {
-  const o = sfOpenShell(), c = activeClient || {};
-  const s = SF_AM_STEPS[SF.step];
-  const last = SF.step === SF_AM_STEPS.length - 1;
-  o.innerHTML = `<div class="sf-box" role="dialog" aria-modal="true" aria-label="Client setup">
-    <nav class="sf-rail"><h3>Client setup</h3><div class="sf-cl">${esc(c.name || c.url || '')}</div>
-      ${SF_AM_STEPS.map((x, i) => `<button type="button" class="sf-st${i === SF.step ? ' on' : ''}${i !== SF.step && x.id !== 'handoff' && !sfReqMissing(x).length ? ' ok' : ''}" id="sf-st-${i}" onclick="sfGo(${i})">
-        <span class="sf-n">${i !== SF.step && x.id !== 'handoff' && !sfReqMissing(x).length ? '<i class="fa-solid fa-check"></i>' : i + 1}</span>${esc(x.title)}</button>`).join('')}
-    </nav>
-    <section class="sf-main">
-      <div class="sf-top"><span style="font-size:13px;font-weight:700">Step ${SF.step + 1} of ${SF_AM_STEPS.length}</span><div class="sf-prog"><i id="sf-prog" style="width:0%"></i></div>
-        <span class="sf-save" id="sf-save"><i class="fa-solid fa-check"></i> Saves as you type</span><button class="sf-x" onclick="sfClose()" aria-label="Close" title="Close (you can come back any time)"><i class="fa-solid fa-xmark"></i></button></div>
-      <div class="sf-body">
-        <h2><i class="fa-solid ${s.icon}" style="color:#629AD0;margin-right:8px"></i>${esc(s.title)}</h2>
-        <p class="sf-why">${esc(s.why)}</p>
-        ${s.ask && s.ask.length ? `<div class="sf-ask"><b><i class="fa-solid fa-headset"></i> Ask the client</b>${s.ask.map(a => `<div>${esc(a)}</div>`).join('')}</div>` : ''}
-        ${sfStepBody(s)}
-      </div>
-      <div class="sf-foot">
-        ${SF.step > 0 ? `<button class="sf-btn ghost" onclick="sfGo(${SF.step - 1})"><i class="fa-solid fa-arrow-left"></i> Back</button>` : ''}
-        <span class="sf-missing" id="sf-missing"></span>
-        ${last ? `<button class="sf-btn navy" id="sf-handoff" onclick="sfHandoff()"><i class="fa-solid fa-paper-plane"></i> Hand off to strategist</button>`
-               : `<button class="sf-btn" onclick="sfGo(${SF.step + 1})">${SF.step === SF_AM_STEPS.length - 2 ? 'Review' : 'Next'} <i class="fa-solid fa-arrow-right"></i></button>`}
-      </div>
-    </section></div>`;
-  const desc = document.getElementById('sf-description');
-  if (desc) desc.addEventListener('input', () => { const n = document.getElementById('sf-desclen'); if (n) n.textContent = desc.value.length; });
-  sfRefreshChrome();
-  const first = o.querySelector('.sf-body input:not([type=checkbox]),.sf-body textarea'); if (first && !first.value) first.focus();
-}
 async function sfHandoff() {
   if (SF.busy) return;
   const c = activeClient; if (!c) return;
@@ -575,7 +592,7 @@ async function sfHandoff() {
       c.strategist_id = pid; const gc = groupClients.find(x => x.id === c.id); if (gc) gc.strategist_id = pid;
     }
     const now = new Date().toISOString(), toName = sfUserName(pid);
-    await sfSaveSetup({ am: { done_at: now, done_by: me.id, done_by_name: me.name, note: note.trim(), step: SF_AM_STEPS.length - 1 },
+    await sfSaveSetup({ am: { done_at: now, done_by: me.id, done_by_name: me.name, note: note.trim(), step: SF_AM_STEPS.length - 1, sub: SF_AM_STEPS[SF_AM_STEPS.length - 1].screens.length - 1 },
       handoff: { to: pid, to_name: toName, at: now, by_name: me.name } });
     let mailed = '';
     try { const r = await sfInvoke('notify-handoff', { action: 'handoff', client_id: c.id }); mailed = r && r.ok ? ` and emailed ${toName}` : ` (email not sent: ${(r && r.error) || 'unknown'})`; }
@@ -916,8 +933,9 @@ function sfRenderBanner() {
     html = `<div class="sfb"><i class="fa-solid fa-list-check big"></i><div><b>Setup</b><br><span>This client predates the setup wizard.</span></div><div class="sp"></div>
       ${last}<button class="sf-mini" onclick="openIntakeWizard()">Client intake</button><button class="sf-mini" onclick="openGuide()">Guided setup</button>${schedBtn}</div>`;
   } else if (!am.done_at) {
-    const n = Number(am.step || 0) + 1;
-    html = `<div class="sfb todo"><i class="fa-solid fa-headset big"></i><div><b>Client intake: step ${n} of ${SF_AM_STEPS.length}</b><br><span>${am.started_at ? 'Started ' + esc(sfFmtLong(am.started_at)) + (sfUserName(am.started_by) ? ' by ' + esc(sfUserName(am.started_by)) : '') : 'Not started'}. The account manager fills this in on the client call, then hands off.</span></div><div class="sp"></div>
+    const si = Math.min(SF_AM_STEPS.length - 1, Number(am.step || 0));
+    const done = SF_AM_STEPS.filter(x => sfSectionDone(x)).length;
+    html = `<div class="sfb todo"><i class="fa-solid fa-headset big"></i><div><b>Client intake: ${am.started_at ? `on "${esc(SF_AM_STEPS[si].title)}", ${done} of ${SF_AM_STEPS.length - 1} sections done` : 'not started'}</b><br><span>${am.started_at ? 'Started ' + esc(sfFmtLong(am.started_at)) + (sfUserName(am.started_by) ? ' by ' + esc(sfUserName(am.started_by)) : '') : 'Not started'}. The account manager fills this in on the client call, then hands off.</span></div><div class="sp"></div>
       ${sfIsAM() ? `<button class="sf-btn" onclick="openIntakeWizard()">${am.started_at ? 'Continue' : 'Start'} the intake <i class="fa-solid fa-arrow-right"></i></button>` : `<button class="sf-mini" onclick="openIntakeWizard()">View the intake</button><button class="sf-mini" onclick="openGuide()">Guided setup</button>`}</div>`;
   } else if (!st.done_at) {
     const n = (st.step != null ? Number(st.step) : 0) + 1;
