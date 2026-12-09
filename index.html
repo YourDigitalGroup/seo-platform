@@ -1501,6 +1501,13 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       </div>
     </div>
     <div class="mrow">
+      <div class="mfield"><label>Exact start date <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label>
+        <input type="date" id="m-startdate" title="The day the contract started. Overrides the month picker above."></div>
+      <div class="mfield"><label>Exact end date <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label>
+        <input type="date" id="m-enddate" title="Only when the contract doesn't end on a whole month. Leave blank to end after the contract length."></div>
+    </div>
+    <div class="mrow" style="margin-top:-6px"><div class="mfield"><div class="wmeta" style="font-size:12px">Leave these blank and the contract length and month above set the dates (right 99% of the time). Fill them in when a contract started or ends on a specific day.</div></div></div>
+    <div class="mrow">
       <div class="mfield"><label>SEO/AEO Strategist</label>
         <select id="m-strat"></select>
       </div>
@@ -1788,6 +1795,7 @@ function mapClient(r){
     engagement_start_date: r.engagement_start_date || null,
     contract_length_months: r.contract_length_months || 6,
     contract_is_evergreen: !!r.contract_is_evergreen,
+    contract_end_on: r.contract_end_on || null, contract_end_date: r.contract_end_date || null,
     report_this_cycle:false, pkg_status:pk,
     created_at: r.created_at ? new Date(r.created_at).getTime() : Date.now() };
 }
@@ -3216,6 +3224,7 @@ function openAddModal(){
   document.querySelectorAll('#m-contract option[data-current]').forEach(o=>o.remove());   // left by the edit modal
   document.getElementById('m-contract').value='6';
   document.getElementById('m-started').checked=false;
+  document.getElementById('m-startdate').value=''; document.getElementById('m-enddate').value='';
   document.getElementById('m-startmonth-wrap').style.display='none';
   document.getElementById('m-startmonth').innerHTML=Array.from({length:23},(_,i)=>`<option value="${i+2}">Month ${i+2}</option>`).join('');
   const defStrat=activeGroup&&groupDefaultStrategist(activeGroup.id);
@@ -3253,6 +3262,8 @@ function openEditModal(id){
   document.getElementById('m-started').checked=true;
   document.getElementById('m-startmonth-wrap').style.display='';
   const curM=cycleOf(c);
+  document.getElementById('m-startdate').value=c.engagement_start_date||'';
+  document.getElementById('m-enddate').value=c.contract_end_on||'';
   document.getElementById('m-startmonth').innerHTML=Array.from({length:Math.max(24,curM||1)},(_,i)=>`<option value="${i+1}"${i+1===curM?' selected':''}>Month ${i+1}</option>`).join('');
   const keepStrat=c.strategist_id&&!STRATEGISTS.some(s=>s.id===c.strategist_id)
     ? `<option value="${esc(c.strategist_id)}" selected>${esc((userById(c.strategist_id)||{}).name||'Current assignee')} (current)</option>` : '';
@@ -3267,7 +3278,7 @@ function closeAddModal(){ if(!EDIT_ID) addDraftSave(); EDIT_ID=null; document.ge
 // partner group, in this browser) until the client is actually added, so
 // closing the form by accident — Cancel, ✕, Esc, a reload — loses nothing.
 // Reopening the form restores it; "Discard draft" clears it. 14-day expiry.
-const ADD_DRAFT_FIELDS=['m-name','m-url','m-market','m-tier','m-addon-landing','m-contract','m-started','m-startmonth','m-strat','m-social'];
+const ADD_DRAFT_FIELDS=['m-name','m-url','m-market','m-tier','m-addon-landing','m-contract','m-started','m-startmonth','m-startdate','m-enddate','m-strat','m-social'];
 const addDraftKey=()=>'seop_add_client_draft_'+((activeGroup&&activeGroup.id)||'none');
 function addDraftSave(){
   if(EDIT_ID||!document.getElementById('modal')?.classList.contains('open')) return;
@@ -3301,10 +3312,13 @@ async function saveClient(){
   const market=document.getElementById('m-market').value.trim();
   const tier=document.getElementById('m-tier').value, status='active';  // clients start active; "Suspend campaign" on the package flips it
   const contract=document.getElementById('m-contract').value;
-  const evergreen=contract==='evergreen', lengthMonths=evergreen?6:(+contract||6);
+  const evergreen=contract==='evergreen';
+  let lengthMonths=evergreen?6:(+contract||6);
   const strat=document.getElementById('m-strat').value||null;
   if(!url){ showToast('Enter a domain URL',true); return; }
   const addons=(tier!=='pro'&&document.getElementById('m-addon-landing')?.checked)?['landing_pages']:[];
+  const xd=exactDates(); if(xd.error){ showToast(xd.error,true); return; }
+  if(xd.end&&!evergreen){ if(xd.end<=xd.start){ showToast('The end date has to be after the start date',true); return; } lengthMonths=monthsSpanned(xd.start, xd.end); }
   // Platform access is contractually required for every client — always granted.
   const a={}; PLATFORMS.forEach(p=>a[p.key]=true);
   if(OFFLINE){
@@ -3319,6 +3333,7 @@ async function saveClient(){
   // LIVE — insert the client row; package generation happens once the audit engine is connected
   const row={ partner_group_id:activeGroup.id, name:name||url, url, market, tier, status, addons,
     contract_length_months:lengthMonths, contract_is_evergreen:evergreen,
+    contract_end_on:(xd.end&&!evergreen)?xd.end:null,
     strategist_id:strat, assigned_by: strat?me.id:null, assigned_at: strat?new Date().toISOString():null,
     gsc_connected:a.gsc, gbp_connected:a.gbp, wp_connected:a.wp, ga4_connected:a.ga4 };
   let {data:ins, error}=await sb.from('clients').insert(row).select('id').single();
@@ -3341,7 +3356,7 @@ async function saveClient(){
   let startMonth=started?Math.max(2,parseInt(document.getElementById('m-startmonth')?.value||'2',10)):1;
   if(!evergreen&&startMonth>lengthMonths) startMonth=lengthMonths;
   const sd=new Date(); sd.setUTCMonth(sd.getUTCMonth()-(startMonth-1));
-  const engStart=sd.toISOString().slice(0,10);
+  const engStart=xd.start||sd.toISOString().slice(0,10);   // an exact start date wins
   const lab=evergreen?'evergreen':`${lengthMonths}-month`;
   addDraftClear(); EDIT_ID=null; document.getElementById('modal').classList.remove('open');
   showToast(`${name||url} added — building ${lab} campaign${started?` from month ${startMonth}`:''}…`);
@@ -3359,6 +3374,20 @@ async function saveClient(){
 // remaining deliverables if anything plan-shaping changed (tier, add-on,
 // contract length, campaign month). Name/market/strategist edits are just a
 // row update — no re-plan.
+// V5.53.0: exact contract dates. A start date wins over the month picker; an
+// end date (contracts that don't end on a whole month) sets contract_end_on
+// and the length used for planning = the months it spans, rounded up.
+function exactDates(){
+  const sd=document.getElementById('m-startdate').value||'', ed=document.getElementById('m-enddate').value||'';
+  if(ed&&!sd&&!EDIT_ID) return {error:'Add the start date too, so the end date has something to count from'};
+  return {start:sd||null, end:ed||null};
+}
+function monthsSpanned(start, end){
+  const s=new Date(start+'T00:00:00Z'), e=new Date(end+'T00:00:00Z');
+  let m=(e.getUTCFullYear()-s.getUTCFullYear())*12+(e.getUTCMonth()-s.getUTCMonth());
+  if(e.getUTCDate()>s.getUTCDate()) m++;
+  return Math.max(1,m);
+}
 async function saveClientEdits(){
   const c=groupClients.find(x=>x.id===EDIT_ID);
   if(!c){ closeAddModal(); return; }
@@ -3381,14 +3410,21 @@ async function saveClientEdits(){
     const sd=new Date(); sd.setUTCMonth(sd.getUTCMonth()-(newMonth-1));
     engStart=sd.toISOString().slice(0,10);
   }
+  const xd=exactDates(); if(xd.error){ showToast(xd.error,true); return; }
+  let endOn=null, lenM=lengthMonths;
+  if(xd.start&&xd.start!==c.engagement_start_date) engStart=xd.start;
+  if(xd.end&&!evergreen){
+    if(xd.end<=engStart){ showToast('The end date has to be after the start date',true); return; }
+    endOn=xd.end; lenM=monthsSpanned(engStart, xd.end);
+  }
   const replanNeeded = tier!==c.tier
     || JSON.stringify(addons.slice().sort())!==JSON.stringify(clientAddons(c).slice().sort())
     || evergreen!==!!c.contract_is_evergreen
-    || (!evergreen && lengthMonths!==(c.contract_length_months||6))
-    || newMonth!==oldMonth;
+    || (!evergreen && lenM!==(c.contract_length_months||6))
+    || newMonth!==oldMonth || engStart!==c.engagement_start_date || (endOn||null)!==(c.contract_end_on||null);
   const upd={ name:name||url, url, market, tier, addons,
-    contract_length_months:lengthMonths, contract_is_evergreen:evergreen,
-    engagement_start_date:engStart, strategist_id:strat };
+    contract_length_months:lenM, contract_is_evergreen:evergreen,
+    engagement_start_date:engStart, contract_end_on:evergreen?null:endOn, strategist_id:strat };
   if(strat!==(c.strategist_id||null)){ upd.assigned_by=strat?me.id:null; upd.assigned_at=strat?new Date().toISOString():null; }
   let {error}=await sb.from('clients').update(upd).eq('id',c.id);
   // Self-heal against a live DB missing optional columns — same as add.
