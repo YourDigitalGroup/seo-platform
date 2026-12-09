@@ -15,7 +15,7 @@
 //  Loaded after the main console script and uses its globals (sb, me, PK,
 //  activeClient, showToast, esc, buildDeployPackage, contentSchedule…).
 // ════════════════════════════════════════════════════════════
-const SF_VERSION = '5.59.0';
+const SF_VERSION = '5.60.0';
 const SF = { mode: null, step: 0, saveTimer: null, wp: null, wpChecking: false, lastPush: null, busy: false };
 
 const SF_GOALS = [
@@ -909,7 +909,13 @@ const SF_COACH_CSS = `
   .closed{padding:40px 20px;text-align:center;color:#6B7280}
   .keys{position:fixed;left:0;right:0;bottom:58px;padding:7px 14px;font-size:11.5px;color:#51708D;background:#F4F6F9;border-top:1px solid #E3E6EA;line-height:1.5}
   .keys kbd{font:inherit;font-weight:700;border:1px solid #D8DDE3;border-bottom-width:2px;border-radius:5px;padding:0 5px;background:#fff}
-  .b{padding-bottom:140px}`;
+  .b{padding-bottom:140px}
+  .note{background:#FFFBEB;border-color:#F6E3A8} .note h2{color:#A16207}
+  .note textarea{width:100%;border:1px solid #F1DE9F;border-radius:10px;background:#fff;font:inherit;font-size:14px;padding:8px 10px;resize:vertical;color:#1F2933;min-height:44px}
+  .note textarea:focus{outline:none;border-color:#E0B93B;box-shadow:0 0 0 3px rgba(224,185,59,.25)}
+  .note.has{background:#FEF3C7;border-color:#F2CF6B} .note.has textarea{font-weight:600;background:#FFFDF5}
+  .nst{font-size:11.5px;color:#8A6D1A;margin-top:4px;min-height:14px}
+  .nn{color:#A16207;font-weight:700}`;
 async function sfOpenCoach() {
   if (SF.coachWin && !SF.coachWin.closed) { try { SF.coachWin.focus(); } catch (_) {} return; }
   let w = null;
@@ -927,48 +933,97 @@ async function sfOpenCoach() {
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"><style>${SF_COACH_CSS}</style>`;
   w.addEventListener('pagehide', () => { if (SF.coachWin === w) { SF.coachWin = null; if (SF.mode === 'intake') sfRenderIntake(); } });
+  await sfLoadNotes();
   sfRenderCoach();
   if (SF.mode === 'intake') sfRenderIntake();
   // no toast: it would show on a shared screen. The coach itself says how to share.
 }
 function sfCoachClose() { if (SF.coachWin && !SF.coachWin.closed) { try { SF.coachWin.close(); } catch (_) {} } SF.coachWin = null; }
+// ── your own notes, one per screen (coach_notes), shown every time ─────────
+SF.notes = {}; SF.notesFor = null;
+const sfScreenKey = (step, sub) => SF_AM_STEPS[step].id + '.' + sub;
+async function sfLoadNotes() {
+  if (OFFLINE || !me || !me.id) return;
+  if (SF.notesFor === me.id) return;
+  try {
+    const { data, error } = await sb.from('coach_notes').select('screen_key, note');
+    if (error) throw error;
+    SF.notes = {}; (data || []).forEach(r => { if (r.note) SF.notes[r.screen_key] = r.note; });
+    SF.notesFor = me.id;
+  } catch (e) { console.warn('coach notes', e); }
+}
+function sfSaveNote(key, text) {
+  SF.notes[key] = text;
+  clearTimeout(SF.noteT);
+  const st = SF.coachWin && !SF.coachWin.closed && SF.coachWin.document.getElementById('cc-nst');
+  if (st) st.textContent = 'Saving…';
+  SF.noteT = setTimeout(async () => {
+    let error = null;
+    if (String(text).trim()) ({ error } = await sb.from('coach_notes').upsert({ user_id: me.id, screen_key: key, note: text, updated_at: new Date().toISOString() }));
+    else { delete SF.notes[key]; ({ error } = await sb.from('coach_notes').delete().eq('user_id', me.id).eq('screen_key', key)); }
+    const s2 = SF.coachWin && !SF.coachWin.closed && SF.coachWin.document.getElementById('cc-nst');
+    if (s2) s2.textContent = error ? 'Not saved: ' + error.message : (String(text).trim() ? 'Saved. Shows here every time.' : '');
+    const nb = SF.coachWin && !SF.coachWin.closed && SF.coachWin.document.getElementById('cc-note');
+    if (nb) nb.classList.toggle('has', !!String(text).trim());
+  }, 600);
+}
+// The coach is a fixed frame: the tips re-draw as the form changes, but the
+// note box is only rebuilt when you move to another screen, so typing in it
+// is never interrupted.
 function sfRenderCoach() {
   const w = SF.coachWin; if (!w || w.closed) { SF.coachWin = null; return; }
   const d = w.document, c = activeClient || {};
   if (SF.mode !== 'intake') {
+    SF.coachKey = null;
     d.body.innerHTML = `<div class="h"><span class="tag"><i class="fa-solid fa-headset"></i> Call coach · only you see this</span><div class="cl">${esc(c.name || '')}</div></div>
       <div class="closed">The setup form is closed.<br>Open it again and this window picks up where you are.</div>`;
     return;
   }
-  const sec = SF_AM_STEPS[SF.step], scr = sec.screens[SF.sub];
+  if (!d.getElementById('cc-c')) {
+    SF.coachKey = null;
+    d.body.innerHTML = `<div class="h" id="cc-h"></div><div class="b"><div id="cc-miss"></div><div class="card note" id="cc-note"></div><div id="cc-c"></div></div>
+      <div class="keys">Share the <b>tab</b> (Meet) or the browser <b>window</b> (Zoom), not your whole screen, and this window stays private. Closed it? Press <kbd>C</kbd> <kbd>C</kbd> on the form.</div>
+      <div class="f"><button class="g" id="cb"><i class="fa-solid fa-arrow-left"></i></button><button id="cn"></button></div>`;
+    // handlers run in the console window (inline onclick would look in this one)
+    d.getElementById('cb').addEventListener('click', () => sfBack());
+    d.getElementById('cn').addEventListener('click', () => sfNext());
+  }
+  const sec = SF_AM_STEPS[SF.step], scr = sec.screens[SF.sub], key = sfScreenKey(SF.step, SF.sub);
   const co = (typeof SF_COACH !== 'undefined' && SF_COACH[SF.step] && SF_COACH[SF.step].screens[SF.sub]) || {};
   const list = (arr, cls, icon, title) => arr && arr.length ? `<div class="card ${cls}"><h2><i class="fa-solid ${icon}"></i> ${title}</h2>${cls === 'say' ? arr.map(x => `<p>${esc(x)}</p>`).join('') : `<ul>${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`}</div>` : '';
   const miss = sfScreenMissing(scr);
   // what comes next (so you can bridge to it naturally)
-  let nx = null;
-  if (SF.sub < sec.screens.length - 1) nx = sfPlain(sec.screens[SF.sub + 1].q);
-  else if (SF.step < SF_AM_STEPS.length - 1) nx = SF_AM_STEPS[SF.step + 1].title + ': ' + sfPlain(SF_AM_STEPS[SF.step + 1].screens[0].q);
+  let nx = null, nxKey = null;
+  if (SF.sub < sec.screens.length - 1) { nx = sfPlain(sec.screens[SF.sub + 1].q); nxKey = sfScreenKey(SF.step, SF.sub + 1); }
+  else if (SF.step < SF_AM_STEPS.length - 1) { nx = SF_AM_STEPS[SF.step + 1].title + ': ' + sfPlain(SF_AM_STEPS[SF.step + 1].screens[0].q); nxKey = sfScreenKey(SF.step + 1, 0); }
   const first = SF.step === 0 && SF.sub === 0, last = SF.step === SF_AM_STEPS.length - 1 && SF.sub === sec.screens.length - 1;
-  d.body.innerHTML = `<div class="h"><span class="tag"><i class="fa-solid fa-user-secret"></i> Call coach · only you see this</span><div class="cl">${esc(c.name || '')} · ${SF_POS() + 1} of ${SF_TOTAL()}</div>
-      <div class="sec">${esc(sec.title)} · ${SF.sub + 1} of ${sec.screens.length}</div><h1>${esc(sfPlain(scr.q))}</h1></div>
-    <div class="b">
-      ${miss.length ? `<div class="miss"><i class="fa-solid fa-circle-info"></i> Still needed: ${esc(miss.join(', '))}</div>` : ''}
+  d.getElementById('cc-h').innerHTML = `<span class="tag"><i class="fa-solid fa-user-secret"></i> Call coach · only you see this</span><div class="cl">${esc(c.name || '')} · ${SF_POS() + 1} of ${SF_TOTAL()}</div>
+      <div class="sec">${esc(sec.title)} · ${SF.sub + 1} of ${sec.screens.length}</div><h1>${esc(sfPlain(scr.q))}</h1>`;
+  d.getElementById('cc-miss').innerHTML = miss.length ? `<div class="miss"><i class="fa-solid fa-circle-info"></i> Still needed: ${esc(miss.join(', '))}</div>` : '';
+  d.getElementById('cc-c').innerHTML = `
       ${list(co.say || (scr.ask ? [scr.ask] : []), 'say', 'fa-comment-dots', 'Say')}
       ${list(co.listen, 'listen', 'fa-ear-listen', 'Listen for')}
       ${list(co.probe, 'probe', 'fa-magnifying-glass', 'If the answer is vague')}
       ${co.ifs && co.ifs.length ? `<div class="card ifs"><h2><i class="fa-solid fa-signs-post"></i> If…</h2>${co.ifs.map(x => `<div class="if"><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join('')}</div>` : ''}
       ${list(co.avoid, 'avoid', 'fa-triangle-exclamation', 'Watch out')}
       ${co.why ? `<div class="card why"><h2><i class="fa-solid fa-lightbulb"></i> Why it matters</h2><p>${esc(co.why)}</p></div>` : ''}
-      ${nx ? `<div class="next"><i class="fa-solid fa-arrow-turn-down"></i> Up next: ${esc(nx)}</div>` : ''}
-    </div>
-    <div class="keys">Share the <b>tab</b> (Meet) or the browser <b>window</b> (Zoom), not your whole screen, and this window stays private. Closed it? Press <kbd>C</kbd> <kbd>C</kbd> on the form.</div>
-    <div class="f"><button class="g" id="cb" ${first ? 'disabled' : ''}><i class="fa-solid fa-arrow-left"></i></button>
-      <button id="cn" ${last ? 'disabled' : ''}>${last ? 'Last screen' : (miss.length ? 'Skip for now' : 'Next')} <i class="fa-solid fa-arrow-right"></i></button></div>`;
-  // handlers run in the console window (inline onclick would look in this one)
+      ${nx ? `<div class="next"><i class="fa-solid fa-arrow-turn-down"></i> Up next: ${esc(nx)}${nxKey && SF.notes[nxKey] ? ' <b class="nn"><i class="fa-solid fa-note-sticky"></i> you have a note there</b>' : ''}</div>` : ''}`;
   const cb = d.getElementById('cb'), cn = d.getElementById('cn');
-  if (cb) cb.addEventListener('click', () => sfBack());
-  if (cn) cn.addEventListener('click', () => sfNext());
-  try { w.scrollTo(0, 0); } catch (_) {}
+  cb.disabled = first; cn.disabled = last;
+  cn.innerHTML = `${last ? 'Last screen' : (miss.length ? 'Skip for now' : 'Next')} <i class="fa-solid fa-arrow-right"></i>`;
+  // the note box: rebuilt only when the screen changes
+  if (SF.coachKey !== key) {
+    SF.coachKey = key;
+    const v = SF.notes[key] || '';
+    const nb = d.getElementById('cc-note');
+    nb.className = 'card note' + (v ? ' has' : '');
+    nb.innerHTML = `<h2><i class="fa-solid fa-note-sticky"></i> My note for this screen</h2>
+      <textarea id="cc-nt" rows="${v ? Math.min(6, Math.max(2, v.split('\n').length + 1)) : 2}" placeholder="Jot a reminder, like &quot;Remember to ask about financing.&quot; It shows here every time you reach this screen, for every client.">${esc(v)}</textarea>
+      <div class="nst" id="cc-nst"></div>`;
+    const ta = d.getElementById('cc-nt');
+    ta.addEventListener('input', () => sfSaveNote(key, ta.value));
+    try { w.scrollTo(0, 0); } catch (_) {}
+  }
 }
 
 // ════════════════════════════════════════════════════════════
