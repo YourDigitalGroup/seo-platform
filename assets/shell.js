@@ -275,6 +275,12 @@ function shLogin() {
   body:not(.sh-off) #v-login .lbtn:hover:not(:disabled){background:#4E88C2;transform:translateY(-1px)}
   body:not(.sh-off) #v-login .lbtn:not(:disabled)::after{content:"\\f061";font-family:"Font Awesome 6 Free";font-weight:900;font-size:14px}
   body:not(.sh-off) #v-login .lbtn:disabled{opacity:.7;cursor:progress}
+  .shl-lab{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+  .shl-link{font-size:13.5px;font-weight:700;color:#629AD0;text-decoration:none;cursor:pointer;background:none;border:0;padding:0;font-family:inherit} .shl-link:hover{text-decoration:underline}
+  .shl-back{display:inline-flex;gap:8px;align-items:center;margin:20px 0 0}
+  .shl-msg{font-size:14px;border-radius:12px;padding:11px 14px;margin:0 0 16px;line-height:1.5} .shl-msg.err{color:#B42318;background:#FDECEA} .shl-msg:empty{display:none}
+  .shl-done{display:flex;gap:14px;align-items:flex-start;background:var(--s-card);border:1px solid var(--s-border);border-radius:18px;padding:18px 20px;margin:0 0 8px;font-size:15px;line-height:1.55;color:var(--s-ink)}
+  .shl-done i{color:#5BA35A;font-size:20px;margin-top:2px}
   .shl-help{margin:22px 0 0;font-size:13.5px;color:var(--s-mut);line-height:1.5;display:flex;gap:8px;align-items:flex-start} .shl-help i{color:#629AD0;margin-top:3px}
   .shl-foot{margin:36px 0 0;padding-top:18px;border-top:1px solid var(--s-border);font-size:12.5px;color:var(--s-mut);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
   @media (max-width:960px){
@@ -299,13 +305,17 @@ function shLogin() {
   const main = document.createElement('section'); main.className = 'shl-main';
   main.innerHTML = `<div class="shl-card">
       <div class="shl-mlogo">${SH_LOGO}</div>
+      <div id="shl-signin">
       <h2>Welcome <strong>back</strong></h2>
       <p class="lead">Sign in with your 44i Digital staff account.</p>
       <div class="shl-f"><label for="l-email">Email</label><div class="in" id="shl-em"></div></div>
-      <div class="shl-f"><label for="l-pass">Password</label><div class="in" id="shl-pw"></div>
+      <div class="shl-f"><div class="shl-lab"><label for="l-pass">Password</label><a href="#" class="shl-link" onclick="shForgot();return false">Forgot password?</a></div><div class="in" id="shl-pw"></div>
         <div class="shl-caps" id="shl-caps"><i class="fa-solid fa-triangle-exclamation"></i> Caps Lock is on</div></div>
       <div id="shl-er"></div><div id="shl-bt"></div>
-      <p class="shl-help"><i class="fa-solid fa-circle-info"></i> Forgot your password or need an account? Ask an admin on the team.</p>
+      <p class="shl-help"><i class="fa-solid fa-circle-info"></i> Need an account? Ask an admin on the team.</p>
+      </div>
+      <div id="shl-forgot" hidden></div>
+      <div id="shl-reset" hidden></div>
       <div class="shl-foot"><span>44i Digital, Inc.</span><span>Internal tool${ver ? ' · ' + ver : ''}</span></div>
     </div>`;
   main.querySelector('#shl-em').appendChild(em);
@@ -321,8 +331,115 @@ function shLogin() {
   const caps = e => { const c = document.getElementById('shl-caps'); if (c && e.getModifierState) c.classList.toggle('on', e.getModifierState('CapsLock')); };
   pw.addEventListener('keyup', caps); pw.addEventListener('keydown', caps);
   v.innerHTML = ''; v.appendChild(side); v.appendChild(main);
+  if (new URLSearchParams(location.search).get('reset')) shResetMode();
   // focus the email box when the screen shows
   new MutationObserver(() => { if (v.style.display !== 'none' && document.activeElement !== pw && !em.value) setTimeout(() => em.focus({ preventScroll: true }), 50); }).observe(v, { attributes: true, attributeFilter: ['style'] });
+}
+
+// ── forgot password (V5.76.0) ──────────────────────────────────────────────
+// "Forgot password?" sends a one-hour link (password-reset edge function).
+// The link opens the console at ?reset=<token>: shResetMode asks for the new
+// password, then verifies the token, saves the password and signs in.
+function shLoginMode(mode) {
+  ['signin', 'forgot', 'reset'].forEach(m => { const e = document.getElementById('shl-' + m); if (e) e.hidden = m !== mode; });
+}
+function shEye(id) {
+  const i = document.getElementById(id); if (!i) return;
+  const b = i.parentNode.querySelector('.shl-eye'), show = i.type === 'password';
+  i.type = show ? 'text' : 'password';
+  if (b) { b.innerHTML = `<i class="fa-regular ${show ? 'fa-eye-slash' : 'fa-eye'}"></i>`; b.setAttribute('aria-label', show ? 'Hide password' : 'Show password'); }
+  i.focus();
+}
+function shForgot(sentTo) {
+  const box = document.getElementById('shl-forgot'); if (!box) return;
+  const em = (document.getElementById('l-email') || {}).value || '';
+  if (sentTo) {
+    box.innerHTML = `<h2>Check your <strong>email</strong></h2>
+      <p class="lead">If ${esc(sentTo)} has a console account, a link to set a new password is on its way.</p>
+      <div class="shl-done"><i class="fa-solid fa-envelope-circle-check"></i><div>The link works once, for the next hour. Nothing there after a few minutes? Check spam, or send it again.</div></div>
+      <div style="display:flex;gap:18px;flex-wrap:wrap"><button type="button" class="shl-link shl-back" onclick="shBackToSignIn()"><i class="fa-solid fa-arrow-left"></i> Back to sign in</button>
+      <button type="button" class="shl-link shl-back" onclick="shForgot()"><i class="fa-solid fa-rotate-right"></i> Send it again</button></div>`;
+  } else {
+    box.innerHTML = `<h2>Reset your <strong>password</strong></h2>
+      <p class="lead">Enter your staff email and we'll send you a link to choose a new one.</p>
+      <div class="shl-f"><label for="shl-femail">Email</label><div class="in"><input id="shl-femail" type="email" autocomplete="email" placeholder="you@44idigital.com" value="${esc(em)}"></div></div>
+      <div class="shl-msg err" id="shl-ferr"></div>
+      <button class="lbtn" id="shl-fbtn" onclick="shSendReset()">Send the link</button>
+      <button type="button" class="shl-link shl-back" onclick="shBackToSignIn()"><i class="fa-solid fa-arrow-left"></i> Back to sign in</button>`;
+    const i = document.getElementById('shl-femail');
+    i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); shSendReset(); } });
+    setTimeout(() => i.focus({ preventScroll: true }), 30);
+  }
+  shLoginMode('forgot');
+}
+function shBackToSignIn() {
+  shLoginMode('signin');
+  const pw = document.getElementById('l-pass'), em = document.getElementById('l-email');
+  setTimeout(() => (em && em.value ? pw : em).focus({ preventScroll: true }), 30);
+}
+async function shSendReset() {
+  const i = document.getElementById('shl-femail'), b = document.getElementById('shl-fbtn'), er = document.getElementById('shl-ferr');
+  const email = String(i && i.value || '').trim();
+  er.textContent = '';
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { er.textContent = 'Enter your email address.'; i.focus(); return; }
+  b.disabled = true; b.textContent = 'Sending…';
+  try {
+    const { data, error } = await sb.functions.invoke('password-reset', { body: { action: 'request', email } });
+    if (error || (data && data.error)) throw new Error((data && data.error) || 'network');
+    const le = document.getElementById('l-email'); if (le && !le.value) le.value = email;
+    shForgot(email);
+  } catch (e) {
+    er.textContent = e.message === 'network' ? 'Couldn\'t send the link just now. Try again in a minute.' : String(e.message || e);
+    b.disabled = false; b.textContent = 'Send the link';
+  }
+}
+const SHL = { verified: false };
+function shResetMode() {
+  const box = document.getElementById('shl-reset'); if (!box) return;
+  const field = (id, label, ac) => `<div class="shl-f"><label for="${id}">${label}</label><div class="in"><input id="${id}" type="password" autocomplete="${ac}" placeholder="At least 8 characters" style="padding-right:52px"><button type="button" class="shl-eye" aria-label="Show password" onclick="shEye('${id}')"><i class="fa-regular fa-eye"></i></button></div></div>`;
+  box.innerHTML = `<h2>New <strong>password</strong></h2>
+    <p class="lead">At least 8 characters. You'll be signed in right after.</p>
+    ${field('shl-np1', 'New password', 'new-password')}${field('shl-np2', 'Type it again', 'new-password')}
+    <div class="shl-msg err" id="shl-rerr"></div>
+    <button class="lbtn" id="shl-rbtn" onclick="shSaveReset()">Save and sign in</button>
+    <button type="button" class="shl-link shl-back" onclick="shDropReset()"><i class="fa-solid fa-arrow-left"></i> Back to sign in</button>`;
+  ['shl-np1', 'shl-np2'].forEach((id, n) => document.getElementById(id).addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return; e.preventDefault();
+    if (n === 0) document.getElementById('shl-np2').focus(); else shSaveReset();
+  }));
+  shLoginMode('reset');
+  setTimeout(() => { const f = document.getElementById('shl-np1'); if (f) f.focus({ preventScroll: true }); }, 60);
+}
+function shDropReset() {
+  try { const u = new URL(location.href); u.searchParams.delete('reset'); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (_) {}
+  shBackToSignIn();
+}
+async function shSaveReset() {
+  const p1 = document.getElementById('shl-np1').value, p2 = document.getElementById('shl-np2').value;
+  const er = document.getElementById('shl-rerr'), b = document.getElementById('shl-rbtn');
+  er.innerHTML = '';
+  if (p1.length < 8) { er.textContent = 'Use at least 8 characters.'; document.getElementById('shl-np1').focus(); return; }
+  if (p1 !== p2) { er.textContent = 'The two passwords don\'t match.'; document.getElementById('shl-np2').focus(); return; }
+  const token = new URLSearchParams(location.search).get('reset') || '';
+  b.disabled = true; b.textContent = 'Saving…';
+  const fail = html => { er.innerHTML = html; b.disabled = false; b.textContent = 'Save and sign in'; };
+  try {
+    if (!SHL.verified) {
+      const { error } = await sb.auth.verifyOtp({ token_hash: token, type: 'recovery' });
+      if (error) return fail('This link has expired or was already used. <a href="#" class="shl-link" onclick="shDropReset();shForgot();return false">Send a new one</a>.');
+      SHL.verified = true;
+    }
+    const { data, error } = await sb.auth.updateUser({ password: p1 });
+    if (error) return fail(esc(/different from the old/i.test(error.message) ? 'Pick a password you haven\'t used here before.' : error.message));
+    try { const u = new URL(location.href); u.searchParams.delete('reset'); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (_) {}
+    const user = data && data.user;
+    const ok = user && await loadMe(user.id);
+    if (!ok) { await sb.auth.signOut(); SHL.verified = false; return fail('Password saved, but there\'s no staff profile for this account. Ask an admin.'); }
+    session = { email: user.email };
+    await Promise.all([loadGroups(), loadStaff()]);
+    onAuth();
+    showToast('Password updated. You\'re signed in.');
+  } catch (e) { fail(esc(String(e.message || e))); }
 }
 
 // ── routing ────────────────────────────────────────────────────────────────
