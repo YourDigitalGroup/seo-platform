@@ -182,28 +182,13 @@ function topKey(e) {
   if (e.key === 'Escape') { if (TOP.drawer) topDrawerClose(); topJobsClose(); }
 }
 
-// ── new client: pick the partner, then the usual Add client form ─────────
+// ── new client: the guided form the account managers use (V5.74.0) ──────
+// The first screen asks for the partner (already picked on a partner's page),
+// the website, plan and contract; then the client intake opens.
 function topNewClient() {
-  if (document.getElementById('top-ov')) return;
-  const groups = (typeof GROUPS !== 'undefined' && GROUPS || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name)));
-  if (activeGroup && document.getElementById('v-group') && document.getElementById('v-group').style.display !== 'none') { openAddModal(); return; }
-  const ov = document.createElement('div'); ov.id = 'top-ov'; ov.className = 'top-ov';
-  ov.innerHTML = `<div class="top-pal" role="dialog" aria-label="New client"><div class="in"><i class="fa-solid fa-handshake"></i><input id="top-q" placeholder="Which partner is the new client for?" autocomplete="off"><button class="top-btn" onclick="topCloseSearch()">Esc</button></div><div class="res" id="top-res"></div><div class="foot"><span>The client's package goes out in this partner's brand. Then fill in the client form as usual.</span></div></div>`;
-  ov.addEventListener('mousedown', e => { if (e.target === ov) topCloseSearch(); });
-  document.body.appendChild(ov);
-  const inp = document.getElementById('top-q');
-  const paint = () => { const q = inp.value.toLowerCase().trim();
-    TOP.results = groups.filter(g => !q || String(g.name).toLowerCase().includes(q)).slice(0, 40).map(g => ({ group: 'Partners', icon: 'fa-handshake', title: g.name, sub: g.am ? 'AM ' + g.am : '', go: 'Add client here', run: async () => { topCloseSearch(); await openGroup(g.id); openAddModal(); } }));
-    if (TOP.sel >= TOP.results.length) TOP.sel = 0; topPaintResults(); };
-  TOP.sel = 0;
-  inp.addEventListener('input', () => { TOP.sel = 0; paint(); });
-  inp.addEventListener('keydown', e => {
-    if (e.key === 'ArrowDown') { e.preventDefault(); TOP.sel = Math.min(TOP.results.length - 1, TOP.sel + 1); topPaintResults(); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); TOP.sel = Math.max(0, TOP.sel - 1); topPaintResults(); }
-    else if (e.key === 'Enter') { e.preventDefault(); topPick(TOP.sel); }
-    else if (e.key === 'Escape') { e.preventDefault(); topCloseSearch(); }
-  });
-  inp.focus(); paint();
+  const onGroup = activeGroup && document.getElementById('v-group') && document.getElementById('v-group').style.display !== 'none';
+  if (typeof sfNewClient === 'function') { sfNewClient(onGroup ? activeGroup.id : ''); return; }
+  if (onGroup) openAddModal();
 }
 
 // ── jobs ───────────────────────────────────────────────────────────────────

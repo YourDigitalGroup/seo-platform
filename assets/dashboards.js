@@ -212,7 +212,10 @@ function dashStyles() {
   .dh-accts{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px} .dh-acct{padding:22px 22px 18px;border-radius:22px} .dh-acct h4{font-size:16.5px}
   .dh-acct .row2{margin-top:12px} .md-next{margin:16px 0 6px;padding:12px 14px}
   .dh-top{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 22px} .dh-top .dh-eyebrow{margin:0}
-  .dh-top .dh-viewas{display:none} .dh-top>div:last-child{flex-direction:row!important;align-items:center!important}
+  .dh-topr{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .dh-refresh{border:1.5px solid var(--s-border,#E1E7EE);background:var(--s-card,#fff);color:var(--s-ink,#1B3145);border-radius:999px;padding:8px 16px;font:inherit;font-size:13px;font-weight:700;display:inline-flex;gap:8px;align-items:center;cursor:pointer;transition:border-color .15s,background .15s}
+  .dh-refresh:hover{border-color:#629AD0;background:var(--s-sunk,#F3F6F9)} .dh-refresh i{color:#629AD0}
+  .dh-top+.dh-hero{margin-top:0}
   .md-hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:40px;align-items:center;background:#2C4863;color:#fff;border-radius:28px;padding:44px 48px;margin:0 0 36px;box-shadow:0 40px 80px -40px rgba(32,72,101,.6);position:relative;overflow:hidden;animation:dhUp .45s both}
   .md-hero::after{content:"";position:absolute;right:-120px;top:-120px;width:360px;height:360px;border-radius:50%;background:radial-gradient(circle,rgba(98,154,208,.35),transparent 70%);pointer-events:none}
   .md-hero h2{margin:0 0 14px;font-size:44px;line-height:1.06;font-weight:500;letter-spacing:-.02em;color:#fff;text-transform:none;border:0;padding:0}
@@ -266,9 +269,9 @@ async function renderHome(force) {
   const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const first = String(person.name || '').split(' ')[0] || 'there';
   const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'America/Chicago' });
-  const switcher = dashIsAdmin() && !me.viewing ? `<div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">
-      <div class="dh-switch">${Object.entries(DASH_TEAMS).map(([k, l]) => `<button class="${team === k ? 'on' : ''}" onclick="DASH.team='${k}';renderHome()">${k === 'admin' ? 'Everything' : l + 's'}</button>`).join('')}</div>
-      <div class="dh-viewas"><i class="fa-regular fa-eye"></i> View the platform as <select onchange="if(this.value)dashViewAs(this.value)"><option value="">Pick a person…</option>${(USERS || []).filter(u => u.id !== (REAL_ME || me).id).sort((a, b) => String(a.name).localeCompare(String(b.name))).map(u => `<option value="${esc(u.id)}">${esc(u.name)} · ${esc(DASH_TEAMS[dashTeamOf(u)])}</option>`).join('')}</select></div></div>` : '';
+  // V5.74.0: one header on every dashboard: the eyebrow on the left, the team
+  // switcher (admins) and a Refresh button on the right. View as lives on Admin.
+  const switcher = dashIsAdmin() && !me.viewing ? `<div class="dh-switch">${Object.entries(DASH_TEAMS).map(([k, l]) => `<button class="${team === k ? 'on' : ''}" onclick="DASH.team='${k}';renderHome()">${k === 'admin' ? 'Everything' : l + 's'}</button>`).join('')}</div>` : '';
   const heads = {
     admin: [`${hello}, <strong>${esc(first)}</strong>.`, `${today}. Everything across the platform, in one place.`],
     digital: [`Reporting for <strong>${esc(dashMonthName(dashMonthStart(-1)))}</strong>`, `${today}. Check each client's report before it goes out, and see who has what.`],
@@ -279,7 +282,7 @@ async function renderHome(force) {
   // a super admin on the SEO or AM tab (not viewing as anyone) sees the whole team
   const everyone = dashIsAdmin() && !me.viewing && (team === 'seo' || team === 'am');
   if (everyone) heads[team] = [team === 'seo' ? 'Every SEO strategist\'s <strong>week</strong>' : 'Every <strong>account</strong>',
-    `${today}. The whole team at once. Pick a person on the right to see exactly their dashboard.`];
+    `${today}. The whole team at once. To see one person's dashboard exactly, use View as on Admin.`];
   DASH.greet = { hello, first };
   let body = '';
   try {
@@ -288,9 +291,9 @@ async function renderHome(force) {
     else if (team === 'am') body = dashAm(rows, everyone ? null : person);
     else body = await dashSeo(rows, null);   // V5.69.0: "Everything" is the whole team's My Day (workload tables moved to Admin)
   } catch (e) { console.error(e); body = `<div class="dh-empty">Something went wrong building this dashboard: ${esc(e.message)}</div>`; }
-  if (team === 'seo' || team === 'admin') { el.innerHTML = `<div class="dh-top"><div class="dh-eyebrow">${eyebrow} <a href="#" style="margin-left:10px;letter-spacing:0;text-transform:none;font-weight:600" onclick="event.preventDefault();renderHome(true)"><i class="fa-solid fa-rotate"></i> Refresh</a></div>${switcher}</div>${body}`; return; }
-  el.innerHTML = `<div class="dh-hero"><div class="t"><div class="dh-eyebrow">${eyebrow}</div><h1 class="dh-h1">${heads[team][0]}</h1><p class="dh-sub">${heads[team][1]}
-      <a href="#" style="margin-left:8px;font-size:13px" onclick="event.preventDefault();renderHome(true)"><i class="fa-solid fa-rotate"></i> Refresh</a></p></div>${switcher}</div>${body}`;
+  const top = `<div class="dh-top"><div class="dh-eyebrow">${eyebrow}</div><div class="dh-topr">${switcher}<button type="button" class="dh-refresh" onclick="renderHome(true)" title="Reload the dashboard"><i class="fa-solid fa-rotate"></i> Refresh</button></div></div>`;
+  if (team === 'seo' || team === 'admin') { el.innerHTML = top + body; return; }
+  el.innerHTML = `${top}<div class="dh-hero"><div class="t"><h1 class="dh-h1">${heads[team][0]}</h1><p class="dh-sub">${heads[team][1]}</p></div></div>${body}`;
 }
 const dashKpi = (n, label, cls, onclick) => `<div class="dh-kpi ${cls || ''}${onclick ? ' click' : ''}" ${onclick ? `onclick="${onclick}"` : ''}><b>${n}</b><span>${label}</span></div>`;
 const dashIcons = r => `<span class="dh-ic" title="Search Console · Business Profile · Analytics · WordPress connector · LLO · Reputation">
