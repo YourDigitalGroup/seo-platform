@@ -297,8 +297,9 @@ function sfStyles() {
   .sf-f .sf-sugg{font-size:12.5px;color:var(--w-warn);display:flex;gap:6px;align-items:center}
   .sf-f.miss input,.sf-f.miss textarea{border-color:#F4C26B}
   .sf-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
-  .sf-nc-sm{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))} .sf-nc-sm .sf-card{padding:12px 14px}
-  .sf-nc-chk{display:flex;gap:10px;align-items:center;font-size:14px;font-weight:600;color:var(--w-ink);margin-top:14px;cursor:pointer} .sf-nc-chk input{width:auto;accent-color:var(--w-blue)}
+  .sf-nc-sm{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))} .sf-nc-sm .sf-card{padding:12px 14px;min-height:52px;align-items:center;box-sizing:border-box}
+  .sf-nc-chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;font-weight:600;line-height:1.4;color:var(--w-ink);margin-top:14px;cursor:pointer} .sf-nc-chk input{flex:none;width:18px;height:18px;margin:1px 0 0;accent-color:var(--w-blue)}
+  .sf-nc-go .s{display:none} @media (max-width:640px){.sf-nc-go .l{display:none}.sf-nc-go .s{display:inline}}
   .sf-nc-more{margin-top:20px;border-top:1px solid var(--w-rule);padding-top:16px} .sf-nc-more summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--w-blue);display:flex;gap:8px;align-items:center;list-style:none} .sf-nc-more summary::-webkit-details-marker{display:none}
   .sf-app[data-mode=new] .sf-dot{pointer-events:none} .sf-app[data-mode=new] #sf-nc-go:disabled{opacity:.5;cursor:not-allowed}
   .sf-side .sf-nc-next li{padding:11px 0} .sf-side .sf-nc-next li i{color:var(--w-blue)}
@@ -1368,7 +1369,7 @@ function sfRenderBanner() {
 //  strategist), then the client is created, the site read starts, and the
 //  intake opens on its first screen.
 // ════════════════════════════════════════════════════════════
-const SF_NC_CONTRACTS = [['3', '3 months'], ['6', '6 months'], ['12', '12 months'], ['18', '18 months'], ['24', '24 months'], ['evergreen', 'Evergreen', 'No end date']];
+const SF_NC_CONTRACTS = [['3', '3 months'], ['6', '6 months'], ['12', '12 months'], ['18', '18 months'], ['24', '24 months'], ['evergreen', 'Evergreen']];
 let SF_NC = null;
 function sfNewClient(gid) {
   if (typeof OFFLINE !== 'undefined' && OFFLINE) { if (typeof openAddModal === 'function') openAddModal(); return; }
@@ -1432,7 +1433,7 @@ function sfRenderNew() {
         </div>
         <div class="sf-f w" style="margin-top:26px"><label>Plan</label></div>
         <div class="sf-cards" style="margin-top:8px">${plans.map(p => card(n.tier === p.k, `sfNcSet('tier','${p.k}',true)`, p.name, [p.price, p.line].filter(Boolean).join(' · '))).join('')}</div>
-        ${n.tier !== 'pro' ? `<label class="sf-nc-chk"><input type="checkbox" ${n.landing ? 'checked' : ''} onchange="sfNcSet('landing',this.checked)"> Add Targeted Landing Pages, $199/mo (up to 5)</label>` : ''}
+        ${n.tier !== 'pro' ? `<label class="sf-nc-chk"><input type="checkbox" ${n.landing ? 'checked' : ''} onchange="sfNcSet('landing',this.checked)"> Add Targeted Landing Pages: $199/mo, up to 5</label>` : ''}
         <div class="sf-f w" style="margin-top:26px"><label>Contract</label></div>
         <div class="sf-cards sf-nc-sm" style="margin-top:8px">${SF_NC_CONTRACTS.map(c => card(n.contract === c[0], `sfNcSet('contract','${c[0]}',true)`, c[1], c[2] || '')).join('')}</div>
         <details class="sf-nc-more"${n.started || n.start || n.end ? ' open' : ''}><summary><i class="fa-solid fa-calendar-days"></i> Already running, or exact dates?</summary>
@@ -1457,7 +1458,7 @@ function sfRenderNew() {
   document.getElementById('sf-footin').innerHTML = `
     <button class="sf-btn ghost" onclick="sfClose()">Cancel</button>
     <span class="sf-missing" id="sf-missing"></span>
-    <button class="sf-btn" id="sf-nc-go" onclick="sfNcCreate()">${n.busy ? '<i class="fa-solid fa-circle-notch fa-spin"></i> Creating…' : 'Create client and start the intake <i class="fa-solid fa-arrow-right"></i>'}</button>`;
+    <button class="sf-btn sf-nc-go" id="sf-nc-go" onclick="sfNcCreate()">${n.busy ? '<i class="fa-solid fa-circle-notch fa-spin"></i> Creating…' : '<span class="l">Create client and start the intake</span><span class="s">Create client</span> <i class="fa-solid fa-arrow-right"></i>'}</button>`;
   const keep = document.activeElement && document.activeElement.id && document.activeElement.id.startsWith('sf-nc-') ? document.activeElement.id : null;
   sfPaintPane(html, null, pane => {
     sfNcChrome();
