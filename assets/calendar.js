@@ -117,7 +117,18 @@ function calStyles() {
   .cal-dlg h4{margin:0 0 6px;font-size:17px;color:var(--s-head)} .cal-dlg .b{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
   @keyframes calIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
   @media (prefers-reduced-motion:reduce){.cal *,.cal-toast{animation:none!important;transition:none!important}}
-  @media (max-width:760px){.cal-grid{grid-template-columns:repeat(7,minmax(44px,1fr));overflow-x:auto}.cal-week{grid-template-columns:1fr}}
+  .cal-day .dn .wd{display:none;font-style:normal}
+  @media (max-width:760px){.cal-week{grid-template-columns:1fr}}
+  /* phones: the month reads as a list of the days that have something on them */
+  @media (max-width:760px){
+    .cal-grid{grid-template-columns:1fr;gap:10px}
+    .cal-grid .cal-dow{display:none}
+    .cal-grid .cal-day{min-height:0;padding:12px 12px 8px}
+    .cal-grid .cal-day.other,.cal-grid .cal-day:not(.today):not(:has(.cal-card)){display:none}
+    .cal-grid .cal-day .dn{font-size:13px;margin:0 2px 8px}
+    .cal-grid .cal-day .dn .wd{display:inline}
+    .cal-grid .cal-day .cal-card{padding:8px 10px;grid-template-columns:22px 1fr} .cal-grid .cal-day .cal-card .ti{width:22px;height:22px;font-size:11px}
+  }
   `;
   document.head.appendChild(s);
 }
@@ -427,7 +438,7 @@ function calGridHtml(items, multi, nowM) {
     <div class="cal-grid">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(x => `<div class="cal-dow">${x}</div>`).join('')}
     ${days.map(ms => { const k = keyOf(ms), dd = new Date(ms); const list = (byDay[k] || []);
       return `<div class="cal-day${dd.getUTCMonth() !== mo ? ' other' : ''}${k === todayKey ? ' today' : ''}" ondragover="calDragOver(event)" ondragleave="calDragLeave(event)" ondrop="calDropDay(event,${ms})">
-        <div class="dn"><span>${dd.getUTCDate()}</span>${list.length > 3 ? `<span>${list.length}</span>` : ''}</div>${(multi && list.length > 3 && !(CAL.dayOpen || {})[k] ? list.slice(0, 3) : list).map(d => calCard(d, { client: name(d.client_id) })).join('')}${multi && list.length > 3 ? `<button class="cal-more" onclick="CAL.dayOpen=CAL.dayOpen||{};CAL.dayOpen['${k}']=!CAL.dayOpen['${k}'];calRerender()">${(CAL.dayOpen || {})[k] ? 'Show fewer' : `+${list.length - 3} more`}</button>` : ''}</div>`; }).join('')}</div>
+        <div class="dn"><span><i class="wd">${dd.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })}, ${dd.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })} </i>${dd.getUTCDate()}</span>${list.length > 3 ? `<span>${list.length}</span>` : ''}</div>${(multi && list.length > 3 && !(CAL.dayOpen || {})[k] ? list.slice(0, 3) : list).map(d => calCard(d, { client: name(d.client_id) })).join('')}${multi && list.length > 3 ? `<button class="cal-more" onclick="CAL.dayOpen=CAL.dayOpen||{};CAL.dayOpen['${k}']=!CAL.dayOpen['${k}'];calRerender()">${(CAL.dayOpen || {})[k] ? 'Show fewer' : `+${list.length - 3} more`}</button>` : ''}</div>`; }).join('')}</div>
     ${undated.length ? `<div class="cal-tray"><h5>No date yet${nowM ? ' this month' : ''} · drag onto a day</h5><div class="row">${undated.slice(0, 30).map(d => calCard(d, { client: name(d.client_id) })).join('')}</div></div>` : ''}`;
 }
 function calShiftMonth(n) { const b = CAL.month || new Date(); CAL.month = new Date(b.getFullYear(), b.getMonth() + n, 1); if (CAL.ctx && CAL.ctx.kind === 'all') calRenderAll(); else calRerender(); }
