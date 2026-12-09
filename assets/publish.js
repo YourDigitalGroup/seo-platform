@@ -23,6 +23,46 @@ const PB = { extra: {}, applying: {}, preview: false, open: {}, running: false }
 const PB_ROW = new Set(['title_tag', 'meta_description', 'canonical', 'faq_schema', 'local_business_schema', 'org_schema', 'person_schema', 'breadcrumb_schema', 'aggregate_rating_schema', 'website_schema', 'schema_jsonld']);
 const PB_PKG = new Set(['robots_txt', 'llms_txt', 'sitemap_xml', 'redirect_map', 'security_headers', 'og_tags']);
 const PB_SCHEMA = k => /schema/.test(k);
+// Archive and listing pages (blog categories, tags, authors, date and paged
+// lists) aren't posts or pages, so the connector can't write SEO fields to
+// them. They go to hand-apply with steps instead of failing on Apply.
+const PB_ARCHIVE = t => /\/(category|tag|author|product-category|product-tag|topics?)\/|\/page\/\d+\/?$|^\/\d{4}\/(\d{2}\/)?$/i.test(String(t || ''));
+const pbPage = t => (!t || t === '/') ? 'the home page' : t;
+const pbHost = c => String((c && c.url) || '').replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+const pbPageUrl = (c, t) => { const h = pbHost(c); return h ? 'https://' + h + (t && t !== '/' ? (t.startsWith('/') ? t : '/' + t) : '/') : ''; };
+// the text to copy for a fix: schema fixes carry their JSON-LD separately
+function pbFixText(f) {
+  if (PB_SCHEMA(f.kind) && f.schema) { const j = typeof f.schema === 'string' ? f.schema : JSON.stringify(f.schema, null, 2); return '<script type="application/ld+json">\n' + j + '\n</script>'; }
+  return String(f.after || '');
+}
+// Plain-words instructions for a fix someone applies by hand: where it goes
+// and what to do with the text.
+function pbWhere(f, mode, plat) {
+  const pg = pbPage(f.target), home = !f.target || f.target === '/', wp = mode === 'wp' || mode === 'checking' || mode === 'down' || plat === 'wordpress';
+  const seoBox = wp ? 'the Yoast or Rank Math box under the editor' : 'the page\'s SEO settings';
+  const archive = PB_ARCHIVE(f.target);
+  const archEdit = /\/tag\//i.test(f.target) ? 'Posts > Tags' : /\/author\//i.test(f.target) ? 'Users > Profile' : 'Posts > Categories';
+  const where = archive && wp ? `This is a listing page, not a regular page. In WordPress go to ${archEdit}, edit the one at ${f.target}, and use ${seoBox}` : `Open ${pg} in the site editor and use ${seoBox}`;
+  const noH1 = /^0 H1/i.test(f.before || ''), thin = /\bthin\b|^0 words/i.test(f.before || '');
+  switch (f.kind) {
+    case 'h1': return noH1 ? `${pg.charAt(0).toUpperCase() + pg.slice(1)} has no main heading. Add this text as the main heading (Heading 1) at the top of the page content.` : `On ${pg}, replace the main heading at the top of the page (the Heading 1) with this text. Keep only one Heading 1 on the page.`;
+    case 'page_copy': return `${thin ? `${pg.charAt(0).toUpperCase() + pg.slice(1)} has almost no text. ` : ''}Add this copy to the main content area of ${pg}. Copy keeps the headings and lists, so paste it straight into the editor.`;
+    case 'image_alt': return `On ${pg}, open each photo (in the page editor or the Media Library) and fill in its Alt text with a short description of what the photo shows.`;
+    case 'internal_link': return `A linking plan, not text to paste. For each row: open the Source page, find the anchor text (or add a sentence that uses it), and link those words to the Target page.`;
+    case 'gbp_post': return `This goes on the client's Google Business Profile, not the website. Open the profile, choose Add update, paste the text, add a photo and post it.`;
+    case 'favicon': return wp ? `In WordPress go to Appearance > Customize > Site Identity > Site Icon and upload a square logo (at least 512 x 512). WordPress adds the tags below for you.` : `Upload the icon files to the site's root folder and add these lines to the site's <head>.`;
+    case 'title_tag': return `${where} to set the SEO title to this text.`;
+    case 'meta_description': return `${where} to set the meta description to this text.`;
+    case 'canonical': return `${where} to set the canonical URL.`;
+    case 'og_tags': return `${where} (its Social tab) to set the sharing title, description and image, or add these tags to the page's <head>.`;
+    case 'robots_txt': return `Replace the file at /robots.txt in the site's root folder with this text.`;
+    case 'llms_txt': return `Save this as /llms.txt in the site's root folder.`;
+    case 'sitemap_xml': return `Make sure the sitemap at /sitemap.xml lists these pages${wp ? ' (Yoast and Rank Math build it for you)' : ''}, then submit it in Search Console.`;
+    case 'redirect_map': return `Add these redirects in the site's redirect manager${wp ? ' (the Redirection plugin or Rank Math > Redirections)' : ''}, or send them to the host for the server config.`;
+    case 'security_headers': return `Send these to whoever hosts the site to add as response headers (or add them to .htaccess).`;
+    default: return PB_SCHEMA(f.kind) ? `Paste this into ${home ? 'the site\'s <head> (every page)' : `the <head> of ${pg}`}${wp ? ', or into a schema plugin\'s custom schema box' : ''}.` : `Apply this on ${pg}.`;
+  }
+}
 const PB_STEPS = {
   squarespace: ['In Squarespace, open Pages (or the Blog) and add a new page or post.', 'Paste the text, add the image, then open the page\'s Settings → SEO and paste the SEO title and description.', 'Publish it, then paste the live link below.'],
   wix: ['In Wix, open Blog → Create New Post (or Pages → Add Page).', 'Paste the text and image, then open SEO Basics and paste the SEO title and description.', 'Publish it, then paste the live link below.'],
@@ -63,7 +103,7 @@ function pbFixState(f, mode, x) {
   if (f.status === 'pushed') return { k: 'applied', label: 'Applied', sub: 'next audit checks it', cls: 'ok' };
   if (f.status === 'suggested') return { k: 'unwritten', label: 'Not written yet', cls: '' };
   if (f.status === 'generating') return { k: 'writing', label: 'Writing', cls: '' };
-  const auto = (mode === 'wp' || mode === 'checking' || mode === 'down') && (PB_ROW.has(f.kind) || PB_PKG.has(f.kind));
+  const auto = (mode === 'wp' || mode === 'checking' || mode === 'down') && (PB_ROW.has(f.kind) || PB_PKG.has(f.kind)) && !(PB_ROW.has(f.kind) && PB_ARCHIVE(f.target));
   if (auto) {
     const u = x.upd[f.id], ok = x.lastOk;
     if (ok && (!u || Date.parse(ok.pushed_at) >= Date.parse(u))) return { k: 'applied', label: 'On the site', sub: 'sent ' + pbShort(Date.parse(ok.pushed_at)), cls: 'ok', auto: true };
@@ -113,6 +153,9 @@ function pbStyles() {
   .pb-hand .f{display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:8px;align-items:center;margin:4px 0} .pb-hand .f b{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--s-mut)} .pb-hand .f span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .pb-hand .lk{display:flex;gap:8px;margin-top:10px} .pb-hand input{flex:1;border:1px solid var(--s-border);border-radius:999px;padding:8px 14px;font:inherit;font-size:13px;background:var(--s-card);color:var(--s-ink)}
   .pb-diff{font-size:12.5px;margin-top:4px;color:var(--s-mut)} .pb-diff s{opacity:.75} .pb-diff ins{text-decoration:none;color:var(--s-ink);background:var(--s-tint-green);border-radius:4px;padding:0 3px}
+  .pb-where{display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-size:13px;line-height:1.5;color:var(--s-ink);background:var(--s-tint-blue,var(--s-sunk));border-radius:10px;padding:8px 10px}
+  .pb-where>i{color:var(--s-blue-text);margin-top:3px} .pb-where a{white-space:nowrap;font-weight:700;color:var(--s-blue-text);text-decoration:none} .pb-where a i{font-size:10px}
+  .pb-sheet.rich{font-family:inherit;font-size:13px;white-space:normal;max-height:180px} .pb-sheet.rich h1,.pb-sheet.rich h2,.pb-sheet.rich h3{font-size:14px;margin:8px 0 4px} .pb-sheet.rich p{margin:0 0 6px} .pb-sheet.rich table{border-collapse:collapse;font-size:12px;width:100%} .pb-sheet.rich td,.pb-sheet.rich th{border:1px solid var(--s-border);padding:3px 6px;text-align:left;vertical-align:top}
   .pb-sheet{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--s-sunk);border-radius:10px;padding:8px 10px;margin-top:6px;white-space:pre-wrap;max-height:120px;overflow:auto;color:var(--s-ink)}
   .pb-prev{border:1.5px solid #629AD0;border-radius:18px;padding:12px 16px;margin:10px 0;background:var(--s-tint-blue)} .pb-prev ul{margin:6px 0 10px;padding-left:18px;max-height:260px;overflow:auto;font-size:12.5px} .pb-prev li{margin:4px 0}
   .pb-done{text-align:center;padding:26px;border-radius:22px;background:linear-gradient(135deg,rgba(162,210,156,.25),rgba(98,154,208,.15));border:1px solid var(--s-border);margin:0 0 18px}
@@ -197,13 +240,16 @@ function pbPaint() {
       <div class="acts"><button class="pb-btn ghost" onclick="pbCopyTopic(${o.i},'text')"><i class="fa-regular fa-copy"></i> Copy text</button><button class="pb-btn ${o.dl ? 'ghost' : ''}" onclick="markPosted(${o.i}${o.dl ? ',true' : ''})">${o.dl ? 'Undo posted' : 'Mark posted'}</button></div></div>`; };
   const fRow = o => { const f = o.f, st = o.st, busy = PB.applying[f.id];
     const diff = (f.kind === 'title_tag' || f.kind === 'meta_description') && f.after ? `<div class="pb-diff">${f.before ? `<s>${esc(f.before)}</s> → ` : ''}<ins>${esc(f.after)}</ins></div>` : '';
-    const sheet = st.k === 'handoff' && f.after && !diff ? `<div class="pb-sheet">${esc(String(f.after).slice(0, 1200))}</div>` : '';
+    const txt = pbFixText(f), rich = /^(page_copy|internal_link|gbp_post)$/.test(f.kind) && typeof md2html === 'function';
+    const sheet = st.k === 'handoff' && txt && !diff ? (rich ? `<div class="pb-sheet rich">${md2html(txt.slice(0, 6000))}</div>` : `<div class="pb-sheet">${esc(txt.slice(0, 1600))}</div>`) : '';
+    const url = pbPageUrl(c, f.target);
+    const how = st.k === 'handoff' ? `<div class="pb-where"><i class="fa-solid fa-location-dot"></i><div><b>Where it goes:</b> ${esc(pbWhere(f, mode, plat))}${url && !/^(gbp_post|internal_link|robots_txt|llms_txt|sitemap_xml|redirect_map|security_headers)$/.test(f.kind) ? ` <a href="${esc(url)}" target="_blank" rel="noopener">Open ${esc(pbPage(f.target))} <i class="fa-solid fa-arrow-up-right-from-square"></i></a>` : ''}</div></div>` : '';
     let acts = '';
     if (busy) acts = '<span class="pb-chip"><i class="fa-solid fa-circle-notch fa-spin"></i> Applying</span>';
     else if (st.k === 'ready') acts = `<button class="pb-btn" onclick="pbApply('${esc(f.id)}')"${PB.running ? ' disabled' : ''}>Apply</button>`;
-    else if (st.k === 'handoff') acts = `${f.after ? `<button class="pb-btn ghost" onclick="pbCopyFix('${esc(f.id)}')"><i class="fa-regular fa-copy"></i> Copy</button>` : ''}<button class="pb-btn" onclick="pbMarkApplied('${esc(f.id)}')">Mark applied</button>`;
+    else if (st.k === 'handoff') acts = `${txt ? `<button class="pb-btn ghost" onclick="pbCopyFix('${esc(f.id)}')"><i class="fa-regular fa-copy"></i> Copy</button>` : ''}<button class="pb-btn" onclick="pbMarkApplied('${esc(f.id)}')">Mark applied</button>`;
     else if (st.k === 'applied' && f.status === 'pushed' && !st.auto) acts = `<button class="pb-btn ghost" onclick="pbMarkApplied('${esc(f.id)}',true)">Undo</button>`;
-    return `<div class="pb-row"><div><div class="t">${esc(f.label)} <span style="font-weight:500;color:var(--s-mut)">${esc(f.target)}</span></div><div class="m"><span class="pb-chip ${st.cls}">${st.k === 'applied' ? '<i class="fa-solid fa-check"></i> ' : ''}${esc(st.label)}</span>${st.sub ? `<span>${esc(st.sub)}</span>` : ''}</div>${diff}${sheet}</div><div class="acts">${acts}</div></div>`; };
+    return `<div class="pb-row"><div><div class="t">${esc(f.label)} <span style="font-weight:500;color:var(--s-mut)">${esc(f.kind === 'internal_link' ? 'Across the site' : f.kind === 'gbp_post' ? 'Google Business Profile' : f.target === '/' || !f.target ? 'Home page' : f.target)}</span></div><div class="m"><span class="pb-chip ${st.cls}">${st.k === 'applied' ? '<i class="fa-solid fa-check"></i> ' : ''}${esc(st.label)}</span>${st.sub ? `<span>${esc(st.sub)}</span>` : ''}</div>${how}${diff}${sheet}</div><div class="acts">${acts}</div></div>`; };
   const group = (list, n) => list.slice(0, n);
   const fixOrder = { ready: 0, handoff: 1, writing: 2, applied: 3 };
   const fixList = fixes.filter(o => o.st.k !== 'unwritten').sort((a, b) => (fixOrder[a.st.k] - fixOrder[b.st.k]) || (PB_SCHEMA(a.f.kind) - PB_SCHEMA(b.f.kind)));
@@ -262,7 +308,7 @@ function pbCopyTopic(i, what) {
   if (what === 'body') return pbClip(p.html, p.md);
   return pbClip(null, { title: p.title, seo_title: p.seoTitle, seo_desc: p.seoDesc, slug: p.slug }[what] || '');
 }
-function pbCopyFix(id) { const f = (PK.fixes || []).find(x => x.id === id); if (f) pbClip(null, String(f.after || '')); }
+function pbCopyFix(id) { const f = (PK.fixes || []).find(x => x.id === id); if (!f) return; const t = pbFixText(f); if (/^(page_copy|internal_link)$/.test(f.kind) && typeof md2html === 'function') pbClip(md2html(t), typeof mdToPlain === 'function' ? mdToPlain(t) : t); else if (f.kind === 'gbp_post' && typeof mdToPlain === 'function') pbClip(null, mdToPlain(t)); else pbClip(null, t); }
 function pbCopyPack() {
   const c = activeClient, x = PB.extra[c.id] || { live: {}, upd: {} }, sched = typeof contentSchedule === 'function' ? contentSchedule() : {};
   const list = (PK.topics || []).filter(t => t.kind !== 'gbp_post' && t.status === 'approved' && pbContentState(t, c, pbMode(c), x, sched).k === 'handoff');
@@ -309,7 +355,8 @@ async function pbApplyOne(f) {
   try {
     if (PB_ROW.has(f.kind)) {
       const { data, error } = await sb.functions.invoke('publish-wp', { body: { client_id: activeClient.id, fix_id: f.id } });
-      let msg = data && data.error; if (error) { msg = error.message; try { const b = await error.context.json(); msg = b.error || b.detail || msg; } catch (_) {} }
+      let msg = data && data.error; if (error) { msg = error.message; try { const b = await error.context.json(); msg = (b.error === 'publish failed' && b.detail) ? String(b.detail).replace(/^Error:\s*/, '') : (b.error || b.detail || msg); } catch (_) {} }
+      if (msg && /could not resolve target page/i.test(msg)) msg = `WordPress has no page or post at ${f.target} (it may be a listing page or the address changed), so this has to be applied by hand`;
       if (msg) throw new Error(msg);
     } else {
       const r = await sfPushQuiet(); if (!r.ok) throw new Error(r.error || 'the site didn\'t accept it');
@@ -317,7 +364,7 @@ async function pbApplyOne(f) {
     const { error: uErr } = await sb.from('fixes').update({ status: 'pushed', updated_at: new Date().toISOString() }).eq('id', f.id);
     if (!uErr) f.status = 'pushed';
     return true;
-  } catch (e) { showToast(`${f.label} on ${f.target} not applied: ${e.message}`, true); return false; }
+  } catch (e) { showToast(`${f.label} on ${pbPage(f.target)} not applied: ${e.message}`, true); return false; }
   finally { delete PB.applying[f.id]; }
 }
 async function pbApply(id) {
