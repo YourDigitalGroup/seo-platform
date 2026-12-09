@@ -217,6 +217,9 @@ function dashStyles() {
   .dh-refresh:hover{border-color:#629AD0;background:var(--s-sunk,#F3F6F9)} .dh-refresh i{color:#629AD0}
   .dh-top+.dh-hero{margin-top:0}
   .dh-switch .s{display:none}
+  .dh-pill{border:1.5px solid var(--s-border,#E1E7EE);background:var(--s-card,#fff);color:var(--s-ink,#1B3145)!important;border-radius:999px;padding:9px 16px;font-size:13.5px;font-weight:700;display:inline-flex;gap:8px;align-items:center;white-space:nowrap;text-decoration:none!important;transition:border-color .15s,background .15s}
+  .dh-pill:hover{border-color:#629AD0;background:var(--s-sunk,#F3F6F9)} .dh-pill i{color:#629AD0}
+  @media (max-width:760px){.cal-week .cal-day{min-height:0}}
   @media (max-width:640px){
     .dh-top{display:grid;grid-template-columns:1fr auto;gap:12px 10px;align-items:center;margin:0 0 20px}
     .dh-topr{display:contents}
@@ -452,7 +455,7 @@ async function dashSeo(rows, person) {
   const mon = new Date(startToday), sun = new Date(startToday + 6 * 864e5);
   const fmtD = d => d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'America/Chicago' });
   const strip = `<section class="md-sec"><div class="md-sec-h"><div><div class="dh-eyebrow">This week · ${esc(fmtD(mon))} to ${esc(fmtD(sun))}</div><h2><span class="hl">Move</span> anything. The sites follow.</h2>
-      <p>Drag a card to another day. Scheduled posts on WordPress sites and Business Profile dates change by themselves.</p></div><a href="#" onclick="event.preventDefault();navigate('calendar')" style="font-weight:700">Open the full calendar <i class="fa-solid fa-arrow-right"></i></a></div>
+      <p>Drag a card to another day. Scheduled posts on WordPress sites and Business Profile dates change by themselves.</p></div><a href="#" class="dh-pill" onclick="event.preventDefault();navigate('calendar')">Open the full calendar <i class="fa-solid fa-arrow-right"></i></a></div>
     <div class="md-week">${overdue.length ? `<div class="dh-grp bad" style="margin-top:0"><i class="fa-solid fa-circle-exclamation"></i> Overdue · drag onto a day to reschedule</div><div class="cal"><div class="cal-tray" style="margin:0 0 14px"><div class="row">${overdue.slice(0, 6).map(d => calCard(d, { client: nameOf(d.client_id) })).join('')}</div>${overdue.length > 6 ? `<div style="font-size:13px;color:var(--s-mut);margin-top:10px">+${overdue.length - 6} more overdue. <a href="#" onclick="event.preventDefault();navigate('calendar')">See them all on the calendar</a></div>` : ''}</div></div>` : ''}
       ${typeof calWeekHtml === 'function' ? calWeekHtml(items, nameOf) : ''}</div></section>`;
   const LANES = {
