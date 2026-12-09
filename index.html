@@ -1060,7 +1060,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in →</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.51.0</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.52.0</div>
   </div>
   </div>
 </div>
@@ -1148,7 +1148,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.51.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.52.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1196,7 +1196,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.51.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.52.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1360,7 +1360,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.51.0 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.52.0 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1378,7 +1378,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.51.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.52.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1441,7 +1441,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.51.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.52.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -2739,6 +2739,7 @@ function onAuth(){
   const isAdmin=me.role==='admin';
   document.getElementById('nav-team').style.display=isAdmin?'':'none';
   document.getElementById('nav-team-label').style.display=isAdmin?'':'none';
+  if(DEEP){ openDeep(); return; }
   if(GBP_RETURN&&isAdmin){ const r=GBP_RETURN; GBP_RETURN=null; navigate('team'); showToast(r.gbp==='connected'?`Google Business Profile ${r.gbp_msg||'connected'}`:`Google Business Profile not connected — ${r.gbp_msg||'unknown error'}`,r.gbp!=='connected',r.gbp==='connected'); return; }
   navigate('groups');
 }
@@ -4882,6 +4883,34 @@ async function gscOauthConnect(connection){
 // Connect = Google sign-in in this tab; gbp-callback stores the token and
 // sends the browser back here with ?gbp=connected|error.
 let GBP=null, GBP_RETURN=null;
+// V5.52.0: deep links from the strategist emails — ?client=<id>&go=<plan|setup|reputation|audit|fixes|report>&topic=<id>
+// open that client on the right tab (and the exact piece). Kept through sign-in.
+let DEEP=null;
+(()=>{ try{ const q=new URLSearchParams(location.search); const c=q.get('client');
+  if(c&&/^[0-9a-f-]{36}$/i.test(c)) DEEP={client:c, go:q.get('go')||'', topic:q.get('topic')||''}; }catch(_){} })();
+async function openDeep(){
+  const d=DEEP; DEEP=null;
+  const clean=()=>{ try{ const q=new URLSearchParams(location.search); ['client','go','topic'].forEach(k=>q.delete(k)); history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash); }catch(_){} };
+  try{
+    const {data:c}=await sb.from('clients').select('id,partner_group_id').eq('id',d.client).maybeSingle();
+    if(!c||!GROUPS.find(g=>g.id===c.partner_group_id)){ clean(); navigate('groups'); showToast('That client could not be opened',true); return; }
+    await openGroup(c.partner_group_id);
+    await openClient(c.id);
+    clean();
+    const tab={setup:1,access:1,reputation:1,audit:2,plan:3,content:3,fixes:4,report:5}[d.go]||1;
+    showPTab(tab);
+    if(d.topic){
+      const i=(PK.topics||[]).findIndex(t=>t._id===d.topic);
+      if(i<0){ showToast('That piece is no longer in the plan',true); return; }
+      const t=PK.topics[i];
+      setTimeout(()=>{ if(t.status==='drafted'||t.status==='approved') openDraft(i);
+        else { const q=document.getElementById('queue'); if(q) q.scrollIntoView({behavior:'smooth',block:'start'}); } },350);
+      return;
+    }
+    const target={setup:'access-panel',access:'access-panel',reputation:'rep-client',plan:'queue',content:'queue'}[d.go];
+    if(target) setTimeout(()=>{ const el=document.getElementById(target); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); },400);
+  }catch(e){ console.error(e); clean(); navigate('groups'); }
+}
 (()=>{ try{ const q=new URLSearchParams(location.search); if(q.get('gbp')){
   GBP_RETURN={gbp:q.get('gbp'), gbp_msg:q.get('gbp_msg')||'', conn:q.get('gbp_conn')||''};
   ['gbp','gbp_msg','gbp_conn'].forEach(k=>q.delete(k));
@@ -5269,7 +5298,7 @@ function renderQueue(){
       <span><select class="qsel" onchange="changeKind(${i},this.value)">${kindOpts(t.kind)}</select></span>
       <span><select class="qsel" onchange="changeModel(${i},this.value)">${modelOpts(t.model)}</select></span>
       <span><span class="qstatus qs-${t.status}${t.status==='approved'&&t.approval?' qa-'+t.approval:''}">${statusLabel(t)}</span></span>
-      <span class="qacts">${openable?`<button class="qopen" onclick="openDraft(${i})">Open</button>`:''}${openable&&t._id?`<button class="qopen" onclick="redraftTopic(${i})" title="Rewrite this piece from scratch for its current target keyword"><i class="fa-solid fa-rotate"></i> Redraft</button>`:''}${t.body&&t._id?`<button class="qopen qtrello" onclick="submitPieceToTrello(${i})" title="Put this piece on the client's Trello card as a .txt file (publish date + full content)"><i class="fa-brands fa-trello"></i> Trello</button>`:''}</span>
+      <span class="qacts">${openable?`<button class="qopen" onclick="openDraft(${i})">Open</button>`:''}${openable&&t._id?`<button class="qopen" onclick="redraftTopic(${i})" title="Rewrite this piece from scratch for its current target keyword"><i class="fa-solid fa-rotate"></i> Redraft</button>`:''}${t._id&&placedByHand(t)&&t.status==='approved'?(deliveredAt(t)?`<button class="qopen" onclick="markPosted(${i},true)" title="Posted — click to undo"><i class="fa-solid fa-circle-check" style="color:var(--grow-d)"></i> Posted</button>`:`<button class="qopen" onclick="markPosted(${i})" title="${t.kind==='gbp_post'?'You posted this on the Google Business Profile':'You put this on the website by hand'} — takes it off the schedule and the email reminders"><i class="fa-regular fa-square-check"></i> Mark as posted</button>`):''}${t.body&&t._id?`<button class="qopen qtrello" onclick="submitPieceToTrello(${i})" title="Put this piece on the client's Trello card as a .txt file (publish date + full content)"><i class="fa-brands fa-trello"></i> Trello</button>`:''}</span>
       <span class="cx">${t._id&&t.status!=='approved'?`<button class="cxbtn" title="Retire — remove from the campaign permanently (logged in the internal review)" onclick="retireTopic(${i})"><i class="fa-solid fa-ban"></i></button>`:''}<button class="cxbtn" title="Remove from queue" onclick="removeTopic(${i})">✕</button></span>
     </div>`;
   };
@@ -5742,7 +5771,20 @@ async function autoFixFlagged(){
   showToast(still?`Rewrites done — ${still} draft(s) still flagged; open them to review or retire.`:`All flagged drafts rewritten clean ✓`, false, !still);
 }
 function editTopicTitle(i,v){ PK.topics[i].title=v; /* no re-render: keep focus */ }
-// V5.51.0: title and keyword edits are saved. A title edit used to stay in
+// V5.52.0: a piece placed by hand (every GBP post; website pieces on sites the
+// plugin can't reach) is marked posted here, so it leaves the schedule and the
+// strategist emails.
+function deliveredAt(t){ const d=(PK.campaign||[]).find(x=>x.topic_id===t._id); return d&&(d.delivered_at||(d.state==='delivered'?'1':''))||''; }
+function placedByHand(t){ return t.kind==='gbp_post' || (t.status==='approved' && !(activeClient&&activeClient.wp_connected)); }
+async function markPosted(i, undo){
+  const t=PK.topics[i]; if(!t||!t._id||OFFLINE) return;
+  const row = undo ? {state:'ready', delivered_at:null, delivered_by:null} : {state:'delivered', delivered_at:new Date().toISOString(), delivered_by:me.id||null};
+  const {error}=await sb.from('deliverables').update(row).eq('topic_id',t._id);
+  if(error){ showToast('Not saved: '+error.message,true); return; }
+  (PK.campaign||[]).forEach(d=>{ if(d.topic_id===t._id) Object.assign(d,row); });
+  renderQueue(); showToast(undo?'Marked as not posted':`"${t.title}" marked as posted`, false, !undo);
+}
+// V5.52.0: title and keyword edits are saved. A title edit used to stay in
 // the browser only, and the keyword could not be changed at all.
 async function saveTopicTitle(i,v){
   const t=PK.topics[i]; if(!t) return; v=String(v||'').trim();
@@ -5771,7 +5813,7 @@ async function saveTopicKeyword(i,v){
   if(!ok){ renderQueue(); showToast('Keyword saved — draft unchanged (click Redraft to rewrite it later)'); return; }
   return redraftTopic(i,true);
 }
-// V5.51.0: Redraft — a fresh piece written for the topic's CURRENT keyword
+// V5.52.0: Redraft — a fresh piece written for the topic's CURRENT keyword
 // (not an edit of the old copy). Approved pieces go back to drafted.
 async function redraftTopic(i,confirmed){
   const t=PK.topics[i]; if(!t||!t._id) return;
@@ -7168,7 +7210,7 @@ function gbpSchedule(){
   const out={}; const DAY=864e5, now=Date.now(), tomorrow=Math.ceil((now+DAY)/DAY)*DAY+15*3600e3;
   const monthOfT={}; (PK.campaign||[]).forEach(d=>{ if(d.topic_id) monthOfT[d.topic_id]=d.month_offset||1; });
   const engS=activeClient&&activeClient.engagement_start_date ? new Date(activeClient.engagement_start_date+'T00:00:00Z') : new Date();
-  const byM={}; (PK.topics||[]).filter(t=>t.kind==='gbp_post').forEach(t=>{ const m=monthOfT[t._id]||0; (byM[m]=byM[m]||[]).push(t); });
+  const byM={}; (PK.topics||[]).filter(t=>t.kind==='gbp_post'&&!deliveredAt(t)).forEach(t=>{ const m=monthOfT[t._id]||0; (byM[m]=byM[m]||[]).push(t); });
   const months=Object.keys(byM).map(Number).filter(m=>m>0).sort((a,b)=>a-b);
   const live=months.filter(m=>contractMonthWindow(engS,m).end>=tomorrow);
   const plan={}; live.forEach(m=>{ plan[m]=byM[m].map(t=>({t, m, catchup:false})); });
