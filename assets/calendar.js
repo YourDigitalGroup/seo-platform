@@ -111,7 +111,7 @@ function calStyles() {
   .cal-toast button{border:0;border-radius:999px;background:#A2D29C;color:#1B3145;font:inherit;font-weight:800;padding:5px 12px;cursor:pointer;white-space:nowrap}
   .cal-toast small{display:block;font-weight:500;color:#C3D4E5;margin-top:2px}
   .cal-pop{position:fixed;z-index:960;background:var(--s-card);border:1px solid var(--s-border);border-radius:16px;padding:12px;box-shadow:0 20px 40px -14px rgba(15,27,40,.4);font:13px 'Manrope',system-ui,sans-serif;color:var(--s-ink)}
-  .cal-pop input{font:inherit;padding:8px 10px;border:1px solid var(--s-border);border-radius:10px;background:var(--s-card);color:var(--s-ink)}
+  .cal-pop input,.cal-pop select{font:inherit;padding:8px 10px;border:1px solid var(--s-border);border-radius:10px;background:var(--s-card);color:var(--s-ink)} [data-theme=dark] .cal-pop input,[data-theme=dark] .cal-pop select{color-scheme:dark}
   .cal-dlg-ov{position:fixed;inset:0;background:rgba(15,27,40,.45);z-index:970;display:flex;align-items:center;justify-content:center;padding:20px}
   .cal-dlg{background:var(--s-card);color:var(--s-ink);border-radius:22px;max-width:440px;padding:20px 22px;font:14px/1.5 'Manrope',system-ui,sans-serif;box-shadow:0 30px 60px -20px rgba(0,0,0,.5)}
   .cal-dlg h4{margin:0 0 6px;font-size:17px;color:var(--s-head)} .cal-dlg .b{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
@@ -223,6 +223,11 @@ async function calMoveToDay(id, dayMs) {
   if (d.due_at && Math.abs(Date.parse(d.due_at) - due) < 60000) return;
   await calApplyMove(d, { due_at: new Date(due).toISOString(), month_offset: m });
 }
+// A popover closes on a click outside it or when it leaves the page.
+function calPopAway(p) {
+  const away = e => { if (!document.body.contains(p)) { document.removeEventListener('mousedown', away); return; } if (!p.contains(e.target)) { p.remove(); document.removeEventListener('mousedown', away); } };
+  setTimeout(() => document.addEventListener('mousedown', away), 0);
+}
 function calMoveTo(id, btn) {
   const d = calFind(id); if (!d) return;
   document.querySelectorAll('.cal-pop').forEach(x => x.remove());
@@ -233,6 +238,7 @@ function calMoveTo(id, btn) {
   const r = btn.getBoundingClientRect(); p.style.left = Math.max(10, Math.min(window.innerWidth - 340, r.left)) + 'px'; p.style.top = Math.min(window.innerHeight - 120, r.bottom + 6) + 'px';
   const [inp, ok, no] = [p.querySelector('input'), p.querySelectorAll('button')[0], p.querySelectorAll('button')[1]];
   inp.focus();
+  calPopAway(p);
   const go = () => { const v = inp.value; p.remove(); if (v) calMoveToDay(id, Date.parse(v + 'T12:00:00Z')); };
   ok.onclick = go; no.onclick = () => p.remove();
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); if (e.key === 'Escape') p.remove(); });
@@ -504,7 +510,8 @@ function calShelfStyles() {
   .cal-short{display:inline-flex;gap:6px;align-items:center;border:1.5px dashed var(--s-border);border-radius:99px;padding:4px 6px 4px 12px;font-size:12px;color:var(--s-ink);background:var(--s-card)}
   .cal-short button{border:0;border-radius:99px;background:var(--s-tint-blue);color:var(--s-blue-text);font:inherit;font-weight:700;font-size:11.5px;padding:2px 9px;cursor:pointer}
   .cal-add{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--s-card);border:1.5px solid #629AD0;border-radius:16px;padding:10px 12px;margin-top:8px;font-size:13px}
-  .cal-add select{border:1px solid var(--s-border);border-radius:10px;padding:6px 8px;font:inherit;font-size:13px;background:var(--s-card);color:var(--s-ink)}
+  [data-theme=dark] .cal-add select{color-scheme:dark}
+  .cal-add select{border:1px solid var(--s-border);border-radius:10px;padding:8px 10px;font:inherit;font-size:13px;background:var(--s-card);color:var(--s-ink)}
   .cal-pop .mi{display:flex;gap:8px;align-items:center;width:100%;border:0;background:none;text-align:left;font:inherit;font-size:13px;padding:7px 8px;border-radius:9px;cursor:pointer;color:var(--s-ink)} .cal-pop .mi:hover{background:var(--s-sunk)} .cal-pop .mi i{width:16px;color:var(--s-mut)}
   `;
   document.head.appendChild(s);
@@ -560,6 +567,7 @@ async function calAddTactic(kind, m, extra) {
 }
 function calMenu(id, btn) {
   const d = calFind(id); if (!d) return;
+  calShelfStyles();
   document.querySelectorAll('.cal-pop').forEach(x => x.remove());
   const p = document.createElement('div'); p.className = 'cal-pop';
   const content = d.engine === 'content' || CAL_ADDABLE.includes(d.kind);
@@ -603,6 +611,7 @@ async function calDeleteExtra(id) {
 }
 function calChangeType(id, btn) {
   const d = calFind(id); if (!d) return;
+  calShelfStyles();
   const t = d.topic_id && CAL.topicStatus[d.topic_id];
   if (t && (t.status === 'drafted' || t.status === 'approved')) { showToast(`This is already written as a ${(CAL_TYPES[calTypeKey(d)] || ['piece'])[0].toLowerCase()}. Reject it on Write content first, then change the type.`, true); return; }
   document.querySelectorAll('.cal-pop').forEach(x => x.remove());
@@ -611,6 +620,7 @@ function calChangeType(id, btn) {
   document.body.appendChild(p);
   const r = btn.getBoundingClientRect(); p.style.left = Math.max(10, Math.min(window.innerWidth - 340, r.left - 200)) + 'px'; p.style.top = Math.min(window.innerHeight - 120, r.bottom + 6) + 'px';
   const [ok, no] = p.querySelectorAll('button');
+  calPopAway(p);
   no.onclick = () => p.remove();
   ok.onclick = async () => { const k = p.querySelector('select').value; p.remove(); await calApplyType(d, k); };
 }

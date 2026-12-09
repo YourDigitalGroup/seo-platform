@@ -125,7 +125,7 @@ function dashStyles() {
   .dh-kpi{background:var(--s-card);border:1px solid var(--s-border);border-radius:20px;padding:16px 18px;box-shadow:0 1px 0 rgba(44,72,99,.04),0 8px 24px -10px rgba(44,72,99,.14);cursor:default;transition:transform .2s,box-shadow .2s;animation:dhUp .45s both}
   .dh-kpi.click{cursor:pointer} .dh-kpi.click:hover{transform:translateY(-2px);box-shadow:0 14px 30px -12px rgba(44,72,99,.25)}
   .dh-kpi b{display:block;font-size:34px;font-weight:800;line-height:1;color:var(--s-head)} .dh-kpi span{display:block;font-size:13px;color:var(--s-mut);margin-top:6px}
-  .dh-kpi.bad b{color:#C0392B} .dh-kpi.warn b{color:#B7791F} .dh-kpi.good b{color:#4E9A46}
+  .dh-kpi.bad b{color:var(--dh-bad)} .dh-kpi.warn b{color:var(--dh-warn)} .dh-kpi.good b{color:var(--dh-good)}
   .dh-kpi.navy{background:#2C4863;border-color:#2C4863} .dh-kpi.navy b{color:#fff} .dh-kpi.navy span{color:#B1CCE7}
   .dh-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;align-items:start}
   .dh-card{background:var(--s-card);border:1px solid var(--s-border);border-radius:22px;padding:18px 20px;margin:0 0 18px;box-shadow:0 1px 0 rgba(44,72,99,.04),0 8px 24px -12px rgba(44,72,99,.12);animation:dhUp .5s .05s both}
@@ -146,23 +146,23 @@ function dashStyles() {
   .dh-tbl td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
   .dh-tbl .cl b{display:block;color:var(--s-head)} .dh-tbl .cl small{color:var(--s-mut)}
   .dh-st{display:inline-flex;gap:6px;align-items:center;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;white-space:nowrap}
-  .dh-st.ok{background:var(--s-tint-green);color:var(--s-green-text)} .dh-st.warn{background:var(--s-tint-warn);color:var(--s-warn-text)} .dh-st.bad{background:var(--s-tint-crit);color:#C0392B} .dh-st.mut{background:var(--s-sunk);color:var(--s-mut)}
-  .dh-delta{font-size:11.5px;font-weight:700;margin-left:4px} .dh-delta.up{color:#4E9A46} .dh-delta.down{color:#C0392B}
+  .dh-st.ok{background:var(--s-tint-green);color:var(--s-green-text)} .dh-st.warn{background:var(--s-tint-warn);color:var(--s-warn-text)} .dh-st.bad{background:var(--s-tint-crit);color:var(--dh-bad)} .dh-st.mut{background:var(--s-sunk);color:var(--s-mut)}
+  .dh-delta{font-size:11.5px;font-weight:700;margin-left:4px} .dh-delta.up{color:var(--dh-good)} .dh-delta.down{color:var(--dh-bad)}
   .dh-flags{margin:6px 0 0;padding:0;list-style:none} .dh-flags li{font-size:12.5px;margin:3px 0;display:flex;gap:7px;align-items:baseline}
-  .dh-flags li.bad{color:#C0392B} .dh-flags li.warn{color:var(--s-warn-text)} .dh-flags li small{color:var(--s-mut)}
+  .dh-flags li.bad{color:var(--dh-bad)} .dh-flags li.warn{color:var(--s-warn-text)} .dh-flags li small{color:var(--s-mut)}
   .dh-ic{display:inline-flex;gap:5px} .dh-ic i{width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;background:var(--s-sunk);color:var(--s-faint,#9CA8B4)}
   .dh-ic i.on{background:var(--s-tint-green);color:var(--s-green-text)}
   .dh-list{list-style:none;margin:0;padding:0}
   .dh-list li{display:flex;gap:12px;align-items:center;padding:10px 4px;border-top:1px solid var(--s-border);font-size:13.5px}
   .dh-list li:first-child{border-top:0}
   .dh-list .ki{width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex:none;background:var(--s-tint-blue);color:#629AD0}
-  .dh-list .ki.bad{background:var(--s-tint-crit);color:#C0392B} .dh-list .ki.warn{background:var(--s-tint-warn);color:var(--s-warn-text)} .dh-list .ki.ok{background:var(--s-tint-green);color:var(--s-green-text)}
+  .dh-list .ki.bad{background:var(--s-tint-crit);color:var(--dh-bad)} .dh-list .ki.warn{background:var(--s-tint-warn);color:var(--s-warn-text)} .dh-list .ki.ok{background:var(--s-tint-green);color:var(--s-green-text)}
   .dh-list .tx{flex:1;min-width:0} .dh-list .tx b{display:block;color:var(--s-head);font-size:13.5px} .dh-list .tx span{color:var(--s-mut);font-size:12.5px}
   .dh-list .when{font-size:12px;color:var(--s-mut);white-space:nowrap;text-align:right}
   .dh-btn{border:0;border-radius:999px;padding:7px 14px;font:inherit;font-weight:700;font-size:12.5px;background:#629AD0;color:#fff;cursor:pointer;white-space:nowrap}
   .dh-btn.ghost{background:var(--s-sunk);color:var(--s-ink)}
   .dh-grp{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--s-mut);margin:14px 0 4px;display:flex;gap:8px;align-items:center}
-  .dh-grp.bad{color:#C0392B}
+  .dh-grp.bad{color:var(--dh-bad)}
   .dh-accts{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
   .dh-acct{background:var(--s-card);border:1px solid var(--s-border);border-radius:20px;padding:16px;cursor:pointer;transition:transform .2s,box-shadow .2s,border-color .2s;animation:dhUp .45s both}
   .dh-acct:hover{transform:translateY(-3px);box-shadow:0 16px 32px -14px rgba(44,72,99,.3);border-color:#629AD0}
@@ -196,7 +196,7 @@ function dashStyles() {
   .dh-tl-m h6{margin:0 0 6px;font-size:13px;font-weight:800;color:var(--s-head)} .dh-tl-m h6 span{font-weight:500;color:var(--s-mut);margin-left:6px}
   .dh-chips{display:flex;flex-wrap:wrap;gap:6px}
   .dh-chip{font-size:11.5px;font-weight:600;border-radius:999px;padding:3px 9px;background:var(--s-sunk);color:var(--s-mut);display:inline-flex;gap:5px;align-items:center}
-  .dh-chip.delivered,.dh-chip.live{background:var(--s-tint-green);color:var(--s-green-text)} .dh-chip.ready{background:var(--s-tint-blue);color:var(--s-blue-text)} .dh-chip.late{background:var(--s-tint-crit);color:#C0392B} .dh-chip.skipped{text-decoration:line-through;opacity:.6}
+  .dh-chip.delivered,.dh-chip.live{background:var(--s-tint-green);color:var(--s-green-text)} .dh-chip.ready{background:var(--s-tint-blue);color:var(--s-blue-text)} .dh-chip.late{background:var(--s-tint-crit);color:var(--dh-bad)} .dh-chip.skipped{text-decoration:line-through;opacity:.6}
   .dh-feed{list-style:none;margin:0;padding:0}
   .dh-feed li{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--s-border);font-size:13px} .dh-feed li:first-child{border-top:0}
   .dh-feed li i{color:#629AD0;margin-top:3px;width:16px;text-align:center} .dh-feed li em{margin-left:auto;font-style:normal;color:var(--s-mut);font-size:12px;white-space:nowrap}
@@ -245,10 +245,10 @@ function dashStyles() {
   .md-kpi{background:var(--s-card);border:1px solid var(--s-border);border-radius:22px;padding:24px 24px 20px;cursor:pointer;transition:transform .2s,box-shadow .2s;animation:dhUp .45s both}
   .md-kpi:hover{transform:translateY(-2px);box-shadow:0 18px 36px -20px rgba(44,72,99,.35)}
   .md-kpi .top{display:flex;justify-content:space-between;align-items:flex-start} .md-kpi b{font-size:42px;font-weight:800;line-height:1;color:var(--s-head)} .md-kpi .top i{width:38px;height:38px;border-radius:12px;background:var(--s-tint-blue);color:#629AD0;display:flex;align-items:center;justify-content:center}
-  .md-kpi .l{font-size:14.5px;font-weight:700;color:var(--s-ink);margin-top:12px} .md-kpi .s{font-size:12.5px;color:var(--s-mut);margin-top:3px;min-height:16px} .md-kpi .s.bad{color:#C0392B;font-weight:700}
+  .md-kpi .l{font-size:14.5px;font-weight:700;color:var(--s-ink);margin-top:12px} .md-kpi .s{font-size:12.5px;color:var(--s-mut);margin-top:3px;min-height:16px} .md-kpi .s.bad{color:var(--dh-bad);font-weight:700}
   .md-sec{margin:0 0 48px;scroll-margin-top:90px}
   .md-sec-h{display:flex;gap:16px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin:0 0 20px}
-  .md-sec-h .dh-eyebrow{display:flex;gap:8px;align-items:center} .md-sec-h .dh-eyebrow.bad{color:#C0392B} .md-sec-h .dh-eyebrow.warn{color:#B7791F}
+  .md-sec-h .dh-eyebrow{display:flex;gap:8px;align-items:center} .md-sec-h .dh-eyebrow.bad{color:var(--dh-bad)} .md-sec-h .dh-eyebrow.warn{color:var(--dh-warn)}
   .md-sec-h h2{margin:0;font-size:30px;font-weight:500;letter-spacing:-.015em;color:var(--s-head);text-transform:none;border:0;padding:0}
   .md-sec-h h2 .hl{font-weight:800;position:relative;z-index:0} .md-sec-h h2 .hl::after{content:"";position:absolute;left:-3px;right:-5px;bottom:.06em;height:.28em;background:#A2D29C;z-index:-1;transform:skewX(-12deg);border-radius:2px}
   .md-sec-h p{margin:6px 0 0;color:var(--s-mut);font-size:14.5px} .md-sec-h .cnt{font-size:13px;color:var(--s-mut);font-weight:600}
@@ -262,6 +262,44 @@ function dashStyles() {
   @keyframes dhFade{from{opacity:0}to{opacity:1}} @keyframes dhSlide{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
   @media (prefers-reduced-motion:reduce){#v-home *,.dh-dr,.dh-dr-ov{animation:none!important;transition:none!important}}
   @media (max-width:1000px){.dh-grid{grid-template-columns:1fr}.dh-cols{grid-template-columns:1fr}.dh-h1{font-size:30px}.dh-facts{grid-template-columns:1fr}}
+  /* V5.75 polish: status colours that stay readable in dark mode */
+  body{--dh-bad:#C0392B;--dh-warn:#B7791F;--dh-good:#4E9A46}
+  body[data-theme=dark]{--dh-bad:#F2877C;--dh-warn:#EBB672;--dh-good:#8CC985}
+  .dh-card .cs{border:0;border-radius:0;padding:0;background:none}
+  .dh-kpis{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+  .dh-kpi.navy small{color:#B1CCE7!important}
+  .dh-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+  .dh-dr .dh-card{padding:22px 22px}
+  .dh-dr .dh-facts .dh-st{margin-top:3px}
+  .dh-tl{padding-left:24px} .dh-tl::before{left:6px}
+  .dh-tl-m::before{box-sizing:border-box;left:-24px;top:3px;width:14px;height:14px}
+  @media (max-width:760px){#v-home .cal-week .cal-day{min-height:0} .dh-dr .dh-grid{grid-template-columns:minmax(0,1fr)!important;gap:0}}
+  @media (max-width:640px){
+    .dh-card{padding:20px 16px;border-radius:20px}
+    .dh-card .dh-tools .dh-pill{padding:7px 12px;font-size:13px}
+    .dh-tbl td.cl{min-width:200px}
+    .dh-kpi{padding:18px 18px} .dh-kpi b{font-size:32px}
+    .md-hero{padding:26px 18px;gap:24px;border-radius:24px}
+    .md-today li{display:grid;grid-template-columns:18px minmax(0,1fr) auto;column-gap:12px;row-gap:6px;padding:12px}
+    .md-today .n{grid-row:1/span 2;align-self:center}
+    .md-today .t{grid-column:2;grid-row:1}
+    .md-today .tag{grid-column:2;grid-row:2;justify-self:start}
+    .md-today .chev{grid-column:3;grid-row:1/span 2;align-self:center}
+    .md-week{padding:16px 14px;border-radius:22px}
+    .md-week .cal-tray{padding:10px}
+    .md-ns{padding:22px 16px;border-radius:22px}
+    .md-ontrack{padding:16px 18px}
+    .md-sec{margin-bottom:40px}
+    .dh-dr-h{position:relative;flex-wrap:wrap;padding:16px 16px 14px;gap:10px}
+    .dh-dr-h>div:first-child{flex:1 1 100%!important;padding-right:48px}
+    .dh-dr-h h2{font-size:21px}
+    .dh-dr-h .dh-btn.ghost{position:absolute;top:14px;right:14px;width:38px;height:38px;padding:0}
+    .dh-dr-b{padding:14px 16px 28px}
+    .dh-dr .dh-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}
+    .dh-dr .dh-kpi{padding:14px 16px} .dh-dr .dh-kpi b{font-size:28px}
+    .dh-dr .dh-card{padding:18px 16px}
+  }
+  @media (max-width:600px){.md-kpis{grid-template-columns:1fr 1fr;gap:12px;margin-bottom:36px}.md-kpi{padding:18px 16px 16px}.md-kpi b{font-size:32px}.md-kpi .top i{width:32px;height:32px;border-radius:10px}.md-kpi .l{font-size:13.5px}}
   `;
   document.head.appendChild(s);
 }
@@ -276,7 +314,7 @@ async function renderHome(force) {
   if (!DASH.rows || force) el.innerHTML = '<div class="dh-loading"><i class="fa-solid fa-circle-notch fa-spin"></i> Loading your dashboard…</div>';
   let rows;
   try { rows = await dashLoad(force); }
-  catch (e) { el.innerHTML = `<div class="dh-empty">Couldn't load the dashboard: ${esc(e.message)}</div>`; return; }
+  catch (e) { el.innerHTML = `<div class="dh-empty"><i class="fa-solid fa-triangle-exclamation" style="color:var(--dh-warn)"></i> Couldn't load the dashboard: ${esc(e.message)}<div style="margin-top:14px"><button type="button" class="dh-btn" onclick="renderHome(true)"><i class="fa-solid fa-rotate"></i> Try again</button></div></div>`; return; }
   const team = DASH.team;
   const hour = Number(new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'America/Chicago' }));
   const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
@@ -401,8 +439,8 @@ function dashClientCard(r, n, i) {
     <div style="display:flex;gap:8px;justify-content:space-between;align-items:flex-start"><div style="min-width:0"><h4>${esc(r.name)}</h4><div class="g">${esc(r.group || '')} · ${esc(typeof planLabel === 'function' ? planLabel(r.tier) : r.tier || '')}</div></div>${monthPill}</div>
     <div class="row2" style="margin-top:2px">${site}${r.snap && new Date(r.snap.built_at) >= dashMonthStart(0) ? '<span class="dh-st ok">Report built</span>' : ''}</div>
     <div class="md-next"><span class="lbl">Next</span><span class="tx">${esc(n.text)}</span><button class="dh-btn" onclick="event.stopPropagation();dashGo('${esc(r.id)}','${n.go}')">${esc(n.btn)} <i class="fa-solid fa-arrow-right"></i></button></div>
-    ${n.blockers.length > 1 ? `<div class="row2" style="color:#C0392B"><i class="fa-solid fa-triangle-exclamation"></i> ${esc(n.blockers.slice(1, 3).map(b => b[1]).join(' · '))}${n.blockers.length > 3 ? ` +${n.blockers.length - 3} more` : ''}</div>` : ''}
-    <div class="row2">This month: <b style="color:var(--s-ink)">${done}</b> done · <b style="color:var(--s-ink)">${r.dl.week}</b> due this week${r.dl.overdue ? ` · <span style="color:#C0392B"><b>${r.dl.overdue}</b> overdue</span>` : ''}${r.to_approve ? ` · ${r.to_approve} to approve` : ''}</div></div>`;
+    ${n.blockers.length > 1 ? `<div class="row2" style="color:var(--dh-bad)"><i class="fa-solid fa-triangle-exclamation"></i> ${esc(n.blockers.slice(1, 3).map(b => b[1]).join(' · '))}${n.blockers.length > 3 ? ` +${n.blockers.length - 3} more` : ''}</div>` : ''}
+    <div class="row2"><span>This month: <b style="color:var(--s-ink)">${done}</b> done · <b style="color:var(--s-ink)">${r.dl.week}</b> due this week${r.dl.overdue ? ` · <span style="color:var(--dh-bad)"><b>${r.dl.overdue}</b> overdue</span>` : ''}${r.to_approve ? ` · ${r.to_approve} to approve` : ''}</span></div></div>`;
 }
 async function dashSeo(rows, person) {
   const mine = dashMine(rows, 'seo', person);
@@ -440,10 +478,10 @@ async function dashSeo(rows, person) {
     return ['', 'This week']; };
   const ranked = cards.filter(x => x.n.score > 0);
   const heroList = ranked.slice(0, 5).map((x, i) => { const t = tagOf(x);
-    return `<li onclick="dashGo('${esc(x.r.id)}','${x.n.go}')"><span class="n">${i + 1}</span><span class="t"><b>${esc(x.r.name)}</b><span>${esc(x.n.text)}${person ? '' : (dashUserName(x.r.strategist_id) ? ' · ' + esc(dashUserName(x.r.strategist_id)) : '')}</span></span><span class="tag ${t[0]}">${esc(t[1])}</span><i class="fa-solid fa-chevron-right chev"></i></li>`; }).join('')
+    return `<li onclick="dashGo('${esc(x.r.id)}','${x.n.go}')"><span class="n">${i + 1}</span><span class="t"><b>${esc(x.r.name)}</b><span>${person || !dashUserName(x.r.strategist_id) ? esc(x.n.text) : esc(x.n.text.replace(/\.$/, '')) + ' · ' + esc(dashUserName(x.r.strategist_id))}</span></span><span class="tag ${t[0]}">${esc(t[1])}</span><i class="fa-solid fa-chevron-right chev"></i></li>`; }).join('')
     + (ranked.length > 5 ? `<li onclick="document.getElementById('md-lanes').scrollIntoView({behavior:'smooth'})"><span class="n">+</span><span class="t"><b>Plus ${ranked.length - 5} more</b><span>${person ? 'Further down this page' : 'Across the team, further down this page'}</span></span><i class="fa-solid fa-chevron-right chev"></i></li>` : '');
   const greet = `<div class="md-hero"><div style="position:relative;z-index:1"><div class="dh-eyebrow" style="color:#B1CCE7">${esc(g.hello)}${g.first ? ', ' + esc(g.first) : ''}</div>
-      <h2>${needs} thing${needs === 1 ? '' : 's'} <strong>need${needs === 1 ? 's' : ''}</strong> ${person ? 'you' : 'the team'} today.</h2>
+      <h2>${needs ? `${needs} thing${needs === 1 ? '' : 's'} <strong>need${needs === 1 ? 's' : ''}</strong> ${person ? 'you' : 'the team'} today.` : 'Nothing <strong>urgent</strong> today.'}</h2>
       <p>${top && top.n.score > 0 ? `Start with <b>${esc(top.r.name)}</b>. ${esc(top.n.text.replace(/\.$/, ''))}.` : 'Everyone\'s on track. Nice.'}</p>
       ${top && top.n.score > 0 ? `<button class="go" onclick="dashGo('${esc(top.r.id)}','${top.n.go}')">${esc(top.n.btn)} <i class="fa-solid fa-arrow-right"></i></button>` : ''}</div>
     ${heroList ? `<ol class="md-today">${heroList}</ol>` : ''}</div>`;
@@ -492,14 +530,14 @@ function dashAm(rows, person) {
     if (r.dl.overdue) return ['bad', `${r.dl.overdue} overdue`]; const rc = dashReportCheck(r); if (rc.level === 'bad') return ['warn', 'Report needs a look']; return ['ok', 'On track']; };
   return `<div class="dh-kpis">${dashKpi(mine.length, 'accounts', 'navy')}${dashKpi(setups.length, 'in setup', setups.length ? 'warn' : '')}${dashKpi(overdue, 'tasks overdue', overdue ? 'bad' : 'good')}
       ${dashKpi(`${reports}<small style="font-size:16px;color:var(--s-mut)"> / ${mine.length}</small>`, `reports built in ${dashMonthName(ms)}`)}${dashKpi(ending.length, 'contracts ending within 60 days', ending.length ? 'warn' : '')}</div>
-    ${ending.length ? `<div class="dh-card"><h3><i class="fa-solid fa-hourglass-half" style="color:#B7791F"></i> Renewals coming up</h3><ul class="dh-list">${ending.map(r => `<li><div class="tx"><b>${esc(r.name)}</b><span>${esc(r.group || '')}</span></div><span class="when">Ends ${esc(dashDay(r.end + 'T12:00:00Z'))}</span><button class="dh-btn ghost" onclick="dashAcct('${esc(r.id)}')">Details</button></li>`).join('')}</ul></div>` : ''}
+    ${ending.length ? `<div class="dh-card"><h3><i class="fa-solid fa-hourglass-half" style="color:var(--dh-warn)"></i> Renewals coming up</h3><ul class="dh-list">${ending.map(r => `<li><div class="tx"><b>${esc(r.name)}</b><span>${esc(r.group || '')}</span></div><span class="when">Ends ${esc(dashDay(r.end + 'T12:00:00Z'))}</span><button class="dh-btn ghost" onclick="dashAcct('${esc(r.id)}')">Details</button></li>`).join('')}</ul></div>` : ''}
     <div class="dh-card"><h3>${person ? 'Your accounts' : 'All accounts'} <span class="n">${mine.length}</span></h3><p class="cs">Click an account for everything that's been done, what's happening now and what's next.</p>
       <div class="dh-tools"><input class="dh-search" placeholder="Search your accounts" value="${esc(DASH.q)}" oninput="DASH.q=this.value;clearTimeout(DASH.qt);DASH.qt=setTimeout(()=>renderHome(),250)"></div>
       <div class="dh-accts">${mine.filter(r => !DASH.q || [r.name, r.url, r.group].some(v => String(v || '').toLowerCase().includes(DASH.q.toLowerCase()))).map((r, i) => { const h = health(r); const m = Number((r.snap || {}).program_month) || null;
         const len = r.evergreen ? null : (r.start && r.end ? Math.max(1, Math.round((Date.parse(r.end) - Date.parse(r.start)) / (30.4 * DAY_MS))) : null);
         return `<div class="dh-acct" style="animation-delay:${Math.min(i, 12) * 30}ms" onclick="dashAcct('${esc(r.id)}')"><div style="display:flex;gap:8px;justify-content:space-between;align-items:flex-start"><div><h4>${esc(r.name)}</h4><div class="g">${esc(r.group || '')} · ${esc(dashUserName(r.strategist_id) || 'No strategist')}${!person && r.am_name ? ' · AM ' + esc(r.am_name) : ''}</div></div><span class="dh-st ${h[0]}">${esc(h[1])}</span></div>
           ${m && len ? `<div class="dh-bar"><i style="width:${Math.min(100, Math.round(100 * m / len))}%"></i></div><div style="font-size:12px;color:var(--s-mut)">Month ${m} of ${len}</div>` : m ? `<div style="font-size:12px;color:var(--s-mut);margin-top:8px">Month ${m}${r.evergreen ? ' · evergreen' : ''}</div>` : ''}
-          <div class="row2"><span><b style="color:var(--s-ink)">${r.dl.delivered_month + r.live_month}</b> done this month</span><span><b style="color:var(--s-ink)">${r.dl.week}</b> due this week</span>${r.dl.overdue ? `<span style="color:#C0392B"><b>${r.dl.overdue}</b> overdue</span>` : ''}</div>
+          <div class="row2"><span><b style="color:var(--s-ink)">${r.dl.delivered_month + r.live_month}</b> done this month</span><span><b style="color:var(--s-ink)">${r.dl.week}</b> due this week</span>${r.dl.overdue ? `<span style="color:var(--dh-bad)"><b>${r.dl.overdue}</b> overdue</span>` : ''}</div>
           <div class="row2">${dashIcons(r)}<span style="margin-left:auto">${r.snap ? 'Report ' + esc(dashFmt(r.snap.built_at)) : 'No report yet'}</span></div></div>`; }).join('') || '<div class="dh-empty">No accounts are assigned to you yet. Partner groups list their account manager by email.</div>'}</div></div>`;
 }
 async function dashAcct(clientId) {
@@ -552,7 +590,7 @@ async function dashAcct(clientId) {
     <div class="dh-kpis" style="margin-bottom:16px;grid-template-columns:repeat(4,minmax(0,1fr))">${dashKpi(r.dl.delivered_month + r.live_month, 'done this month', 'good')}${dashKpi(r.dl.week, 'due this week')}${dashKpi(r.dl.overdue, 'overdue', r.dl.overdue ? 'bad' : 'good')}${dashKpi(r.to_approve, 'drafts waiting', r.to_approve ? 'warn' : '')}</div>
     <div class="dh-cols">
       <div class="dh-col done"><h5><i class="fa-solid fa-check"></i> Done</h5><ul>${done.map(d => li(d, d.delivered_at ? 'Delivered ' + dashFmt(d.delivered_at) : 'Live on the site')).join('') || '<li><span>Nothing marked done yet</span></li>'}</ul></div>
-      <div class="dh-col doing"><h5><i class="fa-solid fa-person-digging"></i> In progress</h5><ul>${doing.map(d => li(d, (Date.parse(d.due_at) < now ? '<span style="color:#C0392B">Overdue</span> · ' : '') + 'Due ' + dashDay(d.due_at))).join('') || '<li><span>Nothing due in the next two weeks</span></li>'}</ul></div>
+      <div class="dh-col doing"><h5><i class="fa-solid fa-person-digging"></i> In progress</h5><ul>${doing.map(d => li(d, (Date.parse(d.due_at) < now ? '<span style="color:var(--dh-bad)">Overdue</span> · ' : '') + 'Due ' + dashDay(d.due_at))).join('') || '<li><span>Nothing due in the next two weeks</span></li>'}</ul></div>
       <div class="dh-col next"><h5><i class="fa-solid fa-forward"></i> Up next</h5><ul>${next.map(d => li(d, d.due_at ? 'Due ' + dashDay(d.due_at) : `Month ${d.month_offset || 1}`)).join('') || '<li><span>Nothing else planned</span></li>'}</ul></div>
     </div>
     <div class="dh-grid" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)">
@@ -592,14 +630,14 @@ function dashAdmin(rows) {
       ${dashKpi(week, 'due this week')}${dashKpi(approve, 'drafts to approve', approve ? 'warn' : '')}${dashKpi(live, 'done this month', 'good')}${dashKpi(inSetup.length, 'accounts in setup', inSetup.length ? 'warn' : '')}</div>
     <div class="dh-grid"><div>
       <div class="dh-card"><h3>SEO strategists</h3><table class="dh-tbl"><thead><tr><th>Person</th><th class="num">Clients</th><th class="num">Overdue</th><th class="num">This week</th><th class="num">To approve</th><th class="num">Done this month</th><th></th></tr></thead><tbody>
-        ${seo.map(x => `<tr><td class="cl"><b>${esc(x.u.name)}</b></td><td class="num">${x.n}</td><td class="num" style="${x.overdue ? 'color:#C0392B;font-weight:800' : ''}">${x.overdue}</td><td class="num">${x.week}</td><td class="num">${x.approve}</td><td class="num">${x.done}</td><td style="text-align:right">${viewBtn(x.u)}</td></tr>`).join('')}
-        ${unassigned.length ? `<tr><td class="cl"><b style="color:#C0392B">Not assigned</b></td><td class="num">${unassigned.length}</td><td colspan="5" style="color:var(--s-mut)">${esc(unassigned.slice(0, 4).map(r => r.name).join(', '))}${unassigned.length > 4 ? '…' : ''}</td></tr>` : ''}</tbody></table></div>
+        ${seo.map(x => `<tr><td class="cl"><b>${esc(x.u.name)}</b></td><td class="num">${x.n}</td><td class="num" style="${x.overdue ? 'color:var(--dh-bad);font-weight:800' : ''}">${x.overdue}</td><td class="num">${x.week}</td><td class="num">${x.approve}</td><td class="num">${x.done}</td><td style="text-align:right">${viewBtn(x.u)}</td></tr>`).join('')}
+        ${unassigned.length ? `<tr><td class="cl"><b style="color:var(--dh-bad)">Not assigned</b></td><td class="num">${unassigned.length}</td><td colspan="5" style="color:var(--s-mut)">${esc(unassigned.slice(0, 4).map(r => r.name).join(', '))}${unassigned.length > 4 ? '…' : ''}</td></tr>` : ''}</tbody></table></div>
       <div class="dh-card"><h3>Account managers</h3><table class="dh-tbl"><thead><tr><th>Person</th><th class="num">Accounts</th><th class="num">In setup</th><th class="num">Overdue</th><th></th></tr></thead><tbody>
-        ${ams.map(x => `<tr><td class="cl"><b>${esc(x.u.name)}</b></td><td class="num">${x.n}</td><td class="num">${x.setup}</td><td class="num" style="${x.overdue ? 'color:#C0392B;font-weight:800' : ''}">${x.overdue}</td><td style="text-align:right">${viewBtn(x.u)}</td></tr>`).join('')}</tbody></table></div>
+        ${ams.map(x => `<tr><td class="cl"><b>${esc(x.u.name)}</b></td><td class="num">${x.n}</td><td class="num">${x.setup}</td><td class="num" style="${x.overdue ? 'color:var(--dh-bad);font-weight:800' : ''}">${x.overdue}</td><td style="text-align:right">${viewBtn(x.u)}</td></tr>`).join('')}</tbody></table></div>
     </div><div>
       <div class="dh-card"><h3>Reports to fix first <span class="n">${checks.filter(x => x.level === 'bad').length}</span></h3><ul class="dh-list">${worst.map(x => `<li style="cursor:pointer" onclick="dashGo('${esc(x.r.id)}','report')"><span class="ki bad"><i class="fa-solid fa-chart-column"></i></span><div class="tx"><b>${esc(x.r.name)}</b><span>${esc(x.flags.filter(f => f[0] === 'bad').map(f => f[1]).join(' · '))}</span></div></li>`).join('') || '<div class="dh-empty">None.</div>'}</ul>
         <button class="dh-btn ghost" style="margin-top:8px" onclick="DASH.team='digital';DASH.filter='attn';renderHome()">Open the report check</button></div>
-      <div class="dh-card"><h3>Most overdue</h3><ul class="dh-list">${lateClients.map(r => `<li style="cursor:pointer" onclick="dashAcct('${esc(r.id)}')"><span class="ki bad"><i class="fa-solid fa-clock"></i></span><div class="tx"><b>${esc(r.name)}</b><span>${esc(dashUserName(r.strategist_id) || 'Not assigned')} · ${esc(r.am_name || '')}</span></div><span class="when" style="color:#C0392B;font-weight:800">${r.dl.overdue}</span></li>`).join('') || '<div class="dh-empty">Nothing overdue.</div>'}</ul></div>
+      <div class="dh-card"><h3>Most overdue</h3><ul class="dh-list">${lateClients.map(r => `<li style="cursor:pointer" onclick="dashAcct('${esc(r.id)}')"><span class="ki bad"><i class="fa-solid fa-clock"></i></span><div class="tx"><b>${esc(r.name)}</b><span>${esc(dashUserName(r.strategist_id) || 'Not assigned')} · ${esc(r.am_name || '')}</span></div><span class="when" style="color:var(--dh-bad);font-weight:800">${r.dl.overdue}</span></li>`).join('') || '<div class="dh-empty">Nothing overdue.</div>'}</ul></div>
       <div class="dh-card"><h3>Accounts in setup <span class="n">${inSetup.length}</span></h3><ul class="dh-list">${inSetup.map(r => { const st = dashSetupStage(r); return `<li style="cursor:pointer" onclick="dashAcct('${esc(r.id)}')"><div class="tx"><b>${esc(r.name)}</b><span>${esc(r.am_name || '')} · ${esc(dashUserName(r.strategist_id) || 'no strategist')}</span></div><span class="dh-st ${st[0]}">${esc(st[1])}</span></li>`; }).join('') || '<div class="dh-empty">None right now.</div>'}</ul></div>
     </div></div>`;
 }

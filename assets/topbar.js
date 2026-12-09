@@ -37,6 +37,7 @@ function topStyles() {
   .top-new{display:inline-flex;align-items:center;gap:7px;border:0;border-radius:999px;padding:8px 15px;background:#629AD0;color:#fff;font:inherit;font-weight:700;font-size:13px;cursor:pointer;font-family:'Manrope',system-ui,sans-serif;white-space:nowrap} .top-new:hover{background:#4F88BF}
   .top-job{display:none;align-items:center;gap:8px;border:0;border-radius:999px;padding:7px 13px;background:var(--s-tint-blue);color:var(--s-blue-text);font:inherit;font-weight:700;font-size:12.5px;cursor:pointer;max-width:330px;font-family:'Manrope',system-ui,sans-serif}
   .top-job.on{display:inline-flex} .top-job span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .top-job em{display:none;font-style:normal} @media (max-width:600px){.top-job{padding:7px 11px;flex:none}.top-job span{display:none}.top-job em{display:inline}}
   .top-bell{position:relative} .top-bell .dot{position:absolute;top:7px;right:8px;width:8px;height:8px;border-radius:50%;background:#E1483B;box-shadow:0 0 0 2px var(--s-card);display:none} .top-bell.new .dot{display:block}
   .top-ov{position:fixed;inset:0;z-index:90;background:rgba(15,27,40,.35);backdrop-filter:blur(3px);display:flex;justify-content:center;align-items:flex-start;padding-top:12vh;animation:topFade .15s both}
   .top-pal{width:min(640px,94vw);background:var(--s-card);border-radius:22px;box-shadow:0 30px 80px -20px rgba(15,27,40,.5);overflow:hidden;font-family:'Manrope',system-ui,sans-serif;animation:topIn .2s both}
@@ -55,6 +56,8 @@ function topStyles() {
   .top-drawer .hd{display:flex;align-items:center;gap:10px;padding:18px 20px;border-bottom:1px solid var(--s-border)} .top-drawer .hd h3{margin:0;flex:1;font-size:18px;font-weight:800;color:var(--s-head)}
   .top-drawer .hd small{display:block;font-size:12px;font-weight:600;color:var(--s-mut)}
   .top-drawer .ls{flex:1;overflow:auto;padding:8px 14px}
+  .top-empty{padding:28px 12px;text-align:center;color:var(--s-mut);font-size:13.5px;line-height:1.5} .top-empty i{display:block;font-size:22px;color:#A2D29C;margin:0 auto 8px}
+  @media (max-width:600px){.top-pal .foot span:nth-child(-n+2){display:none}}
   .top-act{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;padding:11px 4px;border-top:1px solid var(--s-border);font-size:13px} .top-act:first-child{border-top:0}
   .top-act .ic{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:var(--s-sunk);color:var(--s-mut);font-size:12px}
   .top-act.ok .ic{background:var(--s-tint-green);color:var(--s-green-text)} .top-act.bad .ic{background:var(--s-tint-crit);color:#C0392B} .top-act.move .ic{background:var(--s-tint-blue);color:var(--s-blue-text)}
@@ -93,10 +96,11 @@ async function topLoadClients(force) {
 function topGroupName(id) { const g = (typeof GROUPS !== 'undefined' && GROUPS || []).find(x => x.id === id); return g ? g.name : ''; }
 function topStratName(id) { const u = id && typeof userById === 'function' ? userById(id) : null; return u ? u.name : ''; }
 function topOpenSearch() {
+  document.querySelectorAll('.cal-pop').forEach(x => x.remove());
   if (document.getElementById('top-ov')) return;
   topJobsClose(); TOP.q = ''; TOP.sel = 0; TOP.topics = [];
   const ov = document.createElement('div'); ov.id = 'top-ov'; ov.className = 'top-ov';
-  ov.innerHTML = `<div class="top-pal" role="dialog" aria-label="Search"><div class="in"><i class="fa-solid fa-magnifying-glass"></i><input id="top-q" placeholder="Search clients, partners, content. Try &quot;rollins report&quot;" autocomplete="off"><button class="top-btn" onclick="topCloseSearch()">Esc</button></div><div class="res" id="top-res"></div><div class="foot"><span><b>↑↓</b> to move</span><span><b>Enter</b> to open</span><span>Add a word like <b>report</b>, <b>blog</b>, <b>fixes</b> or <b>calendar</b> to jump to that step</span></div></div>`;
+  ov.innerHTML = `<div class="top-pal" role="dialog" aria-label="Search"><div class="in"><i class="fa-solid fa-magnifying-glass"></i><input id="top-q" placeholder="Search clients, partners, content. Try &quot;rollins report&quot;" autocomplete="off"><button class="top-btn" onclick="topCloseSearch()">Esc</button></div><div class="res" id="top-res"></div><div class="foot"><span><b><i class="fa-solid fa-arrow-up"></i> <i class="fa-solid fa-arrow-down"></i></b> to move</span><span><b>Enter</b> to open</span><span>Add a word like <b>report</b>, <b>blog</b>, <b>fixes</b> or <b>calendar</b> to jump to that step</span></div></div>`;
   ov.addEventListener('mousedown', e => { if (e.target === ov) topCloseSearch(); });
   document.body.appendChild(ov);
   const inp = document.getElementById('top-q');
@@ -200,7 +204,7 @@ function topPaintJobs() {
   if (!list.length) { b.classList.remove('on'); topJobsClose(); clearInterval(TOP.tick); TOP.tick = null; return; }
   const j = list[0];
   b.classList.add('on');
-  b.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i><span>${esc(j.label)}${j.clientName ? ' for ' + esc(j.clientName) : ''}${list.length > 1 ? ` +${list.length - 1}` : ''}</span>`;
+  b.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i><span>${esc(j.label)}${j.clientName ? ' for ' + esc(j.clientName) : ''}${list.length > 1 ? ` +${list.length - 1}` : ''}</span><em>${list.length}</em>`;
   b.title = list.map(x => x.label + (x.clientName ? ' for ' + x.clientName : '')).join('\n');
   if (!TOP.tick) TOP.tick = setInterval(() => { if (TOP.jobsOpen) topJobsPaintPop(); }, 5000);
   if (TOP.jobsOpen) topJobsPaintPop();
@@ -286,7 +290,7 @@ function topPaintDrawer() {
   const seen = TOP.seenBefore || 0;
   l.innerHTML = TOP.acts.length ? TOP.acts.map(a => `<div class="top-act ${a.cls || ''}${Date.parse(a.at) > seen ? ' new' : ''}"><span class="ic"><i class="fa-solid ${a.icon}"></i></span><div><div class="t">${a.html}</div>
       <div class="m"><span>${esc(topTime(a.at))}</span>${a.undo ? `<button class="top-btn" onclick="topUndo('${esc(a.id)}',this)">Undo</button>` : ''}${a.undone ? '<span>Undone</span>' : ''}${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener" style="color:var(--s-blue-text);font-weight:700;text-decoration:none">View</a>` : ''}${a.cid && (!activeClient || activeClient.id !== a.cid) ? `<button class="top-btn" onclick="topDrawerClose();topOpenClient('${esc(a.cid)}','${a.cls === 'move' ? 'calendar' : 'fixes'}')">Open client</button>` : ''}</div></div></div>`).join('')
-    : '<div class="top-act"><span></span><span style="color:var(--s-mut)">Nothing changed on a client site in the last 7 days.</span></div>';
+    : '<div class="top-empty"><i class="fa-regular fa-circle-check"></i>Nothing changed on a client site in the last 7 days.</div>';
 }
 async function topUndo(aid, btn) {
   const a = TOP.acts.find(x => x.id === aid); if (!a || !a.raw || typeof calApplyMove !== 'function') return;

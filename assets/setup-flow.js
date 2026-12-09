@@ -280,6 +280,7 @@ function sfStyles() {
   .sf-h strong::after{content:"";position:absolute;left:-4px;right:-6px;bottom:.06em;height:.26em;background:var(--w-mint);z-index:-1;transform:skewX(-12deg) scaleX(0);transform-origin:left;animation:sfHl .7s .25s var(--w-ease) forwards;border-radius:2px}
   .sf-why{color:var(--w-soft);font-size:17px;line-height:1.55;margin:0 0 22px;max-width:640px}
   .sf-ask{display:flex;gap:14px;align-items:flex-start;background:var(--w-card);border-radius:18px;padding:14px 18px;margin:0 0 22px;box-shadow:var(--w-sh-sm)}
+  .sf-h + .sf-ask,.sf-h + .sf-card-main{margin-top:12px}
   .sf-ask .ic{width:34px;height:34px;border-radius:999px;background:var(--w-blue-t);color:var(--w-blue);display:flex;align-items:center;justify-content:center;flex:none}
   .sf-ask b{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--w-blue);margin:1px 0 3px}
   .sf-ask div div{font-size:15.5px;color:var(--w-ink);font-weight:600;line-height:1.45}
@@ -359,6 +360,7 @@ function sfStyles() {
   .sf-row>i{font-size:18px;margin-top:2px;width:20px;text-align:center}
   .sf-row b{display:block;font-size:15px} .sf-row span{font-size:13.5px;color:var(--w-soft)}
   .sf-row .sf-act{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+  @media (max-width:600px){.sf-row{flex-wrap:wrap}.sf-row>div:not(.sf-act){flex:1;min-width:0}.sf-row .sf-act{width:100%;margin-left:34px;justify-content:flex-start}}
   .sf-note{background:var(--w-blue-t);border-radius:16px;padding:14px 16px;margin:0 0 16px;font-size:14px;white-space:pre-wrap;color:var(--w-ink)}
   .sf-list{margin:0 0 16px;padding:0;list-style:none;background:var(--w-card);border:1px solid var(--w-rule);border-radius:16px;overflow:hidden}
   .sf-list li{display:flex;gap:10px;padding:11px 16px;border-top:1px solid var(--w-rule);font-size:14px}
@@ -768,7 +770,7 @@ function sfRenderGuide() {
     <span class="sf-missing"></span>
     ${SF.step < SF_ST_STEPS.length - 1 ? `<button class="sf-btn" onclick="sfGo(${SF.step + 1})">Next <i class="fa-solid fa-arrow-right"></i></button>` : ''}`;
   sfPaintPane(`<div class="sf-main2">
-      <div class="sf-eyebrow"><i class="fa-solid ${s.icon}"></i> Step ${SF.step + 1} <span>of ${SF_ST_STEPS.length}</span></div>
+      <div class="sf-eyebrow"><i class="fa-solid ${s.icon}"></i> Step ${SF.step + 1}<span>of ${SF_ST_STEPS.length}</span></div>
       <h2 class="sf-h">${sfHl(s.title)}</h2>
       <div class="sf-gbody">${sfGuideBody(s)}</div>
     </div>${sfGuideSide()}`, null, () => {
@@ -1164,7 +1166,7 @@ function sfGuideBody(s) {
         <li><b>Services</b><em>${esc(String(iv.services || 'missing').slice(0, 80))}</em></li>
       </ul>
       ${miss.length ? sfRow('warn', 'Required facts missing: ' + esc(miss.join(', ')), 'Fill them in on the Setup tab or ask the account manager.', '') : ''}
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="sf-mini" onclick="sfToTab(1,'bizfacts')"><i class="fa-solid fa-pen"></i> Open Business Facts</button>${markBtn('facts', 'Facts are right')}</div>`;
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="sf-mini" onclick="sfToTab(1,'bizfacts')"><i class="fa-solid fa-pen"></i> Open Business Facts</button>${markBtn('facts', 'Facts are right')}</div>`;
   }
   if (s.id === 'connect') {
     const plat = iv.site_platform || '';
@@ -1173,7 +1175,7 @@ function sfGuideBody(s) {
     if (nonWp) wpRow = sfRow('ok', 'Website: ' + esc((SF_PLATFORMS.find(p => p[0] === plat) || [])[1] || plat), 'Not WordPress, so content is placed by hand. You\'ll get a reminder email for each piece.', '');
     else if (SF.wpChecking) wpRow = sfRow('wait', 'Checking the website connection', '', '');
     else if (SF.wp && SF.wp.connected) wpRow = sfRow('ok', 'Website connected', `SEO Platform Connector ${esc(SF.wp.version || '')} answered. Posts can be scheduled from here with no WordPress login.`, `<button class="sf-mini" onclick="sfCheckWp()">Check again</button>`);
-    else wpRow = sfRow(ch.connect_manual ? 'ok' : 'bad', 'Website not connected yet', esc((SF.wp && SF.wp.reason) || '') + '. On our hosting the connector installs itself through Fortified 44i (SiteVitals) within a day. Otherwise upload it once from the Fixes &amp; Deploy tab.',
+    else wpRow = sfRow(ch.connect_manual ? 'ok' : 'bad', 'Website not connected yet', esc(String((SF.wp && SF.wp.reason) || '').trim().replace(/\.+$/, '').replace(/^./, m => m.toUpperCase()).replace(/.$/, m => m + '. ')) + 'On our hosting the connector installs itself through Fortified 44i (SiteVitals) within a day. Otherwise upload it once from the Fixes &amp; Deploy tab.',
       `<button class="sf-mini" onclick="sfCheckWp()">Check again</button>${ch.connect_manual ? '' : `<button class="sf-mini" onclick="sfMark('connect_manual',true)">Skip for now</button>`}`);
     return `<p class="sf-why">The connector lets the platform schedule posts and SEO fixes on the site. Search Console lets you verify, submit sitemaps and report.</p>
       <div class="sf-chk">${wpRow}
@@ -1195,7 +1197,7 @@ function sfGuideBody(s) {
   }
   if (s.id === 'plan') {
     return `<p class="sf-why">Read what the audit found and what the plan does about it, month by month. Nothing to implement here: just make sure it fits the goal (${esc((SF_GOALS.find(g => g[0] === iv.goal_primary) || [])[1] || 'not set')}).</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="sf-mini" onclick="sfToTab(2)"><i class="fa-solid fa-route"></i> Open Audit &amp; Plan</button>${markBtn('plan', 'The plan fits')}</div>`;
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="sf-mini" onclick="sfToTab(2)"><i class="fa-solid fa-route"></i> Open Audit &amp; Plan</button>${markBtn('plan', 'The plan fits')}</div>`;
   }
   if (s.id === 'content') {
     const m1 = SF_MONTH1(), appr = m1.filter(t => t.status === 'approved'), drafted = m1.filter(t => t.status === 'drafted'), queued = m1.filter(t => t.status !== 'approved' && t.status !== 'drafted');
@@ -1208,7 +1210,7 @@ function sfGuideBody(s) {
     const rows = (PK.topics || []).filter(t => sch[t._id || t.title]).map(t => ({ t, d: sch[t._id || t.title] })).sort((a, b) => a.d.localeCompare(b.d));
     return `<p class="sf-why">Each approved piece publishes itself on its date, spread across its campaign month. Dates lock once set, so they won't slide.</p>
       ${rows.length ? `<ul class="sf-list">${rows.slice(0, 14).map(r => `<li>${esc(r.t.title)}<em>${esc(sfFmtLong(r.d))}</em></li>`).join('')}${rows.length > 14 ? `<li><em style="margin-left:0">+${rows.length - 14} more</em></li>` : ''}</ul>` : '<div class="sf-hint" style="margin-bottom:12px">Nothing approved yet, so nothing is on the calendar.</div>'}
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="sf-mini" onclick="sfToTab(3,'queue')">Change dates on the Content tab</button>${markBtn('calendar', 'Dates look right')}</div>`;
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="sf-mini" onclick="sfToTab(3,'queue')">Change dates on the Content tab</button>${markBtn('calendar', 'Dates look right')}</div>`;
   }
   if (s.id === 'publish') {
     const plat = iv.site_platform || '';

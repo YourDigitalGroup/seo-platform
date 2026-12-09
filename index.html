@@ -420,6 +420,7 @@ body[data-theme=dark] .bf-field input.bf-sug,body[data-theme=dark] .bf-kwrow inp
 body[data-theme=dark] .month-pill.end{background:rgba(201,162,39,.12);color:#e3c65b;border-color:rgba(201,162,39,.45)}
 .dangerzone .tbtn{flex-shrink:0}
 .tiers{display:flex;gap:8px;margin-top:6px}
+@media(max-width:640px){.intake-2col{grid-template-columns:minmax(0,1fr)!important}.tiers{flex-wrap:wrap}.tiers .tsel{flex:1 1 30%;min-width:0}}
 .tsel{flex:1;text-align:center;padding:10px 8px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--s-card);cursor:pointer;font-weight:600;font-size:13px;color:var(--muted);transition:.12s;user-select:none}
 .tsel:hover{border-color:var(--blue)} .tsel.on{background:var(--blue);border-color:var(--blue);color:#fff}
 .tsel small{display:block;font-weight:500;font-size:11px;opacity:.8;margin-top:2px}
@@ -1061,7 +1062,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.77.2</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.78.0</div>
   </div>
   </div>
 </div>
@@ -1148,7 +1149,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div class="kpi-row" id="strip"></div>
       <div class="widget">
         <div class="widget-h">
-          <div><h2>Partner groups.</h2><div class="wmeta" id="groups-sub">—</div></div>
+          <div><h2>Partner groups</h2><div class="wmeta" id="groups-sub">—</div></div>
           <div class="gsearch" style="margin-bottom:0">
             <input id="g-search" type="text" placeholder="Search partner groups…" oninput="onGroupSearch(this.value)">
             <select class="fsel" id="g-am" onchange="renderGroups()"></select>
@@ -1158,7 +1159,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.77.2</span>
+        <span>44i, Inc. · Internal Ops Console · V5.78.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1206,7 +1207,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.77.2</span>
+        <span>44i, Inc. · Internal Ops Console · V5.78.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1256,7 +1257,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div class="intake">
         <div style="display:flex;flex-direction:column;gap:14px">
           <div class="ifield"><label>Client URL</label><input id="url" type="text" value=""></div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+          <div class="intake-2col" style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
             <div class="ifield"><label>Target market</label><input id="market" type="text" value=""></div>
             <div class="ifield"><label>Plan</label>
               <div class="tiers" id="tiers">
@@ -1375,7 +1376,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.77.2 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.78.0 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1383,7 +1384,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
   <!-- ── REPUTATION (all staff) ── -->
   <div id="v-rep" class="wrap" style="display:none">
     <div class="widget">
-      <div class="widget-h"><div><h2>Reputation monitoring.</h2>
+      <div class="widget-h"><div><h2>Reputation monitoring</h2>
         <div class="wmeta" id="rep-sub">Google Business Profile rating and reviews for every active client, checked daily.</div></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="add-btn" id="rep-all-btn" style="display:none;padding:9px 18px;font-size:13px" onclick="repCollectAll()"><i class="fa-solid fa-rotate"></i> Check all now</button>
@@ -1393,7 +1394,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.77.2</span>
+      <span>44i, Inc. · Internal Ops Console · V5.78.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1401,7 +1402,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
   <!-- ── TEAM & ACCESS (Super Admins only) ── -->
   <div id="v-team" class="wrap" style="display:none">
     <div class="widget">
-      <div class="widget-h"><div><h2>Add a console user.</h2>
+      <div class="widget-h"><div><h2>Add a console user</h2>
         <div class="wmeta">Accounts are created ready to sign in — no confirmation email is sent.</div></div></div>
       <div class="team-form">
         <div class="ifield"><label>Full name</label><input id="tu-name" type="text" placeholder="Jon Smith"></div>
@@ -1416,53 +1417,53 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       </div>
     </div>
     <div class="widget" style="margin-top:18px">
-      <div class="widget-h"><div><h2>Console users.</h2><div class="wmeta" id="team-sub">—</div></div>
+      <div class="widget-h"><div><h2>Console users</h2><div class="wmeta" id="team-sub">—</div></div>
         <button class="add-btn" style="padding:9px 18px;font-size:13px;background:var(--mist);color:var(--ink);border:1px solid var(--line)" onclick="loadTeam()">↻ Refresh</button></div>
       <div id="team-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <div class="widget" style="margin-top:18px">
-      <div class="widget-h"><div><h2>Strategist emails.</h2>
+      <div class="widget-h"><div><h2>Strategist emails</h2>
         <div class="wmeta">The Monday weekly list and the reminders sent about two hours before each task, with opens and clicks (last 30 days). Gmail and Apple Mail can load images on their own, so treat opens as a rough guide and clicks as the real signal.</div></div>
         <button class="add-btn" style="padding:9px 18px;font-size:13px;background:var(--mist);color:var(--ink);border:1px solid var(--line)" onclick="loadEmailStats()"><i class="fa-solid fa-rotate"></i> Refresh</button></div>
       <div id="email-stats" style="overflow-x:auto"><div class="wmeta">Loading…</div></div>
     </div>
     <div class="widget" style="margin-top:18px">
-      <div class="widget-h"><div><h2>API keys.</h2>
+      <div class="widget-h"><div><h2>API keys</h2>
         <div class="wmeta">Every outside service the platform calls. Values are never shown — paste a new one here when a key is rotated and it takes effect within a minute. A key entered here overrides the Supabase function secret of the same name.</div></div>
         <button class="add-btn" style="padding:9px 18px;font-size:13px;background:var(--mist);color:var(--ink);border:1px solid var(--line)" onclick="loadKeys()"><i class="fa-solid fa-rotate"></i> Refresh</button></div>
       <div id="keys-list"><div class="wmeta">Loading…</div></div>
     </div>
     <div class="widget" style="margin-top:18px">
-      <div class="widget-h"><div><h2>Google Search Console accounts.</h2>
+      <div class="widget-h"><div><h2>Google Search Console accounts</h2>
         <div class="wmeta">Authorize each Google account once for all Search Console properties it can access. Daily collection automatically uses the connected account for each partner group.</div></div>
         <button class="add-btn" style="padding:9px 18px;font-size:13px;background:var(--mist);color:var(--ink);border:1px solid var(--line)" onclick="loadGscOauth()"><i class="fa-solid fa-rotate"></i> Refresh</button></div>
       <div id="gsc-oauth-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <div class="widget" style="margin-top:18px">
-      <div class="widget-h"><div><h2>Google Business Profile.</h2>
+      <div class="widget-h"><div><h2>Google Business Profile</h2>
         <div class="wmeta">Directions, calls, website clicks, Search &amp; Maps views and search terms for report page 1 (Local Listing Optimization). Each Google account is connected once; every listing it manages is matched to its client.</div></div>
         <button class="add-btn" style="padding:9px 18px;font-size:13px;background:var(--mist);color:var(--ink);border:1px solid var(--line)" onclick="loadGbp()"><i class="fa-solid fa-rotate"></i> Refresh</button></div>
       <div id="gbp-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <div class="widget" style="margin-top:18px">
-      <div class="widget-h"><div><h2>Trello integration.</h2>
+      <div class="widget-h"><div><h2>Trello integration</h2>
         <div class="wmeta">Where “Submit to SEO/AEO specialist” creates its cards — board, per-strategist column, card title.</div></div>
         <button class="add-btn" style="padding:9px 18px;font-size:13px;background:var(--mist);color:var(--ink);border:1px solid var(--line)" onclick="trelloLoadLists()">Load board columns</button></div>
       <div id="trello-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <div class="widget" style="margin-top:18px">
-      <div class="widget-h"><div><h2>Social media strategists.</h2>
-        <div class="wmeta">Who gets tagged on the client's Trello card when GBP posts are ready to schedule and when a scheduled post goes live. Set per partner group; a client setting overrides its group (44i clients are set one by one). Nobody set → the group's account manager is tagged.</div></div></div>
+      <div class="widget-h"><div><h2>Social media strategists</h2>
+        <div class="wmeta">Who gets tagged on the client's Trello card when GBP posts are ready to schedule and when a scheduled post goes live. Set per partner group; a client setting overrides its group (44i clients are set one by one). Nobody set: the group's account manager is tagged.</div></div></div>
       <div id="social-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <div class="widget" style="margin-top:18px">
-      <div class="widget-h"><div><h2>AI citation tracking.</h2>
+      <div class="widget-h"><div><h2>AI citation tracking</h2>
         <div class="wmeta">Ahrefs Brand Radar asks each client's customer questions on the AI engines and records who gets mentioned and which pages are cited. Feeds report section 6 and Looker.</div></div>
         <button class="add-btn" style="padding:9px 18px;font-size:13px;background:var(--mist);color:var(--ink);border:1px solid var(--line)" onclick="loadAiTracking()"><i class="fa-solid fa-rotate"></i> Refresh</button></div>
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.77.2</span>
+      <span>44i, Inc. · Internal Ops Console · V5.78.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1487,7 +1488,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
           <option value="pro">AEO Pro — $799/mo</option>
         </select>
         <label id="m-addon-wrap" style="display:flex;align-items:center;gap:8px;cursor:pointer;text-transform:none;letter-spacing:0;font-size:13px;font-weight:600;margin-top:8px">
-          <input type="checkbox" id="m-addon-landing"> Targeted Landing Pages add-on — $199/mo (up to 5; included with AEO Pro)
+          <input type="checkbox" id="m-addon-landing"> Targeted Landing Pages add-on: $199/mo for up to 5 (included with AEO Pro)
         </label>
       </div>
     </div>
@@ -1963,7 +1964,7 @@ async function loadTeam(){
 }
 function renderTeam(){
   const list=document.getElementById('team-list');
-  document.getElementById('team-sub').innerHTML=`${TEAM_USERS.length} account(s) with console access`
+  document.getElementById('team-sub').innerHTML=`${TEAM_USERS.length} ${TEAM_USERS.length===1?'person has':'people have'} console access`
     +(me.ui_admin?(IS_CLASSIC?' · <a href="../">Open the current design</a>':' · <a href="classic/" title="The frozen pre-redesign console. Only you can open it unless someone\'s Design is set to Classic.">Peek at the classic design</a>'):'');
   if(!TEAM_USERS.length){ list.innerHTML='<div class="wmeta" style="padding:18px 0">No users yet.</div>'; return; }
   const fmt=d=>d?new Date(d).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'never';
@@ -2102,11 +2103,11 @@ function renderSocialStrategists(){
   el.innerHTML=`
     <div style="font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:4px 0 8px">People</div>
     ${SOCIAL.people.map((p,i)=>`<div class="bf-kwrow" style="grid-template-columns:240px 1fr auto"><input id="ss-pn-${i}" value="${esc(p.name)}" placeholder="Name"><input id="ss-pt-${i}" value="${esc(p.trello)}" placeholder="Trello @username"><button class="cxbtn" title="Remove" onclick="SOCIAL.people.splice(${i},1);renderSocialStrategists()">✕</button></div>`).join('')}
-    <div class="bf-kwrow" style="grid-template-columns:240px 1fr auto"><input id="ss-pn-new" placeholder="Add a person — name"><input id="ss-pt-new" placeholder="Trello @username"><span></span></div>
+    <div class="bf-kwrow" style="grid-template-columns:240px 1fr auto"><input id="ss-pn-new" placeholder="Add a person: name"><input id="ss-pt-new" placeholder="Trello @username"><span></span></div>
     <div style="font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:14px 0 8px">Partner groups</div>
-    ${GROUPS.map(g=>row(g.name,'ss-g-'+g.id,SOCIAL.groups[g.id]||'','— account manager —')).join('')}
+    ${GROUPS.map(g=>row(g.name,'ss-g-'+g.id,SOCIAL.groups[g.id]||'','Account manager')).join('')}
     <div style="font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:14px 0 8px">Client overrides <span style="font-weight:600;text-transform:none;letter-spacing:0">— 44i clients, and any client set apart from its group</span></div>
-    ${SOCIAL_CLIENTS.map(c=>row(c.name,'ss-c-'+c.id,SOCIAL.clients[c.id]||'','— use the group setting —')).join('')||'<div class="wmeta">No 44i clients.</div>'}
+    ${SOCIAL_CLIENTS.map(c=>row(c.name,'ss-c-'+c.id,SOCIAL.clients[c.id]||'','Use the group setting')).join('')||'<div class="wmeta">No 44i clients.</div>'}
     <div class="bf-actions" style="justify-content:flex-start"><button class="ds-save" onclick="saveSocialStrategists()">Save social media strategists</button></div>`;
 }
 async function saveSocialStrategists(){
@@ -2203,7 +2204,7 @@ function renderAddonRow(){
   const on=clientAddons(c).includes('landing_pages');
   el.innerHTML=`<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12.5px;font-weight:600;color:var(--ink)">
     <input type="checkbox" ${on?'checked':''} onchange="toggleAddonLanding(this.checked)">
-    Targeted Landing Pages add-on — $199/mo (up to 5)</label>`;
+    Targeted Landing Pages add-on: $199/mo for up to 5</label>`;
 }
 async function toggleAddonLanding(on){
   const c=activeClient; if(!c) return;
@@ -2238,7 +2239,7 @@ async function replanCampaign(c){
   const span=horizonOf(c), cur=cycleOf(c);
   // 'skipped' rows normally live in the past (mid-campaign imports); one at or
   // past the current month means the campaign month moved earlier — re-fund it.
-  const replannable=d=>(d.state==='planned'||d.state==='skipped') && !d.topic_id && !d.extra && (d.month_offset||1)>=cur;   // extras (V5.77.2) are never re-planned away
+  const replannable=d=>(d.state==='planned'||d.state==='skipped') && !d.topic_id && !d.extra && (d.month_offset||1)>=cur;   // extras (V5.78.0) are never re-planned away
   const keep=all.filter(d=>!replannable(d)), drop=all.filter(replannable);
   if(drop.length){
     const {error}=await sb.from('deliverables').delete().in('id',drop.map(d=>d.id));
@@ -4847,7 +4848,7 @@ function renderAiTracking(){
   const st=AI_STATUS, s=st.settings||{};
   const missing=(st.active_clients||0)-(st.clients_with_report||0);
   el.innerHTML=`
-    <div class="wmeta" style="margin-bottom:10px">${st.ahrefs_ok?'<i class="fa-solid fa-circle-check" style="color:#2e9d5b"></i> Ahrefs connected':'<i class="fa-solid fa-circle-xmark" style="color:#c0392b"></i> Ahrefs not reachable — '+esc(st.ahrefs_error||'')}
+    <div class="wmeta" style="margin-bottom:10px">${st.ahrefs_ok?'<i class="fa-solid fa-circle-check" style="color:#2e9d5b"></i> Ahrefs connected':'<i class="fa-solid fa-circle-xmark" style="color:#c0392b"></i> Ahrefs not reachable'+(st.ahrefs_error?': '+esc(st.ahrefs_error):'')}
       · ${st.clients_with_report||0} of ${st.active_clients||0} active clients set up
       · last answers checked ${st.last_snapshot?new Date(st.last_snapshot).toLocaleString():'never'}</div>
     <label style="display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:700;margin-bottom:12px;cursor:pointer">
@@ -4987,7 +4988,7 @@ function renderGscOauth(){
   const formatStatus={verified_recent:'Verified, recent',sync_failed:'Sync failed',needs_review:'Needs verification',not_verified:'Never verified',stale:'Stale data',not_connected:'Not connected'};
   el.innerHTML=`
     <div class="wmeta" style="margin-bottom:10px">
-      In Google Cloud → Google Auth Platform → Clients, create an OAuth 2.0 Web application.
+      In Google Cloud, open Google Auth Platform, then Clients, and create an OAuth 2.0 Web application.
       Add this <b>Authorized redirect URI</b> to the Google client:
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px">
         <code id="gsc-oauth-callback" style="font-size:12px;background:var(--mist);padding:6px 8px;border-radius:6px;word-break:break-all">${esc(g.callback_url||'')}</code>
@@ -5098,7 +5099,7 @@ function renderGbp(){
         <button class="tbtn" ${g.oauth_client_set?'':'disabled'} onclick="gbpConnect('${esc(c.key)}')">${c.connected?'Reconnect':'Connect'}</button>
         ${c.connected?`<button class="tbtn danger" onclick="gbpDisconnect('${esc(c.key)}','${esc(c.label)}')">Disconnect</button>`:''}
       </div></div>`).join('')}
-    <div class="wmeta" style="margin:12px 0 10px">${g.matched_clients} of ${g.active_clients} active clients matched to a listing · performance last pulled ${fmt(g.last_fetched)} · pulled daily at 13:10 UTC (this month and last)</div>
+    <div class="wmeta" style="margin:12px 0 10px">${g.matched_clients ?? 0} of ${g.active_clients ?? 0} active clients matched to a listing · performance last pulled ${fmt(g.last_fetched)} · pulled daily at 13:10 UTC (this month and last)</div>
     <div class="bf-actions" style="justify-content:flex-start;flex-wrap:wrap">
       <button class="ds-save" ${anyConnected?'':'disabled'} onclick="gbpDiscover()"><i class="fa-solid fa-magnifying-glass"></i> Find listings &amp; match clients</button>
       <button class="ds-save" style="background:var(--mist);color:var(--ink);border:1px solid var(--line)" ${g.matched_clients?'':'disabled'} onclick="gbpCollect(2)"><i class="fa-solid fa-rotate"></i> Pull performance now</button>
@@ -5155,7 +5156,7 @@ function renderReputation(){
   const bad=c=>(!c.latest&&!c.li?.latest)||(REP.google_key_set&&c.last_error)||c.li?.last_error;
   const alerts=all.filter(c=>c.low_reviews_7d>0).length, problems=all.filter(bad).length;
   const missing=[!REP.google_key_set&&'Google Places',!REP.local_incite_key_set&&'Local Incite'].filter(Boolean);
-  document.getElementById('rep-sub').innerHTML=(missing.length?`<span style="color:#c0392b;font-weight:700"><i class="fa-solid fa-triangle-exclamation"></i> No ${missing.join(' or ')} key yet</span> — a Super Admin adds it in Team &amp; access → API keys. `:'')
+  document.getElementById('rep-sub').innerHTML=(missing.length?`<span style="color:#c0392b;font-weight:700"><i class="fa-solid fa-triangle-exclamation"></i> No ${missing.join(' or ')} key yet</span>. A Super Admin adds it in Team &amp; access, under API keys. `:'')
     +`${checked.length} of ${all.length} active clients tracked · ${all.filter(c=>c.li_linked).length} linked to Local Incite${avg!=null?` · average rating ${avg.toFixed(2)}`:''} · ${all.reduce((a,c)=>a+(c.new_reviews_7d||0),0)} new reviews this week · checked daily`;
   const F=[['all',`All (${all.length})`],['low',`Low reviews this week (${alerts})`],['new',`New reviews this week (${all.filter(c=>c.new_reviews_7d>0).length})`],['problem',`Needs attention (${problems})`]];
   document.getElementById('rep-filters').innerHTML=F.map(([k,l])=>`<button class="rep-f${REP_FILTER.only===k?' on':''}" onclick="REP_FILTER.only='${k}';renderReputation()">${l}</button>`).join('');
@@ -5226,7 +5227,7 @@ async function renderClientReputation(){
       </div>${sites?`<div class="wmeta" style="margin-top:6px">Last 45 days by site: ${sites}</div>`:''}`:''}
     </div>`;
   el.innerHTML=`<div class="rep-panel">
-    ${!d.google_key_set?`<div class="wmeta" style="color:#c0392b;margin-bottom:8px"><i class="fa-solid fa-triangle-exclamation"></i> No Google Places key yet — a Super Admin adds it in Team &amp; access → API keys.</div>`:''}
+    ${!d.google_key_set?`<div class="wmeta" style="color:#c0392b;margin-bottom:8px"><i class="fa-solid fa-triangle-exclamation"></i> No Google Places key yet. A Super Admin adds it in Team &amp; access, under API keys.</div>`:''}
     <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
       <div style="font-size:13px;font-weight:600">${L?`${L.listing_url?`<a href="${esc(L.listing_url)}" target="_blank" rel="noopener">${esc(L.listing_name||'Google listing')}</a>`:esc(L.listing_name||'Google listing')}${d.client.place_id?' <span class="wmeta"><i class="fa-solid fa-thumbtack"></i> pinned</span>':' <span class="wmeta">(matched by name — pin it if this is wrong)</span>'}`:'No Google listing checked yet'}
         ${S.last_error?`<div class="wmeta" style="color:#c0392b;margin-top:3px"><i class="fa-solid fa-circle-exclamation"></i> ${esc(S.last_error)}</div>`:''}</div>
@@ -6365,7 +6366,7 @@ async function generatePackage(){
       const n=data.counts||{content_topics:(PK&&PK.topics?PK.topics.length:0)};
       const fixIds = Array.isArray(data.fix_ids) ? data.fix_ids : [];
       showToast(`Audit complete — ${n.competitors||0} competitors · ${n.opportunities||0} opportunities · ${n.findings||0} findings · ${fixIds.length} fixes · ${n.content_topics||0} content pieces`, false, true);
-      // Fixes are written automatically; content topics wait for approval (V5.77.2). Kick off the fix
+      // Fixes are written automatically; content topics wait for approval (V5.78.0). Kick off the fix
       // artifacts in parallel so the package opens fully drafted. Then build the
       // client progress report. Each step is non-blocking on the others' results.
       // Auto-fill any contracted content slots the audit couldn't fund from
@@ -6373,7 +6374,7 @@ async function generatePackage(){
       const autoAdded = await autoFillTopics();
       if(activeClient!==c) return;
       const tasks = [];
-      // V5.77.2: new topics wait for a person to approve them (Write content →
+      // V5.78.0: new topics wait for a person to approve them (Write content →
       // Topics to approve); nothing is written until then.
       if((n.content_topics||0)+autoAdded > 0) setTimeout(()=>showToast(`${(n.content_topics||0)+autoAdded} new topic${((n.content_topics||0)+autoAdded)===1?' is':'s are'} waiting for approval on Write content`, false, true), 2500);
       // v1.8.1+: run-audit dispatches fix-writing server-side; we just watch
@@ -8040,17 +8041,17 @@ async function init(){
 init();
 
 </script>
-<script src="assets/setup-coach.js?v=5.77.2"></script>
-<script src="assets/setup-flow.js?v=5.77.2"></script>
-<script src="assets/calendar.js?v=5.77.2"></script>
-<script src="assets/client-shell.js?v=5.77.2"></script>
-<script src="assets/content-studio.js?v=5.77.2"></script>
-<script src="assets/publish.js?v=5.77.2"></script>
-<script src="assets/dashboards.js?v=5.77.2"></script>
-<script src="assets/report-renew.js?v=5.77.2"></script>
-<script src="assets/topbar.js?v=5.77.2"></script>
-<script src="assets/shell.js?v=5.77.2"></script>
-<script src="assets/admin-pages.js?v=5.77.2"></script>
-<script src="assets/forms.js?v=5.77.2"></script>
+<script src="assets/setup-coach.js?v=5.78.0"></script>
+<script src="assets/setup-flow.js?v=5.78.0"></script>
+<script src="assets/calendar.js?v=5.78.0"></script>
+<script src="assets/client-shell.js?v=5.78.0"></script>
+<script src="assets/content-studio.js?v=5.78.0"></script>
+<script src="assets/publish.js?v=5.78.0"></script>
+<script src="assets/dashboards.js?v=5.78.0"></script>
+<script src="assets/report-renew.js?v=5.78.0"></script>
+<script src="assets/topbar.js?v=5.78.0"></script>
+<script src="assets/shell.js?v=5.78.0"></script>
+<script src="assets/admin-pages.js?v=5.78.0"></script>
+<script src="assets/forms.js?v=5.78.0"></script>
 </body>
 </html>
