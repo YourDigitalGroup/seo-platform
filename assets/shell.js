@@ -227,9 +227,108 @@ async function shRenderAdmin() {
       <select class="sh-in" style="min-width:320px" onchange="if(this.value)dashViewAs(this.value)"><option value="">Pick a person…</option>${people.filter(u => u.id !== ((typeof REAL_ME !== 'undefined' && REAL_ME) || me).id).map(u => `<option value="${esc(u.id)}">${esc(u.name)} · ${esc(DASH_TEAMS[dashTeamOf(u)] || '')}</option>`).join('')}</select></section>`;
 }
 
+// ── sign in (V5.75.0) ──────────────────────────────────────────────────────
+// The sign-in screen in the new design. The email, password, error and
+// button elements are moved, not recreated, so doLogin and its Enter key
+// keep working exactly as before.
+function shLogin() {
+  const v = document.getElementById('v-login'); if (!v || v.dataset.sh) return;
+  const em = document.getElementById('l-email'), pw = document.getElementById('l-pass'), er = document.getElementById('l-err'), bt = document.getElementById('l-btn');
+  if (!em || !pw || !er || !bt) return;
+  const foot = (v.querySelector('.login-foot') || {}).textContent || '';
+  const ver = (foot.match(/V\d+\.\d+\.\d+/) || [''])[0];
+  v.dataset.sh = '1';
+  const st = document.createElement('style'); st.id = 'shl-css';
+  st.textContent = `
+  body:not(.sh-off) #v-login{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:100vh;background:var(--s-canvas);font-family:'Manrope',system-ui,sans-serif}
+  .shl-side{position:relative;overflow:hidden;background:#2C4863;color:#fff;padding:48px 56px;display:flex;flex-direction:column;justify-content:space-between;gap:40px}
+  .shl-side::after{content:"";position:absolute;right:-160px;top:-160px;width:480px;height:480px;border-radius:50%;background:radial-gradient(circle,rgba(98,154,208,.38),transparent 70%);pointer-events:none}
+  .shl-side::before{content:"";position:absolute;left:-120px;bottom:-140px;width:380px;height:380px;border-radius:50%;background:radial-gradient(circle,rgba(162,210,156,.16),transparent 70%);pointer-events:none}
+  .shl-side>*{position:relative;z-index:1}
+  .shl-logo svg{height:44px;width:auto;display:block} .shl-logo svg g{fill:#fff}
+  .shl-eyebrow{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#B1CCE7;margin:0 0 14px}
+  .shl-side h1{margin:0 0 18px;font-size:52px;line-height:1.04;font-weight:500;letter-spacing:-.025em;color:#fff;max-width:520px}
+  .shl-side h1 strong{font-weight:800;position:relative;z-index:0;white-space:nowrap} .shl-side h1 strong::after{content:"";position:absolute;left:-3px;right:-5px;bottom:.06em;height:.26em;background:#629AD0;z-index:-1;transform:skewX(-12deg)}
+  .shl-side p{margin:0;color:#C3D4E5;font-size:17px;line-height:1.55;max-width:460px}
+  .shl-pts{list-style:none;margin:34px 0 0;padding:0;display:flex;flex-direction:column;gap:14px}
+  .shl-pts li{display:flex;gap:14px;align-items:center;font-size:15px;color:#E4EDF6;font-weight:600}
+  .shl-pts li i{width:36px;height:36px;border-radius:12px;background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;color:#A2D29C;font-size:15px;flex:none}
+  .shl-small{font-size:12.5px;color:#8FA9C2}
+  .shl-main{display:flex;align-items:center;justify-content:center;padding:48px 32px}
+  .shl-card{width:100%;max-width:420px}
+  .shl-card .shl-mlogo{display:none}
+  .shl-card h2{margin:0 0 8px;font-size:40px;line-height:1.08;font-weight:500;letter-spacing:-.02em;color:var(--s-head)}
+  .shl-card h2 strong{font-weight:800;position:relative;z-index:0} .shl-card h2 strong::after{content:"";position:absolute;left:-3px;right:-5px;bottom:.06em;height:.26em;background:#A2D29C;z-index:-1;transform:skewX(-12deg)}
+  .shl-card .lead{margin:0 0 30px;color:var(--s-mut);font-size:15.5px;line-height:1.5}
+  .shl-f{display:flex;flex-direction:column;gap:7px;margin:0 0 18px}
+  .shl-f label{font-size:14px;font-weight:700;color:var(--s-ink)}
+  .shl-f .in{position:relative}
+  body:not(.sh-off) .shl-f input{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:14px 16px;border:1.5px solid var(--s-border);border-radius:14px;background:var(--s-card);color:var(--s-ink);transition:border-color .15s,box-shadow .15s}
+  body:not(.sh-off) .shl-f input::placeholder{color:var(--s-mut);opacity:.7}
+  body:not(.sh-off) .shl-f input:focus{outline:none;border-color:#629AD0;box-shadow:0 0 0 4px rgba(98,154,208,.18)}
+  body:not(.sh-off) .shl-f #l-pass{padding-right:52px}
+  .shl-eye{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:38px;height:38px;border:0;border-radius:10px;background:transparent;color:var(--s-mut);cursor:pointer;font-size:15px}
+  .shl-eye:hover{background:var(--s-sunk);color:var(--s-ink)}
+  .shl-caps{display:none;font-size:12.5px;color:#B7791F;font-weight:600;gap:6px;align-items:center} .shl-caps.on{display:flex}
+  body:not(.sh-off) #v-login .lerr{font-size:14px;color:#B42318;background:#FDECEA;border-radius:12px;padding:11px 14px;margin:0 0 16px}
+  body:not(.sh-off) #v-login .lbtn{width:100%;border:0;border-radius:999px;padding:15px 22px;margin:6px 0 0;font:inherit;font-weight:700;font-size:16px;background:#629AD0;color:#fff;cursor:pointer;display:flex;gap:10px;align-items:center;justify-content:center;box-shadow:0 2px 0 rgba(44,72,99,.25)!important;transition:background .15s,transform .15s}
+  body:not(.sh-off) #v-login .lbtn:hover:not(:disabled){background:#4E88C2;transform:translateY(-1px)}
+  body:not(.sh-off) #v-login .lbtn:not(:disabled)::after{content:"\\f061";font-family:"Font Awesome 6 Free";font-weight:900;font-size:14px}
+  body:not(.sh-off) #v-login .lbtn:disabled{opacity:.7;cursor:progress}
+  .shl-help{margin:22px 0 0;font-size:13.5px;color:var(--s-mut);line-height:1.5;display:flex;gap:8px;align-items:flex-start} .shl-help i{color:#629AD0;margin-top:3px}
+  .shl-foot{margin:36px 0 0;padding-top:18px;border-top:1px solid var(--s-border);font-size:12.5px;color:var(--s-mut);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  @media (max-width:960px){
+    body:not(.sh-off) #v-login{grid-template-columns:1fr}
+    .shl-side{display:none}
+    .shl-main{align-items:flex-start;padding:40px 20px}
+    .shl-card .shl-mlogo{display:block;margin:0 0 36px} .shl-card .shl-mlogo svg{height:36px;width:auto;display:block} .shl-card .shl-mlogo svg g{fill:var(--s-head)}
+    .shl-card h2{font-size:34px}
+  }`;
+  document.head.appendChild(st);
+  const side = document.createElement('section'); side.className = 'shl-side';
+  side.innerHTML = `<div class="shl-logo">${SH_LOGO}</div>
+    <div><div class="shl-eyebrow">SEO and AEO delivery</div>
+      <h1>Your <strong>invisible</strong> digital department.</h1>
+      <p>One console for every partner: audits, content, site fixes and white-labeled reports, from setup to renewal.</p>
+      <ul class="shl-pts">
+        <li><i class="fa-solid fa-handshake"></i> Every partner and client in one place</li>
+        <li><i class="fa-solid fa-calendar-check"></i> Content planned, approved and published on schedule</li>
+        <li><i class="fa-solid fa-chart-line"></i> Reports that go out in the partner's brand</li>
+      </ul></div>
+    <div class="shl-small"><i class="fa-solid fa-lock"></i> 44i Digital staff only</div>`;
+  const main = document.createElement('section'); main.className = 'shl-main';
+  main.innerHTML = `<div class="shl-card">
+      <div class="shl-mlogo">${SH_LOGO}</div>
+      <h2>Welcome <strong>back</strong></h2>
+      <p class="lead">Sign in with your 44i Digital staff account.</p>
+      <div class="shl-f"><label for="l-email">Email</label><div class="in" id="shl-em"></div></div>
+      <div class="shl-f"><label for="l-pass">Password</label><div class="in" id="shl-pw"></div>
+        <div class="shl-caps" id="shl-caps"><i class="fa-solid fa-triangle-exclamation"></i> Caps Lock is on</div></div>
+      <div id="shl-er"></div><div id="shl-bt"></div>
+      <p class="shl-help"><i class="fa-solid fa-circle-info"></i> Forgot your password or need an account? Ask an admin on the team.</p>
+      <div class="shl-foot"><span>44i Digital, Inc.</span><span>Internal tool${ver ? ' · ' + ver : ''}</span></div>
+    </div>`;
+  main.querySelector('#shl-em').appendChild(em);
+  const pwBox = main.querySelector('#shl-pw'); pwBox.appendChild(pw);
+  const eye = document.createElement('button'); eye.type = 'button'; eye.className = 'shl-eye'; eye.setAttribute('aria-label', 'Show password'); eye.innerHTML = '<i class="fa-regular fa-eye"></i>';
+  eye.onclick = () => { const show = pw.type === 'password'; pw.type = show ? 'text' : 'password'; eye.innerHTML = `<i class="fa-regular ${show ? 'fa-eye-slash' : 'fa-eye'}"></i>`; eye.setAttribute('aria-label', show ? 'Hide password' : 'Show password'); pw.focus(); };
+  pwBox.appendChild(eye);
+  main.querySelector('#shl-er').replaceWith(er);
+  main.querySelector('#shl-bt').replaceWith(bt);
+  em.placeholder = 'you@44idigital.com'; pw.placeholder = 'Your password'; bt.removeAttribute('style');
+  if (/→/.test(bt.textContent)) bt.textContent = 'Sign in';
+  em.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (em.value.trim() && !pw.value) pw.focus(); else doLogin(); } });
+  const caps = e => { const c = document.getElementById('shl-caps'); if (c && e.getModifierState) c.classList.toggle('on', e.getModifierState('CapsLock')); };
+  pw.addEventListener('keyup', caps); pw.addEventListener('keydown', caps);
+  v.innerHTML = ''; v.appendChild(side); v.appendChild(main);
+  // focus the email box when the screen shows
+  new MutationObserver(() => { if (v.style.display !== 'none' && document.activeElement !== pw && !em.value) setTimeout(() => em.focus({ preventScroll: true }), 50); }).observe(v, { attributes: true, attributeFilter: ['style'] });
+}
+
 // ── routing ────────────────────────────────────────────────────────────────
 (function shInit() {
   if (window.SEOP_CLASSIC) { document.body.classList.add('sh-off'); return; }
+  try { shLogin(); } catch (e) { console.warn('sign in screen', e); }
   shMount();
   if (typeof navigate === 'function') {
     const _shNav = navigate;
