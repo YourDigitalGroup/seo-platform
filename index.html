@@ -1060,7 +1060,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in →</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.55.0</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.56.0</div>
   </div>
   </div>
 </div>
@@ -1148,7 +1148,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.55.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.56.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1196,7 +1196,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.55.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.56.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1363,7 +1363,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.55.0 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.56.0 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1381,7 +1381,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.55.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.56.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1450,7 +1450,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.55.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.56.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1835,12 +1835,53 @@ async function loadGroupClients(){
   groupClients=(data||[]).map(mapClient);
 }
 async function loadMe(uid){
-  const {data,error}=await sb.from('profiles').select('name,email,role').eq('id',uid).single();
+  let {data,error}=await sb.from('profiles').select('name,email,role,ui_version,ui_admin').eq('id',uid).single();
+  if(error) ({data,error}=await sb.from('profiles').select('name,email,role').eq('id',uid).single());
   if(error||!data){ console.error(error); return false; }
   const roleMap={super_admin:'admin', account_manager:'am', strategist:'strategist'};
   me={ id:uid, name:data.name, email:data.email, role:roleMap[data.role]||'strategist',
+       ui_version:data.ui_version||'current', ui_admin:!!data.ui_admin,
        initials:(data.name||'?').replace(/[^A-Za-z]/g,'').slice(0,2).toUpperCase()||'··' };
+  // V5.56.0 design switch: the page is leaving for the other design, so the
+  // sign-in never finishes here (the other copy signs in with the same session).
+  if(designRedirect()) return new Promise(()=>{});
   return true;
+}
+// ── DESIGN SWITCH (V5.56.0) ─────────────────────────────────
+// Each person sees the 'current' console (this page at /) or the frozen
+// 'classic' copy at /classic/ (window.SEOP_CLASSIC). Only the design admin
+// (profiles.ui_admin: Scott) can change anyone's setting (Team & access →
+// Design), and only they can open the classic copy without it being theirs.
+const IS_CLASSIC = !!window.SEOP_CLASSIC;
+function designRedirect(){
+  const keep=location.search+location.hash;
+  if(!IS_CLASSIC && me.ui_version==='classic'){ location.replace('classic/'+keep); return true; }
+  if(IS_CLASSIC && me.ui_version!=='classic' && !me.ui_admin){ location.replace('../'+keep); return true; }
+  if(IS_CLASSIC) setTimeout(classicBadge, 0);
+  return false;
+}
+function classicBadge(){
+  if(document.getElementById('classic-badge')) return;
+  const b=document.createElement('div'); b.id='classic-badge';
+  b.style.cssText='position:fixed;left:14px;bottom:14px;z-index:950;background:#2C4863;color:#fff;border-radius:999px;padding:8px 14px;font-size:12.5px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.2);display:flex;gap:10px;align-items:center';
+  b.innerHTML='<i class="fa-solid fa-clock-rotate-left"></i> Classic design'+(me.ui_admin?' <a href="../" style="color:#A2D29C;text-decoration:none">Back to current</a>':'');
+  document.body.appendChild(b);
+}
+let UI_VERSIONS={};
+async function loadUiVersions(){
+  UI_VERSIONS={};
+  if(!me.ui_admin) return;
+  const {data}=await sb.from('profiles').select('id,ui_version');
+  (data||[]).forEach(r=>{ UI_VERSIONS[r.id]=r.ui_version||'current'; });
+}
+async function teamSetDesign(i, sel){
+  const u=TEAM_USERS[i]; if(!u) return;
+  const v=sel.value, prev=UI_VERSIONS[u.id]||'current';
+  const {error}=await sb.rpc('set_ui_version',{p_user:u.id, p_version:v});
+  if(error){ sel.value=prev; showToast('Could not change the design: '+error.message,true); return; }
+  UI_VERSIONS[u.id]=v;
+  if(u.id===me.id){ me.ui_version=v; showToast(v==='classic'?'Switching you to the classic design…':'Done',false,true); if(v==='classic'&&!IS_CLASSIC) setTimeout(()=>location.href='classic/',700); if(v==='current'&&IS_CLASSIC) setTimeout(()=>location.href='../',700); return; }
+  showToast(`${u.name||u.email} will see the ${v} design next time they load the console`,false,true);
 }
 
 // ════════════════════════════════════════════════════════════
@@ -1884,6 +1925,7 @@ async function loadTeam(){
   try{
     const d=await teamInvoke({action:'list'});
     TEAM_USERS=d.users||[];
+    try{ await loadUiVersions(); }catch(e){ console.warn('ui versions',e); }
     renderTeam();
     loadKeys();
     loadGscOauth();
@@ -1897,11 +1939,12 @@ async function loadTeam(){
 }
 function renderTeam(){
   const list=document.getElementById('team-list');
-  document.getElementById('team-sub').textContent=`${TEAM_USERS.length} account(s) with console access`;
+  document.getElementById('team-sub').innerHTML=`${TEAM_USERS.length} account(s) with console access`
+    +(me.ui_admin?(IS_CLASSIC?' · <a href="../">Open the current design</a>':' · <a href="classic/" title="The frozen pre-redesign console. Only you can open it unless someone\'s Design is set to Classic.">Peek at the classic design</a>'):'');
   if(!TEAM_USERS.length){ list.innerHTML='<div class="wmeta" style="padding:18px 0">No users yet.</div>'; return; }
   const fmt=d=>d?new Date(d).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'never';
   list.innerHTML=`<table class="team-tbl"><thead><tr>
-      <th>Name</th><th>Email</th><th>Role</th><th>Trello @</th><th>Last sign-in</th><th style="text-align:right">Actions</th>
+      <th>Name</th><th>Email</th><th>Role</th><th>Trello @</th>${me.ui_admin?'<th title="Which console design they get. Only you can change this.">Design</th>':''}<th>Last sign-in</th><th style="text-align:right">Actions</th>
     </tr></thead><tbody>${TEAM_USERS.map((u,i)=>`<tr>
       <td><b>${esc(u.name||'—')}</b>${u.id===me.id?' <span class="wmeta">(you)</span>':''}</td>
       <td>${esc(u.email||'')}</td>
@@ -1910,6 +1953,7 @@ function renderTeam(){
         ${u.role&&!TEAM_ROLE_LABEL[u.role]?`<option value="${esc(u.role)}" selected>${esc(u.role)}</option>`:''}
         ${!u.role?'<option value="" selected>— no profile —</option>':''}</select></td>
       <td><input class="team-at" value="${esc(u.trello_username||'')}" placeholder="@username" onchange="teamSetTrello(${i},this)" title="Their Trello username — used to tag them on package cards"></td>
+      ${me.ui_admin?`<td><select onchange="teamSetDesign(${i},this)" title="Classic = the pre-redesign console"><option value="current"${(UI_VERSIONS[u.id]||'current')==='current'?' selected':''}>Current</option><option value="classic"${UI_VERSIONS[u.id]==='classic'?' selected':''}>Classic</option></select></td>`:''}
       <td>${fmt(u.last_sign_in_at)}</td>
       <td style="text-align:right;white-space:nowrap">
         <button class="tbtn" onclick="teamSetPw(${i})">Set password</button>
