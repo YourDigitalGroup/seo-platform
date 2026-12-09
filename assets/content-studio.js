@@ -124,7 +124,7 @@ function ctStyles() {
   .ct-gbp .day.over{box-shadow:inset 0 0 0 2px #629AD0} .ct-gbp .day.today{box-shadow:inset 0 0 0 2px #A2D29C}
   .ct-gbp .dn{font-size:11.5px;font-weight:800;color:var(--s-mut);margin-bottom:4px}
   .ct-post{display:block;font-size:11px;line-height:1.25;border-radius:8px;padding:4px 6px;margin-bottom:4px;background:var(--s-card);border:1px solid var(--s-border);cursor:pointer;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-  .ct-post[draggable=true]{cursor:grab} .ct-post.posted{background:var(--s-tint-green);border-color:transparent} .ct-post.catch{border-color:#F4C26B}
+  .ct-post[draggable=true],.ct-post[data-pd]{cursor:grab} .ct-post.posted{background:var(--s-tint-green);border-color:transparent} .ct-post.catch{border-color:#F4C26B}
   .ct-plist{list-style:none;margin:12px 0 0;padding:0} .ct-plist li{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 2px;border-top:1px solid var(--s-border);font-size:13px}
   .ct-plist .d{font-weight:700;color:var(--s-mut);font-size:12.5px}
   .ct-more{margin-top:8px} .ct-more>summary{cursor:pointer;font-size:14px;font-weight:800;color:var(--s-head);padding:10px 2px;list-style:none} .ct-more>summary::-webkit-details-marker{display:none}
@@ -267,7 +267,7 @@ function ctGbpHtml(c, m, posts, gSched) {
       const k = key(ms), list = byDay[k] || [], dt = new Date(ms);
       const dn = dt.toLocaleDateString('en-US', { day: 'numeric', timeZone: 'America/Chicago' });
       const lab = dn === '1' || ms === w.start ? dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Chicago' }) : dn;
-      cells += `<div class="day${k === today ? ' today' : ''}" ondragover="calDragOver(event)" ondragleave="calDragLeave(event)" ondrop="ctDropDay(event,${ms})"><div class="dn">${esc(lab)}</div>${list.map(r => `<span class="ct-post${r.posted ? ' posted' : ''}${r.catchup && !r.posted ? ' catch' : ''}" ${!r.posted && r.deliv ? `draggable="true" ondragstart="calDragStart(event,'${esc(r.deliv.id)}')" ondragend="calDragEnd(event)"` : ''} onclick="ctOpen(${r.i})" title="${esc(r.t.title)}">${r.posted ? '<i class="fa-solid fa-check"></i> ' : ''}${esc(r.t.title)}</span>`).join('')}</div>`;
+      cells += `<div class="day${k === today ? ' today' : ''}" data-pd-drop="ct:${ms}" ondragover="calDragOver(event)" ondragleave="calDragLeave(event)" ondrop="ctDropDay(event,${ms})"><div class="dn">${esc(lab)}</div>${list.map(r => `<span class="ct-post${r.posted ? ' posted' : ''}${r.catchup && !r.posted ? ' catch' : ''}" ${!r.posted && r.deliv ? `data-pd="${esc(r.deliv.id)}"` : ''} onclick="ctOpen(${r.i})" title="${esc(r.t.title)}">${r.posted ? '<i class="fa-solid fa-check"></i> ' : ''}${esc(r.t.title)}</span>`).join('')}</div>`;
     }
     grid = `<div class="ct-gbp">${cells}</div>`;
   }

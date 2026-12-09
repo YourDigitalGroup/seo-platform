@@ -119,6 +119,38 @@ function calStyles() {
   @media (prefers-reduced-motion:reduce){.cal *,.cal-toast{animation:none!important;transition:none!important}}
   .cal-day .dn .wd{display:none;font-style:normal}
   @media (max-width:760px){.cal-week{grid-template-columns:1fr}}
+  /* V5.80.0: compact cards (tactic + number), group chips, details popover */
+  .cal-card.cc{display:flex;align-items:center;gap:7px;padding:5px 8px 5px 5px;border-radius:11px;margin:0 0 5px;cursor:pointer;min-height:30px;box-sizing:border-box;grid-template-columns:none;position:relative}
+  .cal-card.cc[data-pd]{cursor:grab}
+  .cal-card.cc .ti{width:22px;height:22px;border-radius:7px;font-size:10.5px;grid-row:auto;flex:none;position:relative}
+  .cal-card.cc.grp{box-shadow:3px 3px 0 -1px var(--s-card),3px 3px 0 0 var(--s-border);margin-right:3px}
+  .cal-card.cc.grp:hover{box-shadow:3px 3px 0 -1px var(--s-card),3px 3px 0 0 #629AD0,0 10px 22px -10px rgba(44,72,99,.3)}
+  .cal-card.cc .lb{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:4px;line-height:1.25}
+  .cal-card.cc .lb b{display:inline;font-size:12.5px;font-weight:700;color:var(--s-head);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .cal-card.cc .lb .n{font-size:12px;font-weight:800;color:var(--s-mut);white-space:nowrap}
+  .cal-card.cc .lb .cl{flex-basis:100%;font-size:10.5px;font-weight:700;letter-spacing:.02em;text-transform:none;color:var(--s-mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cal-card.cc .cal-x{flex:none}
+  .cal-card.cc .cf{flex:none;width:8px;height:8px;border-radius:999px;background:var(--s-mut)} .cal-card.cc .cf.bad{background:#E5484D} .cal-card.cc .cf.warn{background:#E0A33B}
+  .cal-card.cc .cf.ok{width:16px;height:16px;background:var(--s-tint-green);color:var(--s-green-text);display:grid;place-items:center;font-size:9px}
+  .cal-card.cc:focus-visible{outline:2px solid #629AD0;outline-offset:1px}
+  .cal-day .cal-card.cc{padding:4px 6px 4px 4px;margin:0 0 4px} .cal-day .cal-card.cc .ti{width:19px;height:19px;font-size:9.5px} .cal-day .cal-card.cc .lb b{font-size:11.5px} .cal-day .cal-card.cc .lb .n{font-size:11px}
+  .cal-tray .cal-card.cc,.cal-shelf .row .cal-card.cc{flex:0 0 auto;margin:0}
+  .cal-detail{padding:14px 14px 12px;width:340px;box-sizing:border-box}
+  .cal-detail .cd-h{display:flex;gap:10px;align-items:flex-start;margin:0 0 10px}
+  .cal-detail .cd-h .ti{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;color:#fff;font-size:14px;flex:none}
+  .cal-detail .cd-k{font-size:15px;font-weight:800;color:var(--s-head);line-height:1.3}
+  .cal-detail .cd-t{font-size:13px;color:var(--s-ink);margin-top:2px;line-height:1.4}
+  .cal-detail .cd-c{font-size:12px;color:var(--s-mut);margin-top:2px;font-weight:600}
+  .cal-detail .cd-x{margin-left:auto;border:0;background:var(--s-sunk);color:var(--s-ink);width:28px;height:28px;border-radius:999px;cursor:pointer;flex:none}
+  .cal-detail .cd-row{display:flex;gap:10px;align-items:center;padding:7px 2px;border-top:1px solid var(--s-border);font-size:13px;color:var(--s-ink)} .cal-detail .cd-row>i{width:16px;text-align:center;color:var(--s-mut)}
+  .cal-detail .cd-row .ov,.cal-detail .cd-item .ov{color:var(--dh-bad,#C0392B)}
+  .cal-detail .cd-acts{display:flex;gap:6px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--s-border);margin-top:2px}
+  .cal-detail .cd-note{font-size:12.5px;color:var(--s-mut);padding-top:8px;border-top:1px solid var(--s-border)}
+  .cal-detail .cd-list{display:flex;flex-direction:column;gap:4px;max-height:320px;overflow:auto}
+  .cal-detail .cd-item{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:1px solid var(--s-border);background:var(--s-card);border-radius:12px;padding:8px 10px;font:inherit;color:var(--s-ink);cursor:pointer}
+  .cal-detail .cd-item:hover{border-color:#629AD0;background:var(--s-sunk)}
+  .cal-detail .cd-item .lb{flex:1;min-width:0;display:flex;flex-direction:column} .cal-detail .cd-item .lb b{font-size:13px} .cal-detail .cd-item .lb .cl{font-size:11.5px;color:var(--s-mut)}
+  .cal-detail .cd-item .st{font-size:11.5px;color:var(--s-mut);display:flex;gap:5px;align-items:center;white-space:nowrap} .cal-detail .cd-item>i{color:var(--s-mut);font-size:11px}
   /* phones: the month reads as a list of the days that have something on them */
   @media (max-width:760px){
     .cal-grid{grid-template-columns:1fr;gap:10px}
@@ -141,6 +173,10 @@ async function calLoad(clientIds, range) {
   const { data, error } = await q.order('month_offset').order('seq').limit(5000);
   if (error) throw new Error(error.message);
   const items = data || [];
+  CAL.seqRows = null; CAL.seqNo = null;
+  if (range) {
+    try { const { data: all } = await sb.from('deliverables').select('id,client_id,name,kind,engine,month_offset,seq,due_at,state').in('client_id', clientIds).limit(10000); CAL.seqRows = all || null; } catch (_) {}
+  }
   const topics = [...new Set(items.map(d => d.topic_id).filter(Boolean))];
   CAL.topicStatus = {}; CAL.liveTopics = new Set();
   if (topics.length) {
@@ -171,22 +207,274 @@ function calStatus(d) {
 const calOverdue = d => !calIsDone(d) && d.state !== 'skipped' && d.state !== 'tray' && d.due_at && Date.parse(d.due_at) < Date.now() - CAL_DAY / 2;
 
 // ── cards ──────────────────────────────────────────────────────────────────
+// V5.80.0: a card says only what the tactic is and its number in the
+// campaign ("GBP post #4"); a click opens the details and actions. Tactics
+// of the same type on the same day share one chip ("3 GBP posts").
+const CAL_SEQ_KINDS = ['gbp_post', 'blog', 'pillar', 'landing', 'service', 'faq', 'content'];
+function calBaseLabel(d) {
+  const k = calType(d);
+  if (CAL_SEQ_KINDS.includes(k)) return CAL_TYPES[k === 'service' ? 'landing' : k][0];
+  return calTitle(d).replace(/\s*\(#\d+ of \d+\)/, '').trim() || CAL_TYPES[k][0];
+}
+// number in the whole campaign: per client and tactic, in contract order
+// (month, then the plan's own order); CAL.seqRows covers the whole campaign
+// even when only one month of items is loaded
+function calSeqIndex() {
+  const byId = new Map();
+  (CAL.seqRows || []).forEach(r => byId.set(r.id, r));
+  (CAL.items || []).forEach(r => byId.set(r.id, r));
+  const groups = {};
+  byId.forEach(r => { const k = r.client_id + '|' + calBaseLabel(r); (groups[k] = groups[k] || []).push(r); });
+  const no = {}, total = {};
+  Object.entries(groups).forEach(([k, list]) => {
+    list.sort((x, y) => ((x.month_offset || 1) - (y.month_offset || 1)) || ((x.seq || 0) - (y.seq || 0)) || ((Date.parse(x.due_at || 0) || 0) - (Date.parse(y.due_at || 0) || 0)) || String(x.id).localeCompare(String(y.id)));
+    list.forEach((r, i) => { no[r.id] = i + 1; });
+    total[k] = list.length;
+  });
+  CAL.seqNo = no; CAL.seqTotal = total; CAL.seqStamp = (CAL.items || []).map(r => r.id + (r.month_offset || '')).join();
+}
+function calSeq(d) {
+  const stamp = (CAL.items || []).map(r => r.id + (r.month_offset || '')).join();
+  if (!CAL.seqNo || CAL.seqStamp !== stamp) calSeqIndex();
+  return { n: CAL.seqNo[d.id] || null, of: CAL.seqTotal[d.client_id + '|' + calBaseLabel(d)] || null };
+}
+// a small dot only when something needs a look; the rest is in the details
+function calFlag(d) {
+  if (d.state === 'skipped') return '';
+  if (calIsLive(d)) return '<span class="cf ok" title="Live"><i class="fa-solid fa-check"></i></span>';
+  if (calOverdue(d)) return '<span class="cf bad" title="Overdue"></span>';
+  if (d.site_sync && d.site_sync.state === 'failed') return '<span class="cf warn" title="Needs attention"></span>';
+  const st = calStatus(d);
+  if (st[0] === 'review') return '<span class="cf warn" title="' + esc(st[1]) + '"></span>';
+  return '';
+}
 function calCard(d, opts) {
   opts = opts || {};
-  const t = CAL_TYPES[calType(d)], st = calStatus(d), live = calIsLive(d), skipped = d.state === 'skipped';
-  const sync = d.site_sync && d.site_sync.msg ? `<div class="sync ${esc(d.site_sync.state || '')}">${d.site_sync.state === 'failed' ? '<i class="fa-solid fa-triangle-exclamation"></i> ' : d.site_sync.state === 'ok' ? '<i class="fa-solid fa-circle-check"></i> ' : ''}${esc(d.site_sync.msg)}${d.site_sync.state === 'failed' ? ` <a href="#" onclick="event.preventDefault();calRetrySync('${d.id}')">Retry</a>` : ''}</div>` : '';
-  const thisMonth = opts.nowMonth;
-  return `<div class="cal-card${live ? ' locked' : ''}${skipped ? ' skipped' : ''}" ${skipped ? '' : `draggable="true"`} data-id="${esc(d.id)}" ondragstart="calDragStart(event,'${esc(d.id)}')" ondragend="calDragEnd(event)" tabindex="0" title="${esc(calTitle(d))}">
-    <span class="ti" style="background:${t[2]}"><i class="fa-solid ${t[1]}"></i></span>
-    <div>${opts.client ? `<div class="cl">${esc(opts.client)}</div>` : ''}<b>${esc(calTitle(d))}</b>${d.extra ? ' <span class="cal-x" title="Added on top of the contract. Not counted in the meters.">Extra</span>' : ''}</div>
-    <div class="mt"><span class="cal-dot ${st[0]}"></span>${esc(st[1])}${live ? ' <i class="fa-solid fa-lock" title="Already live"></i>' : ''} · ${d.due_at ? esc(calFmt(Date.parse(d.due_at))) : 'No date yet'}${calOverdue(d) ? ' · <span class="ov">Overdue</span>' : ''}</div>
-    ${skipped ? '' : `<div class="acts"><button onclick="calMoveTo('${esc(d.id)}',this)">Move to…</button>${opts.client ? '' : `<button onclick="calMenu('${esc(d.id)}',this)" aria-label="More actions" title="More: change type, remove">⋯</button>`}</div>`}
-    ${!skipped && calOverdue(d) && thisMonth && (d.month_offset || 1) < thisMonth ? `<div style="grid-column:2"><button class="cal-btn" style="padding:3px 10px;font-size:11px;background:var(--s-tint-crit);color:#C0392B;margin-top:3px" onclick="calMoveThisMonth('${esc(d.id)}')">Move to this month</button></div>` : ''}
-    ${sync}</div>`;
+  const t = CAL_TYPES[calType(d)], live = calIsLive(d), skipped = d.state === 'skipped', q = calSeq(d);
+  return `<div class="cal-card cc${live ? ' locked' : ''}${skipped ? ' skipped' : ''}" ${skipped || live ? '' : `data-pd="${esc(d.id)}"`} data-id="${esc(d.id)}" onclick="calOpen('${esc(d.id)}',this)" onkeydown="if(event.key==='Enter')calOpen('${esc(d.id)}',this)" tabindex="0" title="${esc(calTitle(d))}">
+    <span class="ti" style="background:${t[2]}"><i class="fa-solid ${t[1]}"></i></span><span class="lb"><b>${esc(calBaseLabel(d))}</b>${q.n ? ` <span class="n">#${q.n}</span>` : ''}${opts.client ? `<span class="cl">${esc(opts.client)}</span>` : ''}</span>${d.extra ? '<span class="cal-x" title="Added on top of the contract">Extra</span>' : ''}${calFlag(d)}</div>`;
+}
+// cards for one cell: same tactic on the same day becomes one chip
+function calChips(list, opts) {
+  opts = opts || {};
+  const dayKey = d => d.due_at ? new Date(d.due_at).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' }) : '';
+  const out = [], seen = {};
+  list.forEach(d => {
+    const k = dayKey(d); if (!k || d.state === 'skipped') { out.push({ one: d }); return; }
+    const g = k + '|' + calBaseLabel(d);
+    if (seen[g]) seen[g].items.push(d); else { seen[g] = { items: [d] }; out.push(seen[g]); }
+  });
+  CAL.groups = CAL.groups || {};
+  return out.map(x => {
+    if (x.one) return calCard(x.one, { client: opts.client ? opts.client(x.one.client_id) : '' });
+    if (x.items.length === 1) return calCard(x.items[0], { client: opts.client ? opts.client(x.items[0].client_id) : '' });
+    const d0 = x.items[0], t = CAL_TYPES[calType(d0)], label = calBaseLabel(d0);
+    const gid = 'g' + (++CAL.gseq || (CAL.gseq = 1)); CAL.groups[gid] = x.items.map(d => d.id);
+    const clients = new Set(x.items.map(d => d.client_id));
+    const nums = clients.size === 1 ? x.items.map(d => calSeq(d).n).filter(Boolean).sort((a, b) => a - b) : [];
+    const run = nums.length === x.items.length && nums[nums.length - 1] - nums[0] === nums.length - 1;
+    const numTxt = !nums.length ? '' : run ? `#${nums[0]} to ${nums[nums.length - 1]}` : nums.length <= 3 ? nums.map(n => '#' + n).join(', ') : '';
+    const flags = x.items.some(calOverdue) ? '<span class="cf bad" title="Something here is overdue"></span>' : x.items.every(calIsLive) ? '<span class="cf ok" title="All live"><i class="fa-solid fa-check"></i></span>' : '';
+    return `<div class="cal-card cc grp" onclick="calOpenGroup('${gid}',this)" onkeydown="if(event.key==='Enter')calOpenGroup('${gid}',this)" tabindex="0" title="${x.items.length} ${esc(calKindLabel(calTypeKey(d0), 2))} this day">
+      <span class="ti" style="background:${t[2]}"><i class="fa-solid ${t[1]}"></i></span><span class="lb"><b>${x.items.length} ${esc(CAL_SEQ_KINDS.includes(calType(d0)) ? calKindLabel(calTypeKey(d0), 2) : label)}</b>${numTxt ? ` <span class="n">${numTxt}</span>` : ''}${opts.client && clients.size > 1 ? `<span class="cl">${clients.size} clients</span>` : opts.client ? `<span class="cl">${esc(opts.client(d0.client_id))}</span>` : ''}</span>${flags}</div>`;
+  });
+}
+function calPlace(p, el, w) {
+  document.body.appendChild(p);
+  const r = el.getBoundingClientRect(), pw = Math.min(w, window.innerWidth - 20);
+  p.style.width = pw + 'px';
+  p.style.left = Math.max(10, Math.min(window.innerWidth - pw - 10, r.left)) + 'px';
+  const h = p.offsetHeight, below = r.bottom + 6;
+  p.style.top = (below + h > window.innerHeight - 10 ? Math.max(10, r.top - h - 6) : below) + 'px';
+  const esc_ = e => { if (e.key === 'Escape') { p.remove(); document.removeEventListener('keydown', esc_); } };
+  document.addEventListener('keydown', esc_);
+  calPopAway(p);
+}
+function calOpen(id, el) {
+  if (CAL.dragId && CAL.dragAt && Date.now() - CAL.dragAt < 300) return;
+  const d = calFind(id); if (!d) return;
+  calShelfStyles();
+  document.querySelectorAll('.cal-pop').forEach(x => x.remove());
+  const t = CAL_TYPES[calType(d)], st = calStatus(d), q = calSeq(d), live = calIsLive(d), skipped = d.state === 'skipped';
+  const ci = calClientInfo(d.client_id), multi = !(CAL.ctx && CAL.ctx.kind === 'client');
+  const topic = d.topic_id && CAL.topicStatus[d.topic_id] && CAL.topicStatus[d.topic_id].title;
+  const title = topic || calTitle(d);
+  const nowM = ci.start ? calMonthOf(ci.start, Date.now()) : null;
+  const row = (icon, txt) => `<div class="cd-row"><i class="fa-solid ${icon}"></i><span>${txt}</span></div>`;
+  const p = document.createElement('div'); p.className = 'cal-pop cal-detail';
+  p.innerHTML = `<div class="cd-h"><span class="ti" style="background:${t[2]}"><i class="fa-solid ${t[1]}"></i></span><div style="min-width:0">
+      <div class="cd-k">${esc(calBaseLabel(d))}${q.n ? ` #${q.n}${q.of ? ` of ${q.of}` : ''}` : ''}${d.extra ? ' <span class="cal-x">Extra</span>' : ''}</div>
+      ${title && title !== calBaseLabel(d) ? `<div class="cd-t">${esc(title)}</div>` : ''}
+      ${multi && ci.name ? `<div class="cd-c">${esc(ci.name)}</div>` : ''}</div>
+      <button class="cd-x" aria-label="Close" onclick="this.closest('.cal-pop').remove()"><i class="fa-solid fa-xmark"></i></button></div>
+    ${row('fa-circle-half-stroke', `<span class="cal-dot ${st[0]}"></span> ${esc(st[1])}${live ? ' <i class="fa-solid fa-lock" title="Already live"></i>' : ''}`)}
+    ${row('fa-regular fa-calendar', d.due_at ? esc(calFmt(Date.parse(d.due_at))) + (calOverdue(d) ? ' · <b class="ov">Overdue</b>' : '') : 'No date yet')}
+    ${row('fa-layer-group', `Month ${d.month_offset || 1} of the contract${nowM && (d.month_offset || 1) === nowM ? ' (this month)' : ''}`)}
+    ${d.site_sync && d.site_sync.msg ? row(d.site_sync.state === 'failed' ? 'fa-triangle-exclamation' : 'fa-globe', esc(d.site_sync.msg) + (d.site_sync.state === 'failed' ? ` <button class="cal-btn" style="padding:2px 9px;font-size:11px" onclick="this.closest('.cal-pop').remove();calRetrySync('${esc(d.id)}')">Try again</button>` : '')) : ''}
+    ${skipped ? '<div class="cd-note">Before we started. Not counted.</div>' : `<div class="cd-acts">
+      ${live ? '' : `<button class="cal-btn pri" data-a="move"><i class="fa-regular fa-calendar"></i> Move to a date</button>`}
+      ${!live && calOverdue(d) && nowM && (d.month_offset || 1) < nowM ? `<button class="cal-btn" data-a="now">Move to this month</button>` : ''}
+      ${multi ? `<button class="cal-btn" data-a="open">Open client</button>` : (live ? '' : `<button class="cal-btn" data-a="more" aria-label="More actions"><i class="fa-solid fa-ellipsis"></i> More</button>`)}
+      ${typeof linkCopy === 'function' ? `<button class="cal-btn" data-a="link" title="Copy a link to this item"><i class="fa-solid fa-link"></i> Copy link</button>` : ''}</div>`}`;
+  calPlace(p, el, 340);
+  p.querySelectorAll('.cd-acts button').forEach(b => b.onclick = () => { const a = b.dataset.a; p.remove();
+    if (a === 'move') calMoveTo(id, el); else if (a === 'now') calMoveThisMonth(id); else if (a === 'more') calMenu(id, el);
+    else if (a === 'open' && typeof dashGo === 'function') dashGo(d.client_id, d.engine === 'content' ? 'content' : 'plan');
+    else if (a === 'link') linkCopy(linkTo({ client: d.client_id, go: 'calendar', item: d.id }), 'Link to this item'); });
+  if (!multi && typeof linkSetItem === 'function') linkSetItem(id);
+}
+function calOpenGroup(gid, el) {
+  const ids = (CAL.groups || {})[gid] || []; const list = ids.map(calFind).filter(Boolean); if (!list.length) return;
+  calShelfStyles();
+  document.querySelectorAll('.cal-pop').forEach(x => x.remove());
+  const d0 = list[0], t = CAL_TYPES[calType(d0)], multi = !(CAL.ctx && CAL.ctx.kind === 'client');
+  const p = document.createElement('div'); p.className = 'cal-pop cal-detail';
+  p.innerHTML = `<div class="cd-h"><span class="ti" style="background:${t[2]}"><i class="fa-solid ${t[1]}"></i></span><div style="min-width:0">
+      <div class="cd-k">${list.length} ${esc(CAL_SEQ_KINDS.includes(calType(d0)) ? calKindLabel(calTypeKey(d0), 2) : calBaseLabel(d0))}</div>
+      <div class="cd-c">${d0.due_at ? esc(calFmt(Date.parse(d0.due_at))) : ''}</div></div>
+      <button class="cd-x" aria-label="Close" onclick="this.closest('.cal-pop').remove()"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="cd-list">${list.map(d => { const q = calSeq(d), st = calStatus(d);
+      return `<button class="cd-item" data-id="${esc(d.id)}"><span class="lb"><b>${esc(calBaseLabel(d))}${q.n ? ` #${q.n}` : ''}</b>${multi ? `<span class="cl">${esc(calClientInfo(d.client_id).name || '')}</span>` : ''}</span><span class="st"><span class="cal-dot ${st[0]}"></span>${esc(st[1])}${calOverdue(d) ? ' · <b class="ov">Overdue</b>' : ''}</span><i class="fa-solid fa-chevron-right"></i></button>`; }).join('')}</div>`;
+  calPlace(p, el, 360);
+  p.querySelectorAll('.cd-item').forEach(b => b.onclick = () => { p.remove(); calOpen(b.dataset.id, el); });
+}
+
+// ── V5.80.0: pointer drag, ported from Lead Intelligence ───────────────────
+// The card lifts into a floating copy that trails the pointer on a damped
+// spring (it sags with speed and tilts toward where it's going). The day or
+// month under the pointer glows, a dashed slot opens where the card will
+// land, and on release the copy flies into the slot and the moved card
+// settles in with a soft ring. Mouse and pen only: on touch, tap a card and
+// use "Move to a date". Cards: [data-pd="<deliverable id>"].
+// Targets: [data-pd-drop="day:<ms>" | "month:<m>" | "ct:<ms>"].
+const PD = { s: null };
+const pdRM = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function pdStyles() {
+  if (document.getElementById('pd-css')) return;
+  const st = document.createElement('style'); st.id = 'pd-css';
+  st.textContent = `
+  @keyframes pd-slot{0%{height:0;opacity:0;transform:scaleY(.92)}55%{opacity:1}100%{height:var(--h,34px);opacity:1;transform:scaleY(1)}}
+  @keyframes pd-settle{0%{transform:translateY(-5px) scale(.985);box-shadow:0 18px 36px rgba(11,15,20,.14),0 0 0 0 rgba(98,154,208,.42)}45%{transform:translateY(1px) scale(1.006);box-shadow:0 5px 12px rgba(11,15,20,.08),0 0 0 7px rgba(98,154,208,.14)}100%{transform:none;box-shadow:0 1px 2px rgba(11,15,20,.05),0 0 0 15px rgba(98,154,208,0)}}
+  @keyframes pd-ready{0%{box-shadow:inset 0 0 0 0 rgba(98,154,208,.04)}100%{box-shadow:inset 0 0 0 3px rgba(98,154,208,.16)}}
+  [data-pd]{touch-action:auto} body.pd-on,body.pd-on *{cursor:grabbing!important;user-select:none!important}
+  [data-pd].pd-src{opacity:.28;filter:grayscale(.3)}
+  [data-pd-drop].pd-over{background:var(--s-tint-blue,#E8F1FA)!important;outline:1.5px solid #629AD0;outline-offset:-1.5px;animation:pd-ready 520ms cubic-bezier(.16,1,.3,1) infinite alternate}
+  body.pd-on [data-pd-drop]:not(.pd-over){outline:1.5px dashed var(--s-border);outline-offset:-1.5px}
+  .pd-slot{flex:none;border-radius:10px;border:1.5px dashed #629AD0;background:rgba(98,154,208,.08);margin:0 0 5px;animation:pd-slot 200ms cubic-bezier(.22,1,.36,1) both}
+  .pd-settle{animation:pd-settle 520ms cubic-bezier(.16,1,.3,1)}
+  @media (prefers-reduced-motion: reduce){[data-pd-drop].pd-over{animation:none}.pd-slot,.pd-settle{animation:none}}`;
+  document.head.appendChild(st);
+}
+document.addEventListener('pointerdown', e => {
+  if (e.button !== 0 || e.pointerType === 'touch' || PD.s) return;
+  const el = e.target.closest && e.target.closest('[data-pd]');
+  if (!el || e.target.closest('button,a,input,select,textarea,[data-nodrag]')) return;
+  pdStyles();
+  PD.s = { id: el.getAttribute('data-pd'), el, r: el.getBoundingClientRect(), sx: e.clientX, sy: e.clientY, started: false, lx: e.clientX, ly: e.clientY, lt: performance.now(), vx: 0, vy: 0, home: el.closest('[data-pd-drop]') };
+  window.addEventListener('pointermove', pdMove); window.addEventListener('pointerup', pdUp); window.addEventListener('pointercancel', pdCancel);
+}, true);
+function pdUnbind() { window.removeEventListener('pointermove', pdMove); window.removeEventListener('pointerup', pdUp); window.removeEventListener('pointercancel', pdCancel); }
+function pdStart() {
+  const d = PD.s; d.started = true; d.dx = 0; d.dy = 0; d.px = 0; d.py = 0; d.pvx = 0; d.pvy = 0; d.rot = 0; d.rvel = 0; d.lastPaint = performance.now();
+  document.querySelectorAll('.cal-pop').forEach(x => x.remove());
+  const g = d.el.cloneNode(true); g.removeAttribute('data-pd'); g.removeAttribute('onclick'); g.classList.remove('pd-src');
+  Object.assign(g.style, { position: 'fixed', left: d.r.left + 'px', top: d.r.top + 'px', width: d.r.width + 'px', height: d.r.height + 'px', margin: '0', zIndex: '3000', pointerEvents: 'none', boxShadow: '0 30px 68px rgba(11,15,20,.24), 0 10px 24px rgba(11,15,20,.10)', borderColor: '#A9CFEC', transformOrigin: '50% 26%', animation: 'none', willChange: 'transform,box-shadow', boxSizing: 'border-box' });
+  document.body.appendChild(g); d.ghost = g; d.el.classList.add('pd-src'); document.body.classList.add('pd-on');
+  const rm = pdRM();
+  d.paint = t => {
+    if (PD.s !== d || !d.ghost || !d.ghost.isConnected) return;
+    if (rm) d.ghost.style.transform = `translate3d(${d.dx}px,${d.dy}px,0)`;
+    else {
+      // a damped spring: the card trails the pointer, sags with speed and
+      // tilts toward its direction of travel
+      const dt = Math.min(2, Math.max(0.55, (t - d.lastPaint) / 16.667)); d.lastPaint = t;
+      const speed = Math.min(1.6, Math.hypot(d.vx, d.vy) * 3.6);
+      const sag = 5 + speed * 4.5, tx = d.dx, ty = d.dy + sag, k = 0.19, damping = 0.73;
+      d.pvx = (d.pvx + (tx - d.px) * k * dt) * Math.pow(damping, dt);
+      d.pvy = (d.pvy + (ty - d.py) * k * dt + 0.10 * dt) * Math.pow(damping, dt);
+      d.px += d.pvx * dt; d.py += d.pvy * dt;
+      const lagX = tx - d.px, rotTarget = Math.max(-8.5, Math.min(8.5, lagX * 0.085 + d.vx * 4.4));
+      d.rvel = (d.rvel + (rotTarget - d.rot) * 0.16 * dt) * Math.pow(0.76, dt);
+      d.rot += d.rvel * dt;
+      const impact = Math.min(0.018, Math.abs(d.pvy) * 0.0018 + Math.abs(d.pvx) * 0.0007);
+      d.ghost.style.transform = `translate3d(${d.px}px,${d.py}px,0) rotate(${d.rot}deg) scaleX(${1.026 + impact * 0.45}) scaleY(${1.026 - impact})`;
+    }
+    d.raf = requestAnimationFrame(d.paint);
+  };
+  d.raf = requestAnimationFrame(d.paint);
+}
+function pdTargetAt(x, y) {
+  const els = document.elementsFromPoint ? document.elementsFromPoint(x, y) : [];
+  for (const el of els) { const t = el.closest && el.closest('[data-pd-drop]'); if (t) return t; }
+  return null;
+}
+function pdMove(ev) {
+  const d = PD.s; if (!d) return;
+  const dx = ev.clientX - d.sx, dy = ev.clientY - d.sy;
+  if (!d.started) { if (Math.hypot(dx, dy) < 6) return; pdStart(); }
+  const now = performance.now(), dt = Math.max(8, now - d.lt);
+  d.vx = d.vx * 0.72 + ((ev.clientX - d.lx) / dt) * 0.28; d.vy = d.vy * 0.72 + ((ev.clientY - d.ly) / dt) * 0.28;
+  d.lx = ev.clientX; d.ly = ev.clientY; d.lt = now; d.dx = dx; d.dy = dy;
+  const t = pdTargetAt(ev.clientX, ev.clientY), tgt = t && t !== d.home ? t : null;
+  if (tgt !== d.over) {
+    if (d.over) d.over.classList.remove('pd-over');
+    if (d.slot) d.slot.remove(); d.slot = null;
+    d.over = tgt;
+    if (tgt) {
+      tgt.classList.add('pd-over');
+      const sl = document.createElement('div'); sl.className = 'pd-slot'; sl.setAttribute('aria-hidden', 'true');
+      const h = Math.round(Math.min(d.r.height, 64)); sl.style.height = h + 'px'; sl.style.setProperty('--h', h + 'px');
+      const empty = tgt.querySelector(':scope > .cal-empty'); if (empty) tgt.insertBefore(sl, empty); else tgt.appendChild(sl);
+      d.slot = sl;
+    }
+  }
+  // scroll the month columns sideways near their edges
+  const wrap = document.getElementById('cal-months');
+  if (wrap) { const br = wrap.getBoundingClientRect(); if (ev.clientY > br.top && ev.clientY < br.bottom) { if (ev.clientX > br.right - 70) wrap.scrollLeft += 14; else if (ev.clientX < br.left + 70) wrap.scrollLeft -= 14; } }
+}
+function pdCancel() { pdEnd(true); }
+function pdUp() { pdEnd(false); }
+function pdEnd(cancel) {
+  const d = PD.s; pdUnbind(); if (!d) return;
+  if (!d.started) { PD.s = null; return; }      // a plain click: the card's own onclick opens it
+  CAL.dragAt = Date.now();
+  // swallow the click that follows a drag
+  const swallow = e => { e.stopPropagation(); e.preventDefault(); };
+  window.addEventListener('click', swallow, true); setTimeout(() => window.removeEventListener('click', swallow, true), 60);
+  if (d.raf) cancelAnimationFrame(d.raf); d.paint = null;
+  const target = !cancel && d.over ? d.over.getAttribute('data-pd-drop') : null;
+  const tr = target && d.slot ? d.slot.getBoundingClientRect() : d.r;
+  const dur = pdRM() ? 0 : target ? 215 : 175;
+  const tx = tr.left - d.r.left, ty = tr.top - d.r.top;
+  if (dur) {
+    d.ghost.animate([
+      { transform: d.ghost.style.transform, boxShadow: d.ghost.style.boxShadow },
+      { offset: 0.62, transform: `translate3d(${tx}px,${ty + 1}px,0) rotate(0deg) scale(1.004)`, boxShadow: '0 7px 16px rgba(11,15,20,.09)' },
+      { offset: 0.82, transform: `translate3d(${tx}px,${ty - 1}px,0) rotate(0deg) scale(1.001)`, boxShadow: '0 3px 8px rgba(11,15,20,.07)' },
+      { transform: `translate3d(${tx}px,${ty}px,0) rotate(0deg) scale(1)`, boxShadow: '0 1px 2px rgba(11,15,20,.06)' },
+    ], { duration: dur, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'forwards' });
+  }
+  setTimeout(async () => {
+    if (d.ghost) d.ghost.remove();
+    document.body.classList.remove('pd-on');
+    if (d.over) d.over.classList.remove('pd-over');
+    PD.s = null;
+    if (!target) { if (d.slot) d.slot.remove(); d.el.classList.remove('pd-src'); return; }
+    const [kind, v] = target.split(':'), n = Number(v);
+    try {
+      if (kind === 'month') await calMoveToMonth(d.id, n);
+      else if (kind === 'day') await calMoveToDay(d.id, n);
+      else if (kind === 'ct') { await calMoveToDay(d.id, n); if (typeof ctPaint === 'function') ctPaint(); }
+    } finally {
+      if (d.slot && d.slot.isConnected) d.slot.remove();
+      if (d.el.isConnected) d.el.classList.remove('pd-src');
+      requestAnimationFrame(() => { const c = document.querySelector(`[data-pd="${CSS.escape(d.id)}"]`); if (c && !pdRM()) { c.classList.remove('pd-settle'); void c.offsetWidth; c.classList.add('pd-settle'); setTimeout(() => c.classList.remove('pd-settle'), 600); } });
+    }
+  }, dur + 16);
 }
 
 // ── drag and drop ──────────────────────────────────────────────────────────
-function calDragStart(e, id) { CAL.dragId = id; try { e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = 'move'; } catch (_) {} const el = e.target.closest('.cal-card'); if (el) el.classList.add('dragging'); }
+function calDragStart(e, id) { CAL.dragId = id; CAL.dragAt = Date.now(); try { e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = 'move'; } catch (_) {} const el = e.target.closest('.cal-card'); if (el) el.classList.add('dragging'); }
 function calDragEnd(e) { const el = e.target.closest('.cal-card'); if (el) el.classList.remove('dragging'); document.querySelectorAll('.cal-col.over,.cal-day.over').forEach(x => x.classList.remove('over')); }
 function calDragOver(e) { e.preventDefault(); try { e.dataTransfer.dropEffect = 'move'; } catch (_) {} const z = e.currentTarget; if (!z.classList.contains('over')) { document.querySelectorAll('.cal-col.over,.cal-day.over').forEach(x => x.classList.remove('over')); z.classList.add('over'); } }
 function calDragLeave(e) { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove('over'); }
@@ -415,10 +703,10 @@ function calPaintClient() {
     const meters = Object.keys(expect).map(k => { const n = allM.filter(d => calTypeKey(d) === k).length, e = expect[k];
       return `<span class="${n === e ? 'ok' : n < e ? 'short' : 'over'}">${esc(calKindLabel(k, e))} ${n} of ${e}${n < e ? ` · ${e - n} short` : n > e ? ` · ${n - e} over` : ''}</span>`; }).join('');
     const before = allM.length === 0 && items.some(d => (d.month_offset || 1) === m && d.state === 'skipped');
-    cols.push(`<div class="cal-col${nowM === m ? ' now' : nowM && m < nowM ? ' past' : ''}" ondragover="calDragOver(event)" ondragleave="calDragLeave(event)" ondrop="calDropMonth(event,${m})">
+    cols.push(`<div class="cal-col${nowM === m ? ' now' : nowM && m < nowM ? ' past' : ''}" data-pd-drop="month:${m}" ondragover="calDragOver(event)" ondragleave="calDragLeave(event)" ondrop="calDropMonth(event,${m})">
       <h4>Month ${m}${nowM === m ? '<span class="now">Now</span>' : ''}</h4><div class="rng">${w ? `${esc(new Date(w.start).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }))} to ${esc(new Date(w.end).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }))}` : ''}${before ? ' · before us, not counted' : ''}</div>
       ${meters ? `<div class="cal-meters">${meters}</div>` : ''}
-      ${list.map(d => calCard(d, { nowMonth: nowM })).join('') || '<div class="cal-empty">Drop a tactic here</div>'}</div>`);
+      ${calChips(list).join('') || '<div class="cal-empty">Drop a tactic here</div>'}</div>`);
   }
   el.innerHTML = `<div class="cal">${bar}${calShelfHtml(items, expect, nowM, span)}<div class="cal-months" id="cal-months">${cols.join('')}</div>
     <div class="cal-hint" style="font-size:12.5px;color:var(--s-mut)"><i class="fa-regular fa-hand"></i> Drag a card to another month, or use Move to… on the card. Pieces already scheduled on a connected site move there too. Live items are locked.</div></div>`;
@@ -443,8 +731,8 @@ function calGridHtml(items, multi, nowM) {
       <button class="cal-btn" onclick="CAL.month=null;calRerender()">Today</button></div>
     <div class="cal-grid">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(x => `<div class="cal-dow">${x}</div>`).join('')}
     ${days.map(ms => { const k = keyOf(ms), dd = new Date(ms); const list = (byDay[k] || []);
-      return `<div class="cal-day${dd.getUTCMonth() !== mo ? ' other' : ''}${k === todayKey ? ' today' : ''}" ondragover="calDragOver(event)" ondragleave="calDragLeave(event)" ondrop="calDropDay(event,${ms})">
-        <div class="dn"><span><i class="wd">${dd.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })}, ${dd.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })} </i>${dd.getUTCDate()}</span>${list.length > 3 ? `<span>${list.length}</span>` : ''}</div>${(multi && list.length > 3 && !(CAL.dayOpen || {})[k] ? list.slice(0, 3) : list).map(d => calCard(d, { client: name(d.client_id) })).join('')}${multi && list.length > 3 ? `<button class="cal-more" onclick="CAL.dayOpen=CAL.dayOpen||{};CAL.dayOpen['${k}']=!CAL.dayOpen['${k}'];calRerender()">${(CAL.dayOpen || {})[k] ? 'Show fewer' : `+${list.length - 3} more`}</button>` : ''}</div>`; }).join('')}</div>
+      return `<div class="cal-day${dd.getUTCMonth() !== mo ? ' other' : ''}${k === todayKey ? ' today' : ''}" data-pd-drop="day:${ms}" ondragover="calDragOver(event)" ondragleave="calDragLeave(event)" ondrop="calDropDay(event,${ms})">
+        <div class="dn"><span><i class="wd">${dd.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })}, ${dd.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })} </i>${dd.getUTCDate()}</span>${list.length > 3 ? `<span>${list.length}</span>` : ''}</div>${(ch => (ch.length > 3 && !(CAL.dayOpen || {})[k] ? ch.slice(0, 3) : ch).join('') + (ch.length > 3 ? `<button class="cal-more" onclick="CAL.dayOpen=CAL.dayOpen||{};CAL.dayOpen['${k}']=!CAL.dayOpen['${k}'];calRerender()">${(CAL.dayOpen || {})[k] ? 'Show fewer' : `+${ch.length - 3} more`}</button>` : ''))(calChips(list, { client: multi ? name : null }))}</div>`; }).join('')}</div>
     ${undated.length ? `<div class="cal-tray"><h5>No date yet${nowM ? ' this month' : ''} · drag onto a day</h5><div class="row">${undated.slice(0, 30).map(d => calCard(d, { client: name(d.client_id) })).join('')}</div></div>` : ''}`;
 }
 function calShiftMonth(n) { const b = CAL.month || new Date(); CAL.month = new Date(b.getFullYear(), b.getMonth() + n, 1); if (CAL.ctx && CAL.ctx.kind === 'all') calRenderAll(); else calRerender(); }
@@ -488,8 +776,8 @@ function calWeekHtml(items, nameOf) {
   const today = new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' }) + 'T12:00:00Z').getTime();
   const days = Array.from({ length: 7 }, (_, i) => today + i * CAL_DAY);
   return `<div class="cal"><div class="cal-week">${days.map((ms, i) => { const k = keyOf(ms); const list = items.filter(d => d.due_at && keyOf(Date.parse(d.due_at)) === k);
-    return `<div class="cal-day${i === 0 ? ' today' : ''}" ondragover="calDragOver(event)" ondragleave="calDragLeave(event)" ondrop="calDropDay(event,${ms})"><div class="dn"><span>${esc(new Date(ms).toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', timeZone: 'UTC' }))}</span>${list.length ? `<span>${list.length}</span>` : ''}</div>
-      ${(list.length > 4 && !(CAL.dayOpen || {})['w' + k] ? list.slice(0, 4) : list).map(d => calCard(d, { client: nameOf(d.client_id) })).join('')}${list.length > 4 ? `<button class="cal-more" onclick="CAL.dayOpen=CAL.dayOpen||{};CAL.dayOpen['w${k}']=!CAL.dayOpen['w${k}'];(CAL.ctx&&CAL.ctx.kind==='week'&&typeof renderHome==='function')?renderHome():calRerender()">${(CAL.dayOpen || {})['w' + k] ? 'Show fewer' : `+${list.length - 4} more`}</button>` : ''}</div>`; }).join('')}</div></div>`;
+    return `<div class="cal-day${i === 0 ? ' today' : ''}" data-pd-drop="day:${ms}" ondragover="calDragOver(event)" ondragleave="calDragLeave(event)" ondrop="calDropDay(event,${ms})"><div class="dn"><span>${esc(new Date(ms).toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', timeZone: 'UTC' }))}</span>${list.length ? `<span>${list.length}</span>` : ''}</div>
+      ${(ch => (ch.length > 4 && !(CAL.dayOpen || {})['w' + k] ? ch.slice(0, 4) : ch).join('') + (ch.length > 4 ? `<button class="cal-more" onclick="CAL.dayOpen=CAL.dayOpen||{};CAL.dayOpen['w${k}']=!CAL.dayOpen['w${k}'];(CAL.ctx&&CAL.ctx.kind==='week'&&typeof renderHome==='function')?renderHome():calRerender()">${(CAL.dayOpen || {})['w' + k] ? 'Show fewer' : `+${ch.length - 4} more`}</button>` : ''))(calChips(list, { client: nameOf }))}</div>`; }).join('')}</div></div>`;
 }
 
 // ── V5.68.0: the "not yet scheduled" tray, Add a tactic, change type ───────

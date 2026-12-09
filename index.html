@@ -1062,7 +1062,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.79.0</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.80.0</div>
   </div>
   </div>
 </div>
@@ -1159,7 +1159,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.79.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.80.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1207,7 +1207,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.79.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.80.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1376,7 +1376,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.79.0 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.80.0 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1394,7 +1394,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.79.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.80.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1469,7 +1469,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.79.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.80.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -2245,7 +2245,7 @@ async function replanCampaign(c){
   const span=horizonOf(c), cur=cycleOf(c);
   // 'skipped' rows normally live in the past (mid-campaign imports); one at or
   // past the current month means the campaign month moved earlier — re-fund it.
-  const replannable=d=>(d.state==='planned'||d.state==='skipped') && !d.topic_id && !d.extra && (d.month_offset||1)>=cur;   // extras (V5.79.0) are never re-planned away
+  const replannable=d=>(d.state==='planned'||d.state==='skipped') && !d.topic_id && !d.extra && (d.month_offset||1)>=cur;   // extras (V5.80.0) are never re-planned away
   const keep=all.filter(d=>!replannable(d)), drop=all.filter(replannable);
   if(drop.length){
     const {error}=await sb.from('deliverables').delete().in('id',drop.map(d=>d.id));
@@ -5113,7 +5113,7 @@ async function openDeep(){
     await openGroup(c.partner_group_id);
     await openClient(c.id);
     clean();
-    const tab={setup:1,access:1,reputation:1,audit:2,calendar:2,plan:3,content:3,fixes:4,report:5}[d.go]||1;
+    const tab={setup:1,access:1,reputation:1,audit:2,calendar:2,plan:3,content:3,fixes:4,publish:4,report:5,all:'all'}[d.go]||1;
     showPTab(tab);
     // V5.54.0: the handoff email opens the guided setup; a question opens the intake
     if(d.go==='guide'&&typeof openGuide==='function'){ setTimeout(()=>openGuide(),300); return; }
@@ -6428,7 +6428,7 @@ async function generatePackage(){
       const n=data.counts||{content_topics:(PK&&PK.topics?PK.topics.length:0)};
       const fixIds = Array.isArray(data.fix_ids) ? data.fix_ids : [];
       showToast(`Audit complete — ${n.competitors||0} competitors · ${n.opportunities||0} opportunities · ${n.findings||0} findings · ${fixIds.length} fixes · ${n.content_topics||0} content pieces`, false, true);
-      // Fixes are written automatically; content topics wait for approval (V5.79.0). Kick off the fix
+      // Fixes are written automatically; content topics wait for approval (V5.80.0). Kick off the fix
       // artifacts in parallel so the package opens fully drafted. Then build the
       // client progress report. Each step is non-blocking on the others' results.
       // Auto-fill any contracted content slots the audit couldn't fund from
@@ -6436,7 +6436,7 @@ async function generatePackage(){
       const autoAdded = await autoFillTopics();
       if(activeClient!==c) return;
       const tasks = [];
-      // V5.79.0: new topics wait for a person to approve them (Write content →
+      // V5.80.0: new topics wait for a person to approve them (Write content →
       // Topics to approve); nothing is written until then.
       if((n.content_topics||0)+autoAdded > 0) setTimeout(()=>showToast(`${(n.content_topics||0)+autoAdded} new topic${((n.content_topics||0)+autoAdded)===1?' is':'s are'} waiting for approval on Write content`, false, true), 2500);
       // v1.8.1+: run-audit dispatches fix-writing server-side; we just watch
@@ -8103,17 +8103,18 @@ async function init(){
 init();
 
 </script>
-<script src="assets/setup-coach.js?v=5.79.0"></script>
-<script src="assets/setup-flow.js?v=5.79.0"></script>
-<script src="assets/calendar.js?v=5.79.0"></script>
-<script src="assets/client-shell.js?v=5.79.0"></script>
-<script src="assets/content-studio.js?v=5.79.0"></script>
-<script src="assets/publish.js?v=5.79.0"></script>
-<script src="assets/dashboards.js?v=5.79.0"></script>
-<script src="assets/report-renew.js?v=5.79.0"></script>
-<script src="assets/topbar.js?v=5.79.0"></script>
-<script src="assets/shell.js?v=5.79.0"></script>
-<script src="assets/admin-pages.js?v=5.79.0"></script>
-<script src="assets/forms.js?v=5.79.0"></script>
+<script src="assets/setup-coach.js?v=5.80.0"></script>
+<script src="assets/setup-flow.js?v=5.80.0"></script>
+<script src="assets/calendar.js?v=5.80.0"></script>
+<script src="assets/client-shell.js?v=5.80.0"></script>
+<script src="assets/content-studio.js?v=5.80.0"></script>
+<script src="assets/publish.js?v=5.80.0"></script>
+<script src="assets/dashboards.js?v=5.80.0"></script>
+<script src="assets/report-renew.js?v=5.80.0"></script>
+<script src="assets/topbar.js?v=5.80.0"></script>
+<script src="assets/shell.js?v=5.80.0"></script>
+<script src="assets/admin-pages.js?v=5.80.0"></script>
+<script src="assets/forms.js?v=5.80.0"></script>
+<script src="assets/links.js?v=5.80.0"></script>
 </body>
 </html>
