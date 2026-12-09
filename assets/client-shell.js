@@ -231,8 +231,12 @@ function csStyles() {
   #su2-basics-card .ifield input{border:1px solid var(--s-border);background:var(--s-card);color:var(--s-ink)}
   .su2-contract{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}
   .su2-contract div{background:var(--s-sunk);border-radius:14px;padding:10px 12px} .su2-contract b{display:block;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--s-mut)} .su2-contract span{font-size:14px;font-weight:700;color:var(--s-head)}
+  .su2-site a.su2-link{display:inline-flex;gap:6px;align-items:center;font-size:13px;font-weight:700;color:var(--s-blue-text);text-decoration:none} .su2-site a.su2-link:hover{text-decoration:underline}
+  .su2-bar .pg>span{white-space:nowrap}
+  body:not(.sh-off) #su2-basics-card .tsel{border-color:var(--s-border);border-radius:14px}
+  @media (max-width:640px){.su2-bar{flex-wrap:wrap;gap:10px;padding:12px 14px;margin:10px 0 0}.su2-bar .pg{flex:1 1 100%;flex-wrap:wrap;gap:8px 12px}.su2-bar .pg div{flex:1 1 120px}.su2-bar .pg small{flex:1 1 100%;font-size:12px;line-height:1.4}.su2-bar .cs-next{flex:1 1 100%;justify-content:center;padding:11px 16px;font-size:14px}.cs-head .t{min-width:0}.cs-head h1{font-size:26px}.su2-site{gap:12px}.su2-site .big{width:40px;height:40px;font-size:17px}#su2-basics-card .intake div[style*="grid-template-columns"]{grid-template-columns:minmax(0,1fr)!important}#su2-basics-card .tiers{flex-wrap:wrap}.su2-card{padding:16px}}
   @keyframes csIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
-  @media (max-width:1000px){.su2{grid-template-columns:1fr}.su2-nav{position:static;display:flex;overflow-x:auto;gap:4px}.su2-nav h5{display:none}.su2-nav button{white-space:nowrap;width:auto}.su2-contract{grid-template-columns:1fr 1fr}.su2-rows li{grid-template-columns:36px 1fr}.su2-rows .acts{grid-column:2;justify-content:flex-start}}
+  @media (max-width:1000px){.su2{grid-template-columns:minmax(0,1fr)}.su2-nav{position:static;display:flex;overflow-x:auto;gap:4px}.su2-nav h5{display:none}.su2-nav button{white-space:nowrap;width:auto}.su2-contract{grid-template-columns:1fr 1fr}.su2-rows li{grid-template-columns:36px 1fr}.su2-rows .acts{grid-column:2;justify-content:flex-start}}
   `;
   document.head.appendChild(s);
 }
@@ -351,7 +355,7 @@ function csPaintSetup(s) {
     const its = items.filter(i => map.includes(i.key)); return its.every(i => i.state === 'ok') ? 'ok' : its.some(i => i.state === 'bad') ? 'bad' : 'wait'; };
   const nav = document.getElementById('su2-nav');
   if (nav) nav.innerHTML = `<h5>Setup</h5>${[['basics', 'Basics'], ['site', 'Website'], ['conn', 'Connections'], ['facts', 'Business facts'], ['aims', 'Searches to win']].map(([k, l]) => { const st = secState(k);
-    return `<button onclick="csScrollTo('su2-${k}')"><span class="tk ${st}">${st === 'ok' ? '<i class="fa-solid fa-check"></i>' : st === 'bad' ? '!' : '…'}</span>${l}</button>`; }).join('')}`;
+    return `<button onclick="csScrollTo('su2-${k}')"><span class="tk ${st}">${st === 'ok' ? '<i class="fa-solid fa-check"></i>' : st === 'bad' ? '!' : '<i class="fa-solid fa-ellipsis"></i>'}</span>${l}</button>`; }).join('')}`;
   // basics: contract facts
   const bc = document.getElementById('su2-basics-card');
   if (bc) {
@@ -360,9 +364,9 @@ function csPaintSetup(s) {
     const len = typeof contractLengthOf === 'function' ? contractLengthOf(c) : null;
     const m = c.engagement_start_date && typeof calMonthOf === 'function' ? calMonthOf(c.engagement_start_date, Date.now()) : null;
     cf.innerHTML = `<div class="su2-contract"><div><b>Plan</b><span>${esc(typeof planLabel === 'function' ? planLabel(c.tier) : c.tier || '')}${(c.addons || []).length ? ' + ' + esc(c.addons.join(', ')) : ''}</span></div>
-      <div><b>Contract</b><span>${c.contract_is_evergreen ? 'Evergreen' : len ? len + ' months' : '—'}</span></div>
-      <div><b>Started</b><span>${c.engagement_start_date ? esc(csDate(c.engagement_start_date + 'T12:00:00Z')) : '—'}${m ? ` · month ${m}` : ''}</span></div>
-      <div><b>Ends</b><span>${c.contract_is_evergreen ? '—' : c.contract_end_date ? esc(csDate(c.contract_end_date + 'T12:00:00Z')) : '—'}</span></div></div>
+      <div><b>Contract</b><span>${c.contract_is_evergreen ? 'Evergreen' : len ? len + ' months' : 'Not set'}</span></div>
+      <div><b>Started</b><span>${c.engagement_start_date ? esc(csDate(c.engagement_start_date + 'T12:00:00Z')) : 'Not set'}${m ? ` · month ${m}` : ''}</span></div>
+      <div><b>Ends</b><span>${c.contract_is_evergreen ? 'No end date' : c.contract_end_date ? esc(csDate(c.contract_end_date + 'T12:00:00Z')) : 'Not set'}</span></div></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px"><button class="su2-btn ghost sm" onclick="openEditModal('${esc(c.id)}')"><i class="fa-solid fa-pen"></i> Change contract or plan</button><button class="su2-btn ghost sm" onclick="openIntakeWizard()"><i class="fa-solid fa-headset"></i> Client intake</button></div>`;
   }
   // website connection card
@@ -377,7 +381,7 @@ function csPaintSetup(s) {
     const reqs = items.filter(i => i.required), reqOk = reqs.every(i => i.state === 'ok' || (i.key === 'site' && i.decided));
     const waitingN = counted.filter(i => i.state !== 'ok').length;
     const built = PK && PK.audit;
-    bar.innerHTML = `<div class="pg">Setup ${done} of ${counted.length} done<div><i style="width:${Math.round(100 * done / counted.length)}%"></i></div>${!reqOk ? `<small>Needed first: ${esc(reqs.filter(i => !(i.state === 'ok' || (i.key === 'site' && i.decided))).map(i => i.label.toLowerCase()).join(', '))}</small>` : ''}</div>
+    bar.innerHTML = `<div class="pg"><span>Setup ${done} of ${counted.length} done</span><div><i style="width:${Math.round(100 * done / counted.length)}%"></i></div>${!reqOk ? `<small>Needed first: ${esc(reqs.filter(i => !(i.state === 'ok' || (i.key === 'site' && i.decided))).map(i => i.label.toLowerCase()).join(', '))}</small>` : ''}</div>
       <button class="cs-next" ${reqOk || built ? '' : 'disabled style="opacity:.5;cursor:not-allowed"'} onclick="csBuild()">${built ? 'Rebuild the plan' : waitingN ? `Build the plan anyway <small style="opacity:.85">(${waitingN} waiting)</small>` : 'Build the plan'} <i class="fa-solid fa-arrow-right"></i></button>`;
   }
 }
@@ -386,7 +390,7 @@ function csSiteCard(c) {
   const facts = wp && wp.connected ? `<div class="su2-facts"><span>Platform <b>WordPress</b></span><span>Connector <b>${esc(wp.version || '?')}</b></span>${wp.seo_plugin ? `<span>SEO plugin <b>${esc(wp.seo_plugin)}</b></span>` : ''}<span>Checked <b>${esc(csDate(wp.at))}</b></span></div>` : plat ? `<div class="su2-facts"><span>Platform <b>${esc(csPlatName(plat))}</b> (from the intake)</span></div>` : '';
   const platSel = `<select class="su2-btn ghost sm" style="appearance:auto" onchange="csSetPlatform(this.value)"><option value="">${plat ? 'Change platform…' : 'What is it built on?'}</option>${['wordpress', 'squarespace', 'wix', 'shopify', 'fourge', 'other'].map(p => `<option value="${p}">${csPlatName(p)}</option>`).join('')}</select>`;
   if (!wp && c.wp_api_key) return `<div class="su2-site todo"><span class="big"><i class="fa-solid fa-circle-notch fa-spin"></i></span><div><h4>Checking ${esc(host)}…</h4><p>Asking the site's connector if it's there and up to date.</p></div></div>`;
-  if (wp && wp.connected && !csOlder(wp.version, CS_LATEST_CONNECTOR)) return `<div class="su2-site ok"><span class="big"><i class="fa-solid fa-circle-check"></i></span><div style="flex:1"><h4>Connected</h4><p>We can publish, schedule and apply fixes on ${esc(host)}. Moving dates on the calendar updates the site too.</p><a href="#" onclick="event.preventDefault();csRecheck()">Test the connection again</a>${facts}</div></div>`;
+  if (wp && wp.connected && !csOlder(wp.version, CS_LATEST_CONNECTOR)) return `<div class="su2-site ok"><span class="big"><i class="fa-solid fa-circle-check"></i></span><div style="flex:1"><h4>Connected</h4><p>We can publish, schedule and apply fixes on ${esc(host)}. Moving dates on the calendar updates the site too.</p><a href="#" class="su2-link" onclick="event.preventDefault();csRecheck()"><i class="fa-solid fa-rotate"></i> Test the connection again</a>${facts}</div></div>`;
   if (wp && wp.connected) return `<div class="su2-site wait"><span class="big"><i class="fa-solid fa-arrows-rotate"></i></span><div style="flex:1"><h4>Connector is out of date (${esc(wp.version || '?')})</h4><p>Publishing still works. On our servers it updates itself through Fortified 44i (latest is ${CS_LATEST_CONNECTOR}). If it's still old tomorrow, tell Scott.</p><button class="su2-btn ghost sm" onclick="csRecheck()"><i class="fa-solid fa-rotate"></i> Check again</button>${facts}</div></div>`;
   if (plat && plat !== 'wordpress') return `<div class="su2-site manual"><span class="big"><i class="fa-solid fa-hand"></i></span><div style="flex:1"><h4>Built on ${esc(csPlatName(plat))}: manual hand-off</h4><p>You get copy-ready text and a reminder for each piece instead of one-click publishing. Dates on the calendar still move the reminders.</p>${platSel}${facts}</div></div>`;
   const r = conn.site && conn.site.requested_at ? conn.site : null;

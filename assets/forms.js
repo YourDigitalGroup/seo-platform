@@ -19,7 +19,7 @@ function mfStyles() {
   if (document.getElementById('mf-css')) return;
   const s = document.createElement('style'); s.id = 'mf-css';
   s.textContent = `
-  body:not(.sh-off) #modal{justify-content:flex-end;align-items:stretch;background:rgba(15,27,40,.38)}
+  body:not(.sh-off) #modal{justify-content:flex-end;align-items:stretch;background:rgba(15,27,40,.38);z-index:80}
   body:not(.sh-off) #modal .modal{max-width:none;width:min(640px,100vw);height:100vh;max-height:100vh;border-radius:28px 0 0 28px;padding:0;display:flex;flex-direction:column;overflow:hidden;transform:translateX(40px);font-family:'Manrope',system-ui,sans-serif}
   body:not(.sh-off) #modal.open .modal{transform:none}
   #modal .mf-head{padding:28px 32px 18px;border-bottom:1px solid var(--s-border)}
@@ -50,13 +50,13 @@ function mfStyles() {
   #modal .mfoot{display:flex;gap:10px;justify-content:flex-end;padding:16px 32px;border-top:1px solid var(--s-border);background:var(--s-card);margin:0}
   #modal .mbtn{border:0;border-radius:999px;padding:12px 22px;font:inherit;font-weight:700;font-size:14.5px;background:var(--s-sunk);color:var(--s-ink);cursor:pointer}
   #modal .mbtn.primary{background:#629AD0;color:#fff} #modal .mbtn.primary:hover{background:#4F88BF}
-  @media (max-width:640px){#modal .mf-plans{grid-template-columns:1fr}#modal .mrow{grid-template-columns:1fr}body:not(.sh-off) #modal .modal{border-radius:0}#modal .mf-head,#modal .mf-body,#modal .mfoot{padding-left:18px;padding-right:18px}}
+  @media (max-width:640px){body:not(.sh-off) #modal .modal{height:100dvh;max-height:100dvh}#modal .mfoot{padding-bottom:calc(16px + env(safe-area-inset-bottom))}#modal .mfoot .mbtn{flex:1}#modal .mf-plans{grid-template-columns:1fr}#modal .mrow{grid-template-columns:1fr}body:not(.sh-off) #modal .modal{border-radius:0}#modal .mf-head,#modal .mf-body,#modal .mfoot{padding-left:18px;padding-right:18px}}
   /* partner client cards */
   body:not(.sh-off) #client-rows.dh-accts{display:grid}
   .mf-cc .foot{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--s-border);font-size:12.5px;color:var(--s-mut)}
   .mf-cc .av{width:24px;height:24px;border-radius:99px;background:var(--s-tint-blue);color:var(--s-blue-text);display:inline-flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:800}
   .mf-cc .cn{display:inline-flex;gap:4px} .mf-cc .cn i{height:22px;padding:0 7px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:800;font-style:normal;background:var(--s-sunk);color:var(--s-faint)} .mf-cc .cn i.on{background:var(--s-tint-green);color:var(--s-green-text)}
-  .mf-cc .acts{margin-left:auto;display:flex;gap:6px} .mf-cc .acts button{border:0;border-radius:999px;padding:5px 11px;font:inherit;font-size:12px;font-weight:700;background:var(--s-sunk);color:var(--s-ink);cursor:pointer} .mf-cc .acts button:hover{background:var(--s-tint-blue);color:var(--s-blue-text)} .mf-cc .acts button.has{color:var(--s-blue-text)}
+  .mf-cc .acts{margin-left:auto;display:flex;gap:6px} .mf-cc .acts button i{margin-right:4px} .mf-cc .acts button{border:0;border-radius:999px;padding:5px 11px;font:inherit;font-size:12px;font-weight:700;background:var(--s-sunk);color:var(--s-ink);cursor:pointer} .mf-cc .acts button:hover{background:var(--s-tint-blue);color:var(--s-blue-text)} .mf-cc .acts button.has{color:var(--s-blue-text)}
   `;
   document.head.appendChild(s);
 }
@@ -115,6 +115,8 @@ function mfPaint() {
   const sd = document.getElementById('m-startdate'), ed = document.getElementById('m-enddate'), d = document.getElementById('mf-dates');
   if (d) d.open = !!((sd && sd.value) || (ed && ed.value));
   const title = document.getElementById('modal-title'); if (title) title.textContent = title.textContent.replace(/\.$/, '');
+  // the intro line joins two sentences with a dash; split it into two
+  const grp = document.getElementById('modal-grp'); if (grp && / — /.test(grp.innerHTML)) grp.innerHTML = grp.innerHTML.replace(/ — (\w)/, (_, c) => '. ' + c.toUpperCase());
 }
 
 // ── partner client cards ───────────────────────────────────────────────────

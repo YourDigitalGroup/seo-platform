@@ -45,7 +45,9 @@ function apStyles() {
   body:not(.sh-off) .gstat .gv{font-size:22px} body:not(.sh-off) .gstat .gl{font-size:11px;letter-spacing:.08em;margin-top:3px}
   body:not(.sh-off) .gcard .gbody{padding-bottom:52px} body:not(.sh-off) .ginactive{position:absolute;top:auto;bottom:20px;left:26px;right:auto;font-size:10px;padding:4px 10px;letter-spacing:.06em}
   body:not(.sh-off) .gcard .gstats{align-items:flex-end}
-  .ap-head{margin:0 0 30px} .ap-chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}
+  .ap-head{margin:0 0 30px} body:not(.sh-off) #ap-groups-head{margin:0 0 22px}
+  body:not(.sh-off) .gcard .ginactive{background:var(--s-sunk);color:var(--s-mut);border-radius:999px}
+  body:not(.sh-off) .gpeople .ap-none,body:not(.sh-off) #gh-meta .ap-none{color:var(--s-mut);font-style:normal} .ap-chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}
   .ap-chip{display:inline-flex;gap:8px;align-items:center;border-radius:999px;padding:7px 14px;background:var(--s-card);border:1px solid var(--s-border);font-size:13.5px;color:var(--s-ink)} .ap-chip b{font-weight:800;color:var(--s-head)}
   .ap-chip i{color:#629AD0} .ap-chip.warn i{color:#B7791F}
   /* ── one partner ── */
@@ -68,10 +70,12 @@ function apStyles() {
   body:not(.sh-off) #v-team .widget-h .wmeta{font-size:13.5px;color:var(--s-mut);margin-top:6px;max-width:760px;line-height:1.5}
   body:not(.sh-off) #v-team .widget-h .add-btn{border-radius:999px}
   body:not(.sh-off) #v-team .team-tbl{font-size:14px} body:not(.sh-off) #v-team .team-tbl th{padding:12px 14px;font-size:11px} body:not(.sh-off) #v-team .team-tbl td{padding:14px}
+  body:not(.sh-off) #v-team select,body:not(.sh-off) #v-team input[type=text],body:not(.sh-off) #v-team input[type=email],body:not(.sh-off) #v-team input[type=number],body:not(.sh-off) #v-team input[type=password]{border:1.5px solid var(--s-border);border-radius:12px;background-color:var(--s-card);color:var(--s-ink);font-family:inherit;font-size:14px;padding:9px 12px;box-sizing:border-box}
+  body:not(.sh-off) #v-team select:focus,body:not(.sh-off) #v-team input:focus{outline:none;border-color:#629AD0;box-shadow:0 0 0 3px rgba(98,154,208,.18)}
   body:not(.sh-off) #v-team .team-tbl select{border-radius:999px;padding:7px 12px}
   .ap-tabs{display:flex;gap:6px;flex-wrap:wrap;background:var(--s-card);border:1px solid var(--s-border);border-radius:999px;padding:5px;width:max-content;max-width:100%;margin:0 0 14px}
   .ap-tabs button{border:0;background:none;border-radius:999px;padding:10px 18px;font:inherit;font-size:14px;font-weight:700;color:var(--s-mut);cursor:pointer;display:inline-flex;gap:8px;align-items:center}
-  .ap-tabs button.on{background:#2C4863;color:#fff} .ap-tabs button:hover:not(.on){background:var(--s-sunk);color:var(--s-ink)}
+  .ap-tabs button.on{background:#2C4863;color:#fff} body[data-theme=dark]:not(.sh-off) .ap-tabs button.on,body[data-theme=dark]:not(.sh-off) #v-group .ttab.active,body[data-theme=dark]:not(.sh-off) #v-rep .rep-f.on{background:#629AD0;border-color:#629AD0;color:#fff} .ap-tabs button:hover:not(.on){background:var(--s-sunk);color:var(--s-ink)}
   .ap-lead{font-size:15px;color:var(--s-mut);margin:0 0 26px;max-width:760px}
   .ap-panel{display:none} .ap-panel.on{display:block;animation:dhUp .3s both}
   #ap-add-wrap{display:none} #ap-add-wrap.on{display:block}
@@ -93,6 +97,7 @@ function apStyles() {
   .ap-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 16px}
   @media (max-width:1100px){.ap-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}} @media (max-width:640px){.ap-kpis{grid-template-columns:1fr 1fr}}
   @media (max-width:900px){body:not(.sh-off) #v-group .ghero{flex-wrap:wrap} body:not(.sh-off) #v-group .ghero h1{font-size:30px} .ap-tabs{width:auto}}
+  @media (max-width:640px){.ap-tabs{display:grid;grid-template-columns:1fr 1fr;border-radius:22px} .ap-tabs button{justify-content:center;padding:10px 12px}}
   `;
   document.head.appendChild(s);
 }
@@ -114,6 +119,12 @@ function apGroupHead() {
   const v = document.getElementById('v-group'); if (!v || typeof activeGroup === 'undefined' || !activeGroup) return;
   const hero = v.querySelector('.ghero'); if (!hero) return;
   const name = document.getElementById('gh-name'); if (name) name.textContent = activeGroup.name;
+  // "— · social media strategist" reads as broken: say plainly who's missing
+  const meta = document.getElementById('gh-meta');
+  if (meta) meta.querySelectorAll('b').forEach(b => { if (b.textContent.trim() !== '—') return; const t = b.nextSibling; const m = t && t.nodeType === 3 && t.textContent.match(/^\s*·\s*([^·]+?)\s*(·|$)/); if (!m) return; const s = document.createElement('span'); s.className = 'ap-none'; s.textContent = 'No ' + m[1].trim() + ' yet'; t.textContent = t.textContent.slice(m[0].length - m[2].length); b.replaceWith(s); });
+}
+function apGroupCards() {
+  document.querySelectorAll('#v-groups .gpeople').forEach(el => { const m = el.textContent.trim().match(/^—\s*·\s*(.+)$/); if (m) el.innerHTML = `<span class="ap-none">No ${m[1] === 'AM' ? 'account manager' : m[1].toLowerCase()} yet</span>`; });
 }
 
 // ── team & access ──────────────────────────────────────────────────────────
@@ -178,7 +189,7 @@ function apRepHead() {
   const bad = c => (!c.latest && !(c.li && c.li.latest)) || (REP.google_key_set && c.last_error) || (c.li && c.li.last_error);
   const nNew = all.reduce((a, c) => a + (c.new_reviews_7d || 0), 0), nLow = all.filter(c => c.low_reviews_7d > 0).length, nBad = all.filter(bad).length;
   const missing = [!REP.google_key_set && 'Google Places', !REP.local_incite_key_set && 'Local Incite'].filter(Boolean);
-  document.getElementById('ap-rep-warn').innerHTML = missing.length ? `<div class="ap-warn"><i class="fa-solid fa-triangle-exclamation"></i> No ${missing.join(' or ')} key yet. Add it in Team &amp; access → Keys.</div>` : '';
+  document.getElementById('ap-rep-warn').innerHTML = missing.length ? `<div class="ap-warn"><i class="fa-solid fa-triangle-exclamation"></i> No ${missing.join(' or ')} key yet. Add it in Team &amp; access, under Keys.</div>` : '';
   const k = (n, l, f, cls) => `<button class="ap-kpi ${cls || ''}${f && REP_FILTER.only === f ? ' on' : ''}" ${f ? `onclick="REP_FILTER.only=REP_FILTER.only==='${f}'?'all':'${f}';renderReputation()"` : 'style="cursor:default"'}><b>${n}</b><span>${l}</span></button>`;
   document.getElementById('ap-rep-kpis').innerHTML = k(`${checked.length}<small style="font-size:16px;color:var(--s-mut);font-weight:700"> / ${all.length}</small>`, 'clients tracked', 'all')
     + k(avg != null ? `${avg.toFixed(2)}<span class="st"><i class="fa-solid fa-star"></i></span>` : '—', 'average rating', '')
@@ -192,7 +203,7 @@ function apRepHead() {
   if (window.SEOP_CLASSIC) return;
   apStyles();
   if (typeof renderStrip === 'function') { const _apStrip = renderStrip; renderStrip = async function () { const r = await _apStrip.apply(this, arguments); try { apGroupsHead(); } catch (e) { console.warn('groups head', e); } return r; }; }
-  if (typeof renderGroups === 'function') { const _apGroups = renderGroups; renderGroups = function () { const r = _apGroups.apply(this, arguments); try { apGroupsHead(); } catch (_) {} return r; }; }
+  if (typeof renderGroups === 'function') { const _apGroups = renderGroups; renderGroups = function () { const r = _apGroups.apply(this, arguments); try { apGroupsHead(); apGroupCards(); } catch (_) {} return r; }; }
   if (typeof renderGroupHeader === 'function') { const _apGH = renderGroupHeader; renderGroupHeader = function () { const r = _apGH.apply(this, arguments); try { apGroupHead(); } catch (_) {} return r; }; }
   if (typeof teamCreate === 'function') { const _apCreate = teamCreate; teamCreate = async function () { const r = await _apCreate.apply(this, arguments); const w = document.getElementById('ap-add-wrap'); const n = document.getElementById('tu-name'); if (w && n && !n.value) w.classList.remove('on'); return r; }; }
   if (typeof renderReputation === 'function') { const _apRep = renderReputation; renderReputation = function () { const r = _apRep.apply(this, arguments); try { apRepHead(); } catch (e) { console.warn('rep head', e); } return r; }; }
