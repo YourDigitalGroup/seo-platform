@@ -1,0 +1,496 @@
+// ════════════════════════════════════════════════════════════
+//  HOME DASHBOARDS (console V5.61.0)
+//  What each person sees when they sign in, by team (profiles.team, else
+//  their role):
+//    digital  Digital strategists (Bronson, Carol Lein, Kolton): this
+//             month's reports, checked for mismatched or missing data before
+//             they go out, plus who has what across every client.
+//    seo      SEO strategists (Levi, Haley, Sydney): their clients, what's
+//             overdue, due today and this week, and what needs attention.
+//    am       Account managers (Carol, Peggy, Shania): their accounts, with a
+//             deep account view (done, doing, next, activity).
+//    admin    Super admins: everything, a switcher for every dashboard, and
+//             "view as" any person (the whole console as they see it).
+//  Data: one call to seop_dashboard() (a summary row per active client) plus
+//  small detail queries. Loaded after the main console script and uses its
+//  globals (sb, me, USERS, esc, showToast, navigate, openDeep…).
+// ════════════════════════════════════════════════════════════
+const DASH = { rows: null, loadedAt: 0, team: null, tab: 'check', filter: 'attn', q: '', drawer: null };
+const DASH_TEAMS = { admin: 'Super Admin', digital: 'Digital Strategist', seo: 'SEO Strategist', am: 'Account Manager' };
+const DAY_MS = 864e5;
+let REAL_ME = null;   // set while a super admin is viewing as someone else
+
+// ── who am I (or who am I viewing as) ──────────────────────────────────────
+function dashTeamOf(u) {
+  if (!u) return 'seo';
+  if (u.team && DASH_TEAMS[u.team]) return u.team;
+  return u.role === 'admin' ? 'admin' : u.role === 'am' ? 'am' : 'seo';
+}
+const dashPerson = () => (me && me.viewing) ? me.viewing : me;
+const dashIsAdmin = () => (REAL_ME || me || {}).role === 'admin';
+function dashMonthStart(offset) { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + (offset || 0), 1)); }
+const dashMonthName = d => d.toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' });
+const dashFmt = iso => { if (!iso) return ''; const d = new Date(iso); return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Chicago' }); };
+const dashDay = iso => { if (!iso) return ''; return new Date(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'America/Chicago' }); };
+const dashNum = v => v == null || v === '' ? '—' : Number(v).toLocaleString();
+function dashPct(now, then) { now = Number(now); then = Number(then); if (!isFinite(now) || !isFinite(then) || then <= 0) return null; return Math.round(100 * (now - then) / then); }
+const dashUserName = id => { const u = (typeof USERS !== 'undefined') && USERS.find(x => x.id === id); return u ? u.name : ''; };
+function dashGo(clientId, go) {
+  // reuse the deep-link opener: group → client → tab
+  DEEP = { client: clientId, go: go || 'setup', topic: '' };
+  openDeep();
+}
+
+// ── data ───────────────────────────────────────────────────────────────────
+async function dashLoad(force) {
+  if (!force && DASH.rows && Date.now() - DASH.loadedAt < 60000) return DASH.rows;
+  const { data, error } = await sb.rpc('seop_dashboard');
+  if (error) throw new Error(error.message);
+  DASH.rows = Array.isArray(data) ? data : [];
+  DASH.loadedAt = Date.now();
+  return DASH.rows;
+}
+function dashMine(rows, team, person) {
+  if (!person) return rows;   // a super admin looking at a whole team
+  if (team === 'seo') return rows.filter(r => r.strategist_id === person.id);
+  if (team === 'am') return rows.filter(r => r.am_email && r.am_email === String(person.email || '').toLowerCase());
+  return rows;
+}
+// report checks: what a digital strategist should look at before a report goes out
+function dashReportCheck(r) {
+  const flags = []; // [level 'bad'|'warn', text, action]
+  const ms = dashMonthStart(0), last = dashMonthStart(-1);
+  const s = r.snap;
+  if (!s || new Date(s.built_at || s.report_date) < ms) flags.push(['bad', `No report built in ${dashMonthName(ms)} yet`, 'Build it from the Report tab']);
+  if (!r.gsc) flags.push(['bad', 'Search Console not connected', 'Connect it under Platform Access']);
+  const h = r.health;
+  if (r.gsc && h) {
+    if (h.status && h.status !== 'success') flags.push(['bad', `Search Console pull failing${h.error ? ': ' + h.error : ''}`, 'Check the property and access']);
+    else if (h.ok_at && Date.now() - new Date(h.ok_at) > 10 * DAY_MS) flags.push(['warn', `Search Console last pulled ${dashFmt(h.ok_at)}`, 'Run a fresh pull']);
+  }
+  if (s) {
+    (Array.isArray(s.review_flags) ? s.review_flags : []).forEach(f => flags.push(['warn', String(f).replace(/^./, x => x.toUpperCase()), 'Read the report before it goes out']));
+    if (s.review_recommended && !(s.review_flags || []).length) flags.push(['warn', 'Report engine recommends a review', '']);
+    if (s.window_ok === false) flags.push(['warn', 'Report window is incomplete', 'Some data is from a partial month']);
+    if (r.gsc && s.gsc_connected && Number(s.gsc_impressions) === 0) flags.push(['bad', 'Report shows 0 impressions', 'Data is missing, not zero']);
+    // the report's numbers against what Search Console itself says
+    if (h && h.status === 'success') {
+      const im = Number(s.gsc_impressions), hi = Number(h.impressions), cl = Number(s.gsc_clicks), hc = Number(h.clicks);
+      if (im > 0 && hi > 100 && Math.abs(im - hi) / Math.max(im, hi) > 0.35) flags.push(['warn', `Impressions don't match: report ${dashNum(im)}, Search Console ${dashNum(hi)}`, 'Check which window and total the report used']);
+      else if (cl > 0 && hc > 20 && Math.abs(cl - hc) / Math.max(cl, hc) > 0.35) flags.push(['warn', `Clicks don't match: report ${dashNum(cl)}, Search Console ${dashNum(hc)}`, 'Check which window and total the report used']);
+    }
+    const dc = dashPct(s.gsc_clicks, s.gsc_clicks_last_cycle);
+    if (dc != null && dc <= -50 && Number(s.gsc_clicks_last_cycle) >= 20) flags.push(['warn', `Clicks down ${Math.abs(dc)}% vs last cycle`, 'Real drop or a data gap? Check before sending']);
+  }
+  if (r.rep_on) {
+    if (!r.rep) flags.push(['warn', 'Reviews not collected yet', 'Run reputation collection']);
+    else if (new Date(r.rep.month + 'T00:00:00Z') < last) flags.push(['warn', `Reviews last collected for ${dashMonthName(new Date(r.rep.month + 'T00:00:00Z'))}`, 'Collect this month']);
+  }
+  if (r.llo_on) {
+    if (!r.llo) flags.push(['warn', 'LLO listings data missing', 'Sync LLO']);
+    else if (new Date(r.llo.month + 'T00:00:00Z') < last) flags.push(['warn', `LLO data last synced for ${dashMonthName(new Date(r.llo.month + 'T00:00:00Z'))}`, 'Sync LLO']);
+    else if (Number(r.llo.attn) > 0) flags.push(['warn', `${r.llo.attn} LLO listing${r.llo.attn > 1 ? 's need' : ' needs'} attention`, 'Open the LLO panel']);
+  }
+  if (r.gbp && r.gbpm && new Date(r.gbpm.month + 'T00:00:00Z') < dashMonthStart(-2)) flags.push(['warn', `Business Profile stats last pulled for ${dashMonthName(new Date(r.gbpm.month + 'T00:00:00Z'))}`, 'Collect Business Profile stats']);
+  const level = flags.some(f => f[0] === 'bad') ? 'bad' : flags.length ? 'warn' : 'ok';
+  return { flags, level };
+}
+function dashSetupStage(r) {
+  const su = r.setup || {}, am = su.am || {}, st = su.strat || {};
+  if (st.done_at) return ['ok', 'Set up'];
+  if (am.done_at) return ['warn', st.opened_at ? 'Strategist setting up' : 'Waiting on strategist'];
+  if (am.started_at) return ['warn', 'Intake in progress'];
+  return Date.parse(r.created_at) > Date.parse('2026-12-09T00:00:00Z') ? ['bad', 'Intake not started'] : ['ok', 'Live'];
+}
+
+// ── styles (console theme tokens, 44idigital.com look) ─────────────────────
+function dashStyles() {
+  if (document.getElementById('dash-css')) return;
+  const s = document.createElement('style'); s.id = 'dash-css';
+  s.textContent = `
+  #v-home{font-family:'Manrope',system-ui,sans-serif}
+  .dh-hero{display:flex;align-items:flex-end;gap:20px;flex-wrap:wrap;margin:4px 0 22px}
+  .dh-hero .t{flex:1;min-width:260px}
+  .dh-eyebrow{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#629AD0;margin:0 0 8px}
+  .dh-h1{font-size:38px;line-height:1.08;letter-spacing:-.02em;font-weight:500;margin:0;color:var(--s-head);text-transform:none;border:0;padding:0}
+  .dh-h1 strong{font-weight:800;position:relative;z-index:0;white-space:nowrap}
+  .dh-h1 strong::after{content:"";position:absolute;left:-3px;right:-5px;bottom:.06em;height:.26em;background:#A2D29C;z-index:-1;transform:skewX(-12deg);border-radius:2px}
+  .dh-sub{color:var(--s-mut);font-size:15px;margin:8px 0 0}
+  .dh-switch{display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:var(--s-card);border:1px solid var(--s-border);border-radius:999px;padding:5px}
+  .dh-switch button{border:0;background:none;border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;font-weight:700;color:var(--s-mut);cursor:pointer;transition:all .2s}
+  .dh-switch button.on{background:#2C4863;color:#fff} .dh-switch button:hover:not(.on){background:var(--s-sunk);color:var(--s-ink)}
+  .dh-viewas{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--s-mut)}
+  .dh-viewas select{font:inherit;font-size:13px;border:1px solid var(--s-border);border-radius:999px;padding:7px 12px;background:var(--s-card);color:var(--s-ink)}
+  .dh-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:0 0 22px}
+  .dh-kpi{background:var(--s-card);border:1px solid var(--s-border);border-radius:20px;padding:16px 18px;box-shadow:0 1px 0 rgba(44,72,99,.04),0 8px 24px -10px rgba(44,72,99,.14);cursor:default;transition:transform .2s,box-shadow .2s;animation:dhUp .45s both}
+  .dh-kpi.click{cursor:pointer} .dh-kpi.click:hover{transform:translateY(-2px);box-shadow:0 14px 30px -12px rgba(44,72,99,.25)}
+  .dh-kpi b{display:block;font-size:34px;font-weight:800;line-height:1;color:var(--s-head)} .dh-kpi span{display:block;font-size:13px;color:var(--s-mut);margin-top:6px}
+  .dh-kpi.bad b{color:#C0392B} .dh-kpi.warn b{color:#B7791F} .dh-kpi.good b{color:#4E9A46}
+  .dh-kpi.navy{background:#2C4863;border-color:#2C4863} .dh-kpi.navy b{color:#fff} .dh-kpi.navy span{color:#B1CCE7}
+  .dh-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;align-items:start}
+  .dh-card{background:var(--s-card);border:1px solid var(--s-border);border-radius:22px;padding:18px 20px;margin:0 0 18px;box-shadow:0 1px 0 rgba(44,72,99,.04),0 8px 24px -12px rgba(44,72,99,.12);animation:dhUp .5s .05s both}
+  .dh-card h3{margin:0 0 4px;font-size:17px;font-weight:800;color:var(--s-head);display:flex;gap:10px;align-items:center}
+  .dh-card h3 .n{font-size:12px;font-weight:800;background:var(--s-sunk);color:var(--s-mut);border-radius:999px;padding:2px 9px}
+  .dh-card .cs{font-size:13px;color:var(--s-mut);margin:0 0 12px}
+  .dh-tabs{display:flex;gap:4px;margin:0 0 14px;border-bottom:1px solid var(--s-border)}
+  .dh-tabs button{border:0;background:none;font:inherit;font-size:14px;font-weight:700;color:var(--s-mut);padding:9px 12px;border-bottom:2.5px solid transparent;cursor:pointer;margin-bottom:-1px}
+  .dh-tabs button.on{color:var(--s-head);border-bottom-color:#629AD0}
+  .dh-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+  .dh-pill{border:1.5px solid var(--s-border);background:var(--s-card);border-radius:999px;padding:6px 12px;font:inherit;font-size:12.5px;font-weight:700;color:var(--s-mut);cursor:pointer}
+  .dh-pill.on{border-color:#629AD0;color:var(--s-blue-text);background:var(--s-tint-blue)}
+  .dh-search{flex:1;min-width:180px;border:1px solid var(--s-border);border-radius:999px;padding:8px 14px;font:inherit;font-size:13px;background:var(--s-card);color:var(--s-ink)}
+  .dh-tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+  .dh-tbl th{text-align:left;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--s-mut);padding:8px 10px;border-bottom:1px solid var(--s-border);white-space:nowrap;position:sticky;top:0;background:var(--s-card)}
+  .dh-tbl td{padding:10px;border-bottom:1px solid var(--s-div,var(--s-border));vertical-align:top}
+  .dh-tbl tr.row{cursor:pointer;transition:background .15s} .dh-tbl tr.row:hover td{background:var(--s-sunk)}
+  .dh-tbl td.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .dh-tbl .cl b{display:block;color:var(--s-head)} .dh-tbl .cl small{color:var(--s-mut)}
+  .dh-st{display:inline-flex;gap:6px;align-items:center;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+  .dh-st.ok{background:var(--s-tint-green);color:var(--s-green-text)} .dh-st.warn{background:var(--s-tint-warn);color:var(--s-warn-text)} .dh-st.bad{background:var(--s-tint-crit);color:#C0392B} .dh-st.mut{background:var(--s-sunk);color:var(--s-mut)}
+  .dh-delta{font-size:11.5px;font-weight:700;margin-left:4px} .dh-delta.up{color:#4E9A46} .dh-delta.down{color:#C0392B}
+  .dh-flags{margin:6px 0 0;padding:0;list-style:none} .dh-flags li{font-size:12.5px;margin:3px 0;display:flex;gap:7px;align-items:baseline}
+  .dh-flags li.bad{color:#C0392B} .dh-flags li.warn{color:var(--s-warn-text)} .dh-flags li small{color:var(--s-mut)}
+  .dh-ic{display:inline-flex;gap:5px} .dh-ic i{width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;background:var(--s-sunk);color:var(--s-faint,#9CA8B4)}
+  .dh-ic i.on{background:var(--s-tint-green);color:var(--s-green-text)}
+  .dh-list{list-style:none;margin:0;padding:0}
+  .dh-list li{display:flex;gap:12px;align-items:center;padding:10px 4px;border-top:1px solid var(--s-border);font-size:13.5px}
+  .dh-list li:first-child{border-top:0}
+  .dh-list .ki{width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex:none;background:var(--s-tint-blue);color:#629AD0}
+  .dh-list .ki.bad{background:var(--s-tint-crit);color:#C0392B} .dh-list .ki.warn{background:var(--s-tint-warn);color:var(--s-warn-text)} .dh-list .ki.ok{background:var(--s-tint-green);color:var(--s-green-text)}
+  .dh-list .tx{flex:1;min-width:0} .dh-list .tx b{display:block;color:var(--s-head);font-size:13.5px} .dh-list .tx span{color:var(--s-mut);font-size:12.5px}
+  .dh-list .when{font-size:12px;color:var(--s-mut);white-space:nowrap;text-align:right}
+  .dh-btn{border:0;border-radius:999px;padding:7px 14px;font:inherit;font-weight:700;font-size:12.5px;background:#629AD0;color:#fff;cursor:pointer;white-space:nowrap}
+  .dh-btn.ghost{background:var(--s-sunk);color:var(--s-ink)}
+  .dh-grp{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--s-mut);margin:14px 0 4px;display:flex;gap:8px;align-items:center}
+  .dh-grp.bad{color:#C0392B}
+  .dh-accts{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+  .dh-acct{background:var(--s-card);border:1px solid var(--s-border);border-radius:20px;padding:16px;cursor:pointer;transition:transform .2s,box-shadow .2s,border-color .2s;animation:dhUp .45s both}
+  .dh-acct:hover{transform:translateY(-3px);box-shadow:0 16px 32px -14px rgba(44,72,99,.3);border-color:#629AD0}
+  .dh-acct h4{margin:0;font-size:15.5px;font-weight:800;color:var(--s-head)} .dh-acct .g{font-size:12px;color:var(--s-mut);margin:2px 0 10px}
+  .dh-acct .row2{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 0;font-size:12.5px;color:var(--s-mut)}
+  .dh-bar{height:6px;background:var(--s-sunk);border-radius:99px;overflow:hidden;margin:10px 0 4px} .dh-bar i{display:block;height:100%;background:linear-gradient(90deg,#629AD0,#A2D29C);border-radius:99px}
+  .dh-empty{padding:26px;text-align:center;color:var(--s-mut);font-size:14px}
+  .dh-loading{padding:60px;text-align:center;color:var(--s-mut)}
+  /* account drawer */
+  .dh-dr-ov{position:fixed;inset:0;background:rgba(15,27,40,.35);z-index:880;animation:dhFade .2s both}
+  .dh-dr{position:fixed;top:0;right:0;bottom:0;width:min(760px,100vw);background:var(--s-canvas);z-index:881;box-shadow:-30px 0 60px -20px rgba(15,27,40,.35);display:flex;flex-direction:column;animation:dhSlide .35s cubic-bezier(.2,.7,.2,1) both;font-family:'Manrope',system-ui,sans-serif}
+  .dh-dr-h{padding:20px 24px 16px;background:var(--s-card);border-bottom:1px solid var(--s-border);display:flex;gap:14px;align-items:flex-start}
+  .dh-dr-h h2{margin:0;font-size:24px;font-weight:800;color:var(--s-head);text-transform:none;border:0;padding:0;letter-spacing:-.01em}
+  .dh-dr-h .m{font-size:13px;color:var(--s-mut);margin-top:3px}
+  .dh-dr-b{flex:1;overflow:auto;padding:18px 24px 30px}
+  .dh-cols{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:0 0 18px}
+  .dh-col{background:var(--s-card);border:1px solid var(--s-border);border-radius:18px;padding:12px 14px}
+  .dh-col h5{margin:0 0 8px;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;display:flex;gap:7px;align-items:center}
+  .dh-col.done h5{color:var(--s-green-text)} .dh-col.doing h5{color:#629AD0} .dh-col.next h5{color:var(--s-mut)}
+  .dh-col ul{list-style:none;margin:0;padding:0} .dh-col li{font-size:12.5px;padding:6px 0;border-top:1px solid var(--s-border)} .dh-col li:first-child{border-top:0}
+  .dh-col li b{display:block;color:var(--s-ink);font-weight:600} .dh-col li span{color:var(--s-mut);font-size:11.5px}
+  .dh-tl{position:relative;margin:0 0 18px;padding-left:18px} .dh-tl::before{content:"";position:absolute;left:5px;top:6px;bottom:6px;width:2px;background:var(--s-border)}
+  .dh-tl-m{position:relative;margin:0 0 14px} .dh-tl-m::before{content:"";position:absolute;left:-18px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--s-card);border:2px solid var(--s-border)}
+  .dh-tl-m.past::before{background:#A2D29C;border-color:#A2D29C} .dh-tl-m.cur::before{background:#629AD0;border-color:#629AD0;box-shadow:0 0 0 5px rgba(98,154,208,.18)}
+  .dh-tl-m h6{margin:0 0 6px;font-size:13px;font-weight:800;color:var(--s-head)} .dh-tl-m h6 span{font-weight:500;color:var(--s-mut);margin-left:6px}
+  .dh-chips{display:flex;flex-wrap:wrap;gap:6px}
+  .dh-chip{font-size:11.5px;font-weight:600;border-radius:999px;padding:3px 9px;background:var(--s-sunk);color:var(--s-mut);display:inline-flex;gap:5px;align-items:center}
+  .dh-chip.delivered,.dh-chip.live{background:var(--s-tint-green);color:var(--s-green-text)} .dh-chip.ready{background:var(--s-tint-blue);color:var(--s-blue-text)} .dh-chip.late{background:var(--s-tint-crit);color:#C0392B} .dh-chip.skipped{text-decoration:line-through;opacity:.6}
+  .dh-feed{list-style:none;margin:0;padding:0}
+  .dh-feed li{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--s-border);font-size:13px} .dh-feed li:first-child{border-top:0}
+  .dh-feed li i{color:#629AD0;margin-top:3px;width:16px;text-align:center} .dh-feed li em{margin-left:auto;font-style:normal;color:var(--s-mut);font-size:12px;white-space:nowrap}
+  .dh-facts{display:grid;grid-template-columns:repeat(2,1fr);gap:8px 18px;font-size:13px} .dh-facts div b{display:block;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--s-mut)}
+  /* view-as banner */
+  #viewas-bar{position:fixed;top:0;left:0;right:0;z-index:890;background:#2C4863;color:#fff;font:600 13px 'Manrope',system-ui,sans-serif;display:flex;gap:12px;align-items:center;justify-content:center;padding:8px 14px;box-shadow:0 6px 18px rgba(0,0,0,.2)}
+  #viewas-bar button{border:0;border-radius:999px;background:#A2D29C;color:#1B3145;font:inherit;font-weight:800;padding:5px 14px;cursor:pointer}
+  #viewas-bar small{opacity:.75;font-weight:500}
+  body.viewing-as #v-app{padding-top:38px}
+  @keyframes dhUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  @keyframes dhFade{from{opacity:0}to{opacity:1}} @keyframes dhSlide{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
+  @media (prefers-reduced-motion:reduce){#v-home *,.dh-dr,.dh-dr-ov{animation:none!important;transition:none!important}}
+  @media (max-width:1000px){.dh-grid{grid-template-columns:1fr}.dh-cols{grid-template-columns:1fr}.dh-h1{font-size:30px}.dh-facts{grid-template-columns:1fr}}
+  `;
+  document.head.appendChild(s);
+}
+
+// ── page ───────────────────────────────────────────────────────────────────
+async function renderHome(force) {
+  dashStyles();
+  const el = document.getElementById('home-body'); if (!el) return;
+  const person = dashPerson();
+  if (!DASH.team || (!dashIsAdmin() && DASH.team !== dashTeamOf(person))) DASH.team = dashTeamOf(person);
+  if (me.viewing) DASH.team = dashTeamOf(person);
+  if (!DASH.rows || force) el.innerHTML = '<div class="dh-loading"><i class="fa-solid fa-circle-notch fa-spin"></i> Loading your dashboard…</div>';
+  let rows;
+  try { rows = await dashLoad(force); }
+  catch (e) { el.innerHTML = `<div class="dh-empty">Couldn't load the dashboard: ${esc(e.message)}</div>`; return; }
+  const team = DASH.team;
+  const hour = Number(new Date().toLocaleString('en-US', { hour: 'numeric', hour12: false, timeZone: 'America/Chicago' }));
+  const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const first = String(person.name || '').split(' ')[0] || 'there';
+  const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'America/Chicago' });
+  const switcher = dashIsAdmin() && !me.viewing ? `<div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">
+      <div class="dh-switch">${Object.entries(DASH_TEAMS).map(([k, l]) => `<button class="${team === k ? 'on' : ''}" onclick="DASH.team='${k}';renderHome()">${k === 'admin' ? 'Everything' : l + 's'}</button>`).join('')}</div>
+      <div class="dh-viewas"><i class="fa-regular fa-eye"></i> View the platform as <select onchange="if(this.value)dashViewAs(this.value)"><option value="">Pick a person…</option>${(USERS || []).filter(u => u.id !== (REAL_ME || me).id).sort((a, b) => String(a.name).localeCompare(String(b.name))).map(u => `<option value="${esc(u.id)}">${esc(u.name)} · ${esc(DASH_TEAMS[dashTeamOf(u)])}</option>`).join('')}</select></div></div>` : '';
+  const heads = {
+    admin: [`${hello}, <strong>${esc(first)}</strong>.`, `${today}. Everything across the platform, in one place.`],
+    digital: [`Reporting for <strong>${esc(dashMonthName(dashMonthStart(-1)))}</strong>`, `${today}. Check each client's report before it goes out, and see who has what.`],
+    seo: [`${hello}, <strong>${esc(first)}</strong>.`, `${today}. Here's what your clients need from you.`],
+    am: [`${hello}, <strong>${esc(first)}</strong>.`, `${today}. Here's where every one of your accounts stands.`],
+  };
+  const eyebrow = me.viewing ? `${esc(person.name)} · ${esc(DASH_TEAMS[team])} dashboard` : `${esc(DASH_TEAMS[team])} dashboard`;
+  // a super admin on the SEO or AM tab (not viewing as anyone) sees the whole team
+  const everyone = dashIsAdmin() && !me.viewing && (team === 'seo' || team === 'am');
+  if (everyone) heads[team] = [team === 'seo' ? 'Every SEO strategist\'s <strong>week</strong>' : 'Every <strong>account</strong>',
+    `${today}. The whole team at once. Pick a person on the right to see exactly their dashboard.`];
+  let body = '';
+  try {
+    if (team === 'digital') body = dashDigital(rows);
+    else if (team === 'seo') body = await dashSeo(rows, everyone ? null : person);
+    else if (team === 'am') body = dashAm(rows, everyone ? null : person);
+    else body = dashAdmin(rows);
+  } catch (e) { console.error(e); body = `<div class="dh-empty">Something went wrong building this dashboard: ${esc(e.message)}</div>`; }
+  el.innerHTML = `<div class="dh-hero"><div class="t"><div class="dh-eyebrow">${eyebrow}</div><h1 class="dh-h1">${heads[team][0]}</h1><p class="dh-sub">${heads[team][1]}
+      <a href="#" style="margin-left:8px;font-size:13px" onclick="event.preventDefault();renderHome(true)"><i class="fa-solid fa-rotate"></i> Refresh</a></p></div>${switcher}</div>${body}`;
+}
+const dashKpi = (n, label, cls, onclick) => `<div class="dh-kpi ${cls || ''}${onclick ? ' click' : ''}" ${onclick ? `onclick="${onclick}"` : ''}><b>${n}</b><span>${label}</span></div>`;
+const dashIcons = r => `<span class="dh-ic" title="Search Console · Business Profile · Analytics · WordPress connector · LLO · Reputation">
+  <i class="${r.gsc ? 'on' : ''}" title="Search Console"><i class="fa-brands fa-google" style="background:none;width:auto;height:auto"></i></i>
+  <i class="${r.gbp ? 'on' : ''}" title="Business Profile"><i class="fa-solid fa-store" style="background:none;width:auto;height:auto"></i></i>
+  <i class="${r.ga4 ? 'on' : ''}" title="Analytics"><i class="fa-solid fa-chart-line" style="background:none;width:auto;height:auto"></i></i>
+  <i class="${r.wp_key && r.wp ? 'on' : ''}" title="WordPress connector"><i class="fa-brands fa-wordpress" style="background:none;width:auto;height:auto"></i></i>
+  <i class="${r.llo_on ? 'on' : ''}" title="LLO"><i class="fa-solid fa-map-pin" style="background:none;width:auto;height:auto"></i></i>
+  <i class="${r.rep_on ? 'on' : ''}" title="Reputation"><i class="fa-solid fa-star" style="background:none;width:auto;height:auto"></i></i></span>`;
+
+// ── Digital strategists: report check + who has what ───────────────────────
+function dashDigital(rows) {
+  const checks = rows.map(r => ({ r, ...dashReportCheck(r) }));
+  const ms = dashMonthStart(0);
+  const built = checks.filter(x => x.r.snap && new Date(x.r.snap.built_at || x.r.snap.report_date) >= ms).length;
+  const bad = checks.filter(x => x.level === 'bad').length, warn = checks.filter(x => x.level === 'warn').length;
+  const tabs = `<div class="dh-tabs"><button class="${DASH.tab === 'check' ? 'on' : ''}" onclick="DASH.tab='check';renderHome()">Report check</button><button class="${DASH.tab === 'who' ? 'on' : ''}" onclick="DASH.tab='who';renderHome()">Who has what</button></div>`;
+  const kpis = `<div class="dh-kpis">${dashKpi(`${built}<small style="font-size:16px;color:var(--s-mut)"> / ${rows.length}</small>`, `reports built in ${dashMonthName(ms)}`, 'navy')}
+    ${dashKpi(bad, 'need fixing before they go out', bad ? 'bad' : 'good', "DASH.tab='check';DASH.filter='bad';renderHome()")}
+    ${dashKpi(warn, 'worth a second look', warn ? 'warn' : 'good', "DASH.tab='check';DASH.filter='warn';renderHome()")}
+    ${dashKpi(checks.filter(x => x.level === 'ok').length, 'look good', 'good', "DASH.tab='check';DASH.filter='ok';renderHome()")}
+    ${dashKpi(rows.filter(r => r.llo_on).length, 'clients on LLO')}${dashKpi(rows.filter(r => r.rep_on).length, 'clients with reviews tracked')}</div>`;
+  const q = DASH.q.toLowerCase();
+  const match = x => !q || [x.r.name, x.r.url, x.r.group].some(v => String(v || '').toLowerCase().includes(q));
+  if (DASH.tab === 'who') {
+    const list = rows.filter(r => match({ r }));
+    return kpis + `<div class="dh-card">${tabs}<div class="dh-tools"><input class="dh-search" placeholder="Search clients or partner groups" value="${esc(DASH.q)}" oninput="DASH.q=this.value;clearTimeout(DASH.qt);DASH.qt=setTimeout(()=>renderHome(),250)"></div>
+      <div style="overflow:auto;max-height:68vh"><table class="dh-tbl"><thead><tr><th>Client</th><th>Plan</th><th>Add-ons</th><th>Connected</th><th>Strategist</th><th>Account manager</th><th>Contract</th></tr></thead><tbody>
+      ${list.map(r => `<tr class="row" onclick="dashGo('${esc(r.id)}','report')"><td class="cl"><b>${esc(r.name)}</b><small>${esc(r.group || '')} · ${esc(r.url || '')}</small></td>
+        <td>${esc(typeof planLabel === 'function' ? planLabel(r.tier) : r.tier || '')}</td><td>${esc((r.addons || []).join(', ') || '—')}</td><td>${dashIcons(r)}</td>
+        <td>${esc(dashUserName(r.strategist_id) || '—')}</td><td>${esc(r.am_name || '—')}</td><td style="white-space:nowrap">${r.evergreen ? 'Evergreen' : r.end ? 'Ends ' + esc(dashFmt(r.end + 'T12:00:00Z')) : '—'}</td></tr>`).join('') || '<tr><td colspan="7" class="dh-empty">No matches</td></tr>'}
+      </tbody></table></div></div>`;
+  }
+  const f = DASH.filter;
+  const list = checks.filter(x => match(x) && (f === 'all' || (f === 'attn' ? x.level !== 'ok' : x.level === f)))
+    .sort((a, b) => ({ bad: 0, warn: 1, ok: 2 }[a.level] - { bad: 0, warn: 1, ok: 2 }[b.level]) || String(a.r.name).localeCompare(String(b.r.name)));
+  const delta = (now, then) => { const p = dashPct(now, then); return p == null ? '' : `<span class="dh-delta ${p >= 0 ? 'up' : 'down'}">${p >= 0 ? '+' : ''}${p}%</span>`; };
+  const pills = [['attn', 'Needs a look'], ['bad', 'Fix first'], ['warn', 'Second look'], ['ok', 'Looks good'], ['all', 'All']];
+  return kpis + `<div class="dh-card">${tabs}
+    <div class="dh-tools">${pills.map(([k, l]) => `<button class="dh-pill ${f === k ? 'on' : ''}" onclick="DASH.filter='${k}';renderHome()">${l}</button>`).join('')}
+      <input class="dh-search" placeholder="Search clients or partner groups" value="${esc(DASH.q)}" oninput="DASH.q=this.value;clearTimeout(DASH.qt);DASH.qt=setTimeout(()=>renderHome(),250)"></div>
+    <p class="cs">What each report will show, checked against Search Console, reviews, LLO and Business Profile data. Click a client to open its report.</p>
+    <div style="overflow:auto;max-height:70vh"><table class="dh-tbl"><thead><tr><th>Client</th><th>Status</th><th class="num">Clicks</th><th class="num">Impressions</th><th class="num">Keywords</th><th class="num">Reviews</th><th class="num">LLO live</th><th class="num">GBP calls</th><th>Report built</th></tr></thead><tbody>
+    ${list.map(x => { const r = x.r, s = r.snap || {};
+      return `<tr class="row" onclick="dashGo('${esc(r.id)}','report')"><td class="cl"><b>${esc(r.name)}</b><small>${esc(r.group || '')}</small>
+          ${x.flags.length ? `<ul class="dh-flags">${x.flags.map(fl => `<li class="${fl[0]}"><i class="fa-solid ${fl[0] === 'bad' ? 'fa-circle-xmark' : 'fa-triangle-exclamation'}"></i><span>${esc(fl[1])}${fl[2] ? ` <small>· ${esc(fl[2])}</small>` : ''}</span></li>`).join('')}</ul>` : ''}</td>
+        <td><span class="dh-st ${x.level}">${x.level === 'ok' ? 'Looks good' : x.level === 'bad' ? 'Fix first' : 'Second look'}</span></td>
+        <td class="num">${dashNum(s.gsc_clicks)}${delta(s.gsc_clicks, s.gsc_clicks_last_cycle)}</td>
+        <td class="num">${dashNum(s.gsc_impressions)}${delta(s.gsc_impressions, s.gsc_impressions_last_cycle)}</td>
+        <td class="num">${dashNum(s.ranking_keywords)}${s.ranking_keywords_delta ? `<span class="dh-delta ${s.ranking_keywords_delta > 0 ? 'up' : 'down'}">${s.ranking_keywords_delta > 0 ? '+' : ''}${s.ranking_keywords_delta}</span>` : ''}</td>
+        <td class="num">${r.rep ? `${dashNum(r.rep.total)} <small style="color:var(--s-mut)">${r.rep.rating ? '★ ' + Number(r.rep.rating).toFixed(1) : ''}</small>` : '—'}</td>
+        <td class="num">${r.llo ? `${dashNum(r.llo.live)}/${dashNum(r.llo.total)}` : '—'}</td>
+        <td class="num">${r.gbpm ? dashNum(r.gbpm.calls) : '—'}</td>
+        <td style="white-space:nowrap">${s.built_at ? esc(dashFmt(s.built_at)) : '<span class="dh-st bad">Not built</span>'}</td></tr>`; }).join('') || '<tr><td colspan="9" class="dh-empty">Nothing here. Nice.</td></tr>'}
+    </tbody></table></div></div>`;
+}
+
+// ── SEO strategists: today, this week, attention, my clients ───────────────
+async function dashSeo(rows, person) {
+  const mine = dashMine(rows, 'seo', person);
+  const ids = mine.map(r => r.id);
+  let items = [];
+  if (ids.length) {
+    const until = new Date(Date.now() + 7 * DAY_MS).toISOString();
+    const { data } = await sb.from('deliverables').select('id,client_id,name,kind,engine,state,due_at,topic_id,auto')
+      .in('client_id', ids).not('due_at', 'is', null).lt('due_at', until).not('state', 'in', '(delivered,skipped)').order('due_at').limit(400);
+    items = data || [];
+  }
+  const byId = Object.fromEntries(mine.map(r => [r.id, r]));
+  const startToday = new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' }) + 'T00:00:00-06:00').getTime();
+  const overdue = items.filter(d => Date.parse(d.due_at) < startToday);
+  const today = items.filter(d => Date.parse(d.due_at) >= startToday && Date.parse(d.due_at) < startToday + DAY_MS);
+  const week = items.filter(d => Date.parse(d.due_at) >= startToday + DAY_MS);
+  const handoffs = mine.filter(r => (r.setup || {}).am && r.setup.am.done_at && !((r.setup || {}).strat || {}).done_at);
+  const approve = mine.reduce((n, r) => n + (r.to_approve || 0), 0);
+  const kindIc = k => ({ gbp_post: 'fa-store', blog: 'fa-pen-nib', pillar: 'fa-book-open', landing: 'fa-file-lines', service: 'fa-file-lines', faq: 'fa-circle-question' }[k] || 'fa-list-check');
+  const itemRow = (d, cls) => { const r = byId[d.client_id] || {}; const auto = r.wp && r.wp_key && d.kind !== 'gbp_post';
+    return `<li><span class="ki ${cls || ''}"><i class="fa-solid ${kindIc(d.kind)}"></i></span><div class="tx"><b>${esc(d.name || d.kind || 'Task')}</b><span>${esc(r.name || '')}${!person ? ' · ' + esc(dashUserName(r.strategist_id) || 'not assigned') : ''}${auto ? ' · goes live by itself, check it looks right' : d.kind === 'gbp_post' ? ' · post to Business Profile' : ''}</span></div>
+      <span class="when">${esc(dashDay(d.due_at))}</span><button class="dh-btn ${auto ? 'ghost' : ''}" onclick="dashGo('${esc(d.client_id)}','${d.kind === 'gbp_post' || d.engine === 'content' ? 'content' : 'plan'}')">Open</button></li>`; };
+  // attention: things that block the work
+  const attn = [];
+  handoffs.forEach(r => attn.push(['warn', 'fa-handshake', `${r.name}: handed off ${dashFmt(r.setup.am.done_at)}`, ((r.setup.strat || {}).opened_at ? 'Finish the guided setup' : 'Start the guided setup'), `dashGo('${r.id}','guide')`]));
+  mine.filter(r => !r.gsc).forEach(r => attn.push(['bad', 'fa-google', `${r.name}: Search Console not connected`, 'Reports and verification need it', `dashGo('${r.id}','access')`]));
+  mine.filter(r => r.push && r.push.ok === false).forEach(r => attn.push(['bad', 'fa-paper-plane', `${r.name}: last send to the site failed`, 'Open the client and try Schedule posts again', `dashGo('${r.id}','content')`]));
+  mine.filter(r => (r.to_approve || 0) >= 8).forEach(r => attn.push(['warn', 'fa-file-pen', `${r.name}: ${r.to_approve} drafts waiting for approval`, 'Approved pieces schedule themselves', `dashGo('${r.id}','content')`]));
+  return `<div class="dh-kpis">${dashKpi(overdue.length, 'overdue', overdue.length ? 'bad' : 'good')}${dashKpi(today.length, 'due today', today.length ? 'navy' : '')}
+      ${dashKpi(week.length, 'due the rest of this week')}${dashKpi(approve, 'drafts to approve', approve ? 'warn' : 'good')}${dashKpi(handoffs.length, 'new accounts to set up', handoffs.length ? 'warn' : '')}${dashKpi(mine.length, 'clients')}</div>
+    <div class="dh-grid"><div>
+      <div class="dh-card"><h3>${person ? 'Your week' : 'This week'} <span class="n">${items.length}</span></h3><p class="cs">Locked due dates for your clients. Website pieces on connected sites go live by themselves: just check them.</p>
+        ${overdue.length ? `<div class="dh-grp bad"><i class="fa-solid fa-circle-exclamation"></i> Overdue</div><ul class="dh-list">${overdue.map(d => itemRow(d, 'bad')).join('')}</ul>` : ''}
+        <div class="dh-grp"><i class="fa-solid fa-sun"></i> Today</div>${today.length ? `<ul class="dh-list">${today.map(d => itemRow(d, 'ok')).join('')}</ul>` : '<div class="dh-empty" style="padding:12px">Nothing due today.</div>'}
+        <div class="dh-grp"><i class="fa-regular fa-calendar"></i> This week</div>${week.length ? `<ul class="dh-list">${week.map(d => itemRow(d)).join('')}</ul>` : '<div class="dh-empty" style="padding:12px">Nothing else this week.</div>'}
+      </div></div>
+      <div><div class="dh-card"><h3>Needs attention <span class="n">${attn.length}</span></h3>${attn.length ? `<ul class="dh-list">${attn.map(a => `<li><span class="ki ${a[0]}"><i class="fa-solid ${a[1]}"></i></span><div class="tx"><b>${esc(a[2])}</b><span>${esc(a[3])}</span></div><button class="dh-btn ghost" onclick="${a[4]}">Open</button></li>`).join('')}</ul>` : '<div class="dh-empty">All clear.</div>'}</div>
+      <div class="dh-card"><h3>${person ? 'Your clients' : 'All clients'} <span class="n">${mine.length}</span></h3><ul class="dh-list">${mine.map(r => `<li style="cursor:pointer" onclick="dashGo('${esc(r.id)}','plan')"><div class="tx"><b>${esc(r.name)}</b><span>${r.dl.overdue ? `<span style="color:#C0392B">${r.dl.overdue} overdue</span> · ` : ''}${r.dl.week} this week · ${r.to_approve} to approve${r.live_month ? ` · ${r.live_month} live this month` : ''}</span></div>${dashIcons(r)}</li>`).join('') || '<div class="dh-empty">No clients assigned yet.</div>'}</ul></div></div></div>`;
+}
+
+// ── Account managers: accounts + deep account drawer ───────────────────────
+function dashAm(rows, person) {
+  const mine = dashMine(rows, 'am', person);
+  const setups = mine.filter(r => dashSetupStage(r)[1] !== 'Set up' && dashSetupStage(r)[1] !== 'Live');
+  const overdue = mine.reduce((n, r) => n + r.dl.overdue, 0);
+  const ending = mine.filter(r => !r.evergreen && r.end && Date.parse(r.end) - Date.now() < 60 * DAY_MS && Date.parse(r.end) > Date.now() - DAY_MS);
+  const ms = dashMonthStart(0);
+  const reports = mine.filter(r => r.snap && new Date(r.snap.built_at) >= ms).length;
+  const health = r => { const st = dashSetupStage(r); if (st[0] === 'bad' || st[0] === 'warn' && st[1] !== 'Set up') return st;
+    if (r.dl.overdue) return ['bad', `${r.dl.overdue} overdue`]; const rc = dashReportCheck(r); if (rc.level === 'bad') return ['warn', 'Report needs a look']; return ['ok', 'On track']; };
+  return `<div class="dh-kpis">${dashKpi(mine.length, 'accounts', 'navy')}${dashKpi(setups.length, 'in setup', setups.length ? 'warn' : '')}${dashKpi(overdue, 'tasks overdue', overdue ? 'bad' : 'good')}
+      ${dashKpi(`${reports}<small style="font-size:16px;color:var(--s-mut)"> / ${mine.length}</small>`, `reports built in ${dashMonthName(ms)}`)}${dashKpi(ending.length, 'contracts ending within 60 days', ending.length ? 'warn' : '')}</div>
+    ${ending.length ? `<div class="dh-card"><h3><i class="fa-solid fa-hourglass-half" style="color:#B7791F"></i> Renewals coming up</h3><ul class="dh-list">${ending.map(r => `<li><div class="tx"><b>${esc(r.name)}</b><span>${esc(r.group || '')}</span></div><span class="when">Ends ${esc(dashDay(r.end + 'T12:00:00Z'))}</span><button class="dh-btn ghost" onclick="dashAcct('${esc(r.id)}')">Details</button></li>`).join('')}</ul></div>` : ''}
+    <div class="dh-card"><h3>${person ? 'Your accounts' : 'All accounts'} <span class="n">${mine.length}</span></h3><p class="cs">Click an account for everything that's been done, what's happening now and what's next.</p>
+      <div class="dh-tools"><input class="dh-search" placeholder="Search your accounts" value="${esc(DASH.q)}" oninput="DASH.q=this.value;clearTimeout(DASH.qt);DASH.qt=setTimeout(()=>renderHome(),250)"></div>
+      <div class="dh-accts">${mine.filter(r => !DASH.q || [r.name, r.url, r.group].some(v => String(v || '').toLowerCase().includes(DASH.q.toLowerCase()))).map((r, i) => { const h = health(r); const m = Number((r.snap || {}).program_month) || null;
+        const len = r.evergreen ? null : (r.start && r.end ? Math.max(1, Math.round((Date.parse(r.end) - Date.parse(r.start)) / (30.4 * DAY_MS))) : null);
+        return `<div class="dh-acct" style="animation-delay:${Math.min(i, 12) * 30}ms" onclick="dashAcct('${esc(r.id)}')"><div style="display:flex;gap:8px;justify-content:space-between;align-items:flex-start"><div><h4>${esc(r.name)}</h4><div class="g">${esc(r.group || '')} · ${esc(dashUserName(r.strategist_id) || 'No strategist')}${!person && r.am_name ? ' · AM ' + esc(r.am_name) : ''}</div></div><span class="dh-st ${h[0]}">${esc(h[1])}</span></div>
+          ${m && len ? `<div class="dh-bar"><i style="width:${Math.min(100, Math.round(100 * m / len))}%"></i></div><div style="font-size:12px;color:var(--s-mut)">Month ${m} of ${len}</div>` : m ? `<div style="font-size:12px;color:var(--s-mut);margin-top:8px">Month ${m}${r.evergreen ? ' · evergreen' : ''}</div>` : ''}
+          <div class="row2"><span><b style="color:var(--s-ink)">${r.dl.delivered_month + r.live_month}</b> done this month</span><span><b style="color:var(--s-ink)">${r.dl.week}</b> due this week</span>${r.dl.overdue ? `<span style="color:#C0392B"><b>${r.dl.overdue}</b> overdue</span>` : ''}</div>
+          <div class="row2">${dashIcons(r)}<span style="margin-left:auto">${r.snap ? 'Report ' + esc(dashFmt(r.snap.built_at)) : 'No report yet'}</span></div></div>`; }).join('') || '<div class="dh-empty">No accounts are assigned to you yet. Partner groups list their account manager by email.</div>'}</div></div>`;
+}
+async function dashAcct(clientId) {
+  dashStyles();
+  const r = (DASH.rows || []).find(x => x.id === clientId); if (!r) return;
+  document.querySelectorAll('.dh-dr,.dh-dr-ov').forEach(x => x.remove());
+  const ov = document.createElement('div'); ov.className = 'dh-dr-ov'; ov.onclick = dashAcctClose;
+  const dr = document.createElement('div'); dr.className = 'dh-dr'; dr.setAttribute('role', 'dialog');
+  dr.innerHTML = `<div class="dh-dr-h"><div style="flex:1"><div class="dh-eyebrow" style="margin-bottom:4px">${esc(r.group || '')}</div><h2>${esc(r.name)}</h2><div class="m">${esc(r.url || '')} · ${esc(typeof planLabel === 'function' ? planLabel(r.tier) : r.tier || '')} · strategist ${esc(dashUserName(r.strategist_id) || 'not assigned')}</div></div>
+      <button class="dh-btn" onclick="dashAcctClose();dashGo('${esc(r.id)}','plan')">Open client</button><button class="dh-btn ghost" onclick="dashAcctClose()" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="dh-dr-b" id="dh-dr-b"><div class="dh-loading"><i class="fa-solid fa-circle-notch fa-spin"></i> Loading the account…</div></div>`;
+  document.body.appendChild(ov); document.body.appendChild(dr);
+  document.addEventListener('keydown', dashAcctKey);
+  const [dl, pubs, pushes, snaps, drafts, cli] = await Promise.all([
+    sb.from('deliverables').select('id,name,kind,engine,state,due_at,month_offset,delivered_at,topic_id').eq('client_id', clientId).order('month_offset').order('due_at').limit(800),
+    sb.from('wp_publish_events').select('title,url,published_at').eq('client_id', clientId).order('published_at', { ascending: false }).limit(30),
+    sb.from('site_pushes').select('pushed_at,ok,scheduled,published,error').eq('client_id', clientId).order('pushed_at', { ascending: false }).limit(10),
+    sb.from('report_snapshots').select('built_at,report_date').eq('client_id', clientId).order('built_at', { ascending: false }).limit(12),
+    sb.from('content_drafts').select('title,approved_at,packages!inner(client_id)').eq('packages.client_id', clientId).not('approved_at', 'is', null).order('approved_at', { ascending: false }).limit(30),
+    sb.from('clients').select('intake,notes').eq('id', clientId).maybeSingle(),
+  ]);
+  const body = document.getElementById('dh-dr-b'); if (!body) return;
+  const D = dl.data || [], now = Date.now(), iv = (cli.data && cli.data.intake) || {};
+  const live = new Set((pubs.data || []).map(p => String(p.title || '').toLowerCase()));
+  const isDone = d => d.state === 'delivered' || live.has(String(d.name || '').toLowerCase());
+  const done = D.filter(d => isDone(d)).sort((a, b) => Date.parse(b.delivered_at || b.due_at || 0) - Date.parse(a.delivered_at || a.due_at || 0)).slice(0, 10);
+  const doing = D.filter(d => !isDone(d) && d.state !== 'skipped' && d.due_at && Date.parse(d.due_at) < now + 14 * DAY_MS).sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at)).slice(0, 10);
+  const next = D.filter(d => !isDone(d) && d.state !== 'skipped' && (!d.due_at || Date.parse(d.due_at) >= now + 14 * DAY_MS)).slice(0, 10);
+  const li = (d, sub) => `<li><b>${esc(d.name || d.kind || 'Task')}</b><span>${sub}</span></li>`;
+  // month-by-month timeline
+  const months = {}; D.forEach(d => { const m = d.month_offset || 1; (months[m] = months[m] || []).push(d); });
+  const curM = Number((r.snap || {}).program_month) || null;
+  const chip = d => { const late = !isDone(d) && d.state !== 'skipped' && d.due_at && Date.parse(d.due_at) < now;
+    const cls = isDone(d) ? 'delivered' : late ? 'late' : d.state === 'skipped' ? 'skipped' : d.state === 'ready' ? 'ready' : '';
+    return `<span class="dh-chip ${cls}" title="${esc((d.state || '') + (d.due_at ? ' · due ' + dashDay(d.due_at) : ''))}">${isDone(d) ? '<i class="fa-solid fa-check"></i>' : late ? '<i class="fa-solid fa-clock"></i>' : ''}${esc(d.name || d.kind || 'Task')}</span>`; };
+  // activity feed
+  const feed = [];
+  (pubs.data || []).forEach(p => feed.push([p.published_at, 'fa-globe', `Went live: ${p.title || p.url}`]));
+  (pushes.data || []).forEach(p => feed.push([p.pushed_at, 'fa-paper-plane', p.ok ? `Sent to the site: ${p.scheduled} scheduled${p.published ? `, ${p.published} published` : ''}` : `Send to the site failed${p.error ? ': ' + String(p.error).slice(0, 80) : ''}`]));
+  (snaps.data || []).forEach(s => feed.push([s.built_at, 'fa-chart-column', 'Monthly report built']));
+  (drafts.data || []).forEach(x => feed.push([x.approved_at, 'fa-circle-check', `Approved: ${x.title || 'a draft'}`]));
+  D.filter(d => d.delivered_at).forEach(d => feed.push([d.delivered_at, 'fa-check-double', `Delivered: ${d.name || d.kind}`]));
+  const su = r.setup || {};
+  if (su.am && su.am.done_at) feed.push([su.am.done_at, 'fa-handshake', `Handed off to ${(su.handoff || {}).to_name || 'the strategist'} by ${su.am.done_by_name || 'the account manager'}`]);
+  if (su.strat && su.strat.done_at) feed.push([su.strat.done_at, 'fa-flag-checkered', 'Strategist finished setup']);
+  feed.sort((a, b) => Date.parse(b[0]) - Date.parse(a[0]));
+  const rc = dashReportCheck(r), st = dashSetupStage(r);
+  const goal = (typeof SF_GOALS !== 'undefined' && (SF_GOALS.find(g => g[0] === iv.goal_primary) || [])[1]) || '';
+  body.innerHTML = `
+    <div class="dh-kpis" style="margin-bottom:16px;grid-template-columns:repeat(4,minmax(0,1fr))">${dashKpi(r.dl.delivered_month + r.live_month, 'done this month', 'good')}${dashKpi(r.dl.week, 'due this week')}${dashKpi(r.dl.overdue, 'overdue', r.dl.overdue ? 'bad' : 'good')}${dashKpi(r.to_approve, 'drafts waiting', r.to_approve ? 'warn' : '')}</div>
+    <div class="dh-cols">
+      <div class="dh-col done"><h5><i class="fa-solid fa-check"></i> Done</h5><ul>${done.map(d => li(d, d.delivered_at ? 'Delivered ' + dashFmt(d.delivered_at) : 'Live on the site')).join('') || '<li><span>Nothing marked done yet</span></li>'}</ul></div>
+      <div class="dh-col doing"><h5><i class="fa-solid fa-person-digging"></i> In progress</h5><ul>${doing.map(d => li(d, (Date.parse(d.due_at) < now ? '<span style="color:#C0392B">Overdue</span> · ' : '') + 'Due ' + dashDay(d.due_at))).join('') || '<li><span>Nothing due in the next two weeks</span></li>'}</ul></div>
+      <div class="dh-col next"><h5><i class="fa-solid fa-forward"></i> Up next</h5><ul>${next.map(d => li(d, d.due_at ? 'Due ' + dashDay(d.due_at) : `Month ${d.month_offset || 1}`)).join('') || '<li><span>Nothing else planned</span></li>'}</ul></div>
+    </div>
+    <div class="dh-grid" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)">
+      <div><div class="dh-card"><h3>Month by month</h3><p class="cs">Every deliverable in the contract. Green is done, blue is ready, red is late.</p>
+        <div class="dh-tl">${Object.keys(months).map(Number).sort((a, b) => a - b).map(m => `<div class="dh-tl-m ${curM && m < curM ? 'past' : curM === m ? 'cur' : ''}"><h6>Month ${m}<span>${months[m].filter(isDone).length} of ${months[m].length} done${curM === m ? ' · now' : ''}</span></h6><div class="dh-chips">${months[m].map(chip).join('')}</div></div>`).join('') || '<div class="dh-empty">No plan yet.</div>'}</div></div></div>
+      <div><div class="dh-card"><h3>Account</h3><div class="dh-facts">
+          <div><b>Setup</b><span class="dh-st ${st[0]}">${esc(st[1])}</span></div><div><b>Report</b><span class="dh-st ${rc.level}">${rc.level === 'ok' ? 'Looks good' : rc.level === 'bad' ? 'Needs fixing' : 'Second look'}</span></div>
+          <div><b>Contract</b>${r.evergreen ? 'Evergreen' : (r.start ? esc(dashFmt(r.start + 'T12:00:00Z')) : '—') + ' to ' + (r.end ? esc(dashFmt(r.end + 'T12:00:00Z')) : '—')}</div><div><b>Plan</b>${esc(typeof planLabel === 'function' ? planLabel(r.tier) : r.tier || '')}${(r.addons || []).length ? ' + ' + esc(r.addons.join(', ')) : ''}</div>
+          <div><b>Main goal</b>${esc(goal || '—')}</div><div><b>Client contact</b>${esc(iv.contact_name || '—')}${iv.contact_email ? `<br><small>${esc(iv.contact_email)}</small>` : ''}</div>
+          <div><b>Connected</b>${dashIcons(r)}</div><div><b>Reviews</b>${r.rep ? `${dashNum(r.rep.total)} · ★ ${r.rep.rating ? Number(r.rep.rating).toFixed(1) : '—'}` : '—'}</div>
+        </div>
+        ${rc.flags.length ? `<ul class="dh-flags" style="margin-top:12px">${rc.flags.map(fl => `<li class="${fl[0]}"><i class="fa-solid fa-triangle-exclamation"></i><span>${esc(fl[1])}</span></li>`).join('')}</ul>` : ''}
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="dh-btn ghost" onclick="dashAcctClose();dashGo('${esc(r.id)}','intake')">Client intake</button><button class="dh-btn ghost" onclick="dashAcctClose();dashGo('${esc(r.id)}','report')">Latest report</button></div></div>
+      <div class="dh-card"><h3>Recent activity</h3><ul class="dh-feed">${feed.slice(0, 25).map(f => `<li><i class="fa-solid ${f[1]}"></i><span>${esc(f[2])}</span><em>${esc(dashFmt(f[0]))}</em></li>`).join('') || '<li><span>No activity yet</span></li>'}</ul></div></div>
+    </div>`;
+}
+function dashAcctKey(e) { if (e.key === 'Escape') dashAcctClose(); }
+function dashAcctClose() { document.querySelectorAll('.dh-dr,.dh-dr-ov').forEach(x => x.remove()); document.removeEventListener('keydown', dashAcctKey); }
+
+// ── Super admins: everything ───────────────────────────────────────────────
+function dashAdmin(rows) {
+  const checks = rows.map(r => ({ r, ...dashReportCheck(r) }));
+  const ms = dashMonthStart(0);
+  const built = checks.filter(x => x.r.snap && new Date(x.r.snap.built_at) >= ms).length;
+  const overdue = rows.reduce((n, r) => n + r.dl.overdue, 0), week = rows.reduce((n, r) => n + r.dl.week, 0);
+  const approve = rows.reduce((n, r) => n + r.to_approve, 0), live = rows.reduce((n, r) => n + r.live_month + r.dl.delivered_month, 0);
+  const inSetup = rows.filter(r => !['Set up', 'Live'].includes(dashSetupStage(r)[1]));
+  const people = (USERS || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  const seo = people.filter(u => dashTeamOf(u) === 'seo').map(u => { const m = dashMine(rows, 'seo', u); return { u, n: m.length, overdue: m.reduce((s, r) => s + r.dl.overdue, 0), week: m.reduce((s, r) => s + r.dl.week, 0), approve: m.reduce((s, r) => s + r.to_approve, 0), done: m.reduce((s, r) => s + r.live_month + r.dl.delivered_month, 0) }; });
+  const ams = people.filter(u => dashTeamOf(u) === 'am').map(u => { const m = dashMine(rows, 'am', u); return { u, n: m.length, setup: m.filter(r => !['Set up', 'Live'].includes(dashSetupStage(r)[1])).length, overdue: m.reduce((s, r) => s + r.dl.overdue, 0) }; });
+  const unassigned = rows.filter(r => !r.strategist_id);
+  const worst = checks.filter(x => x.level === 'bad').slice(0, 8);
+  const lateClients = rows.filter(r => r.dl.overdue).sort((a, b) => b.dl.overdue - a.dl.overdue).slice(0, 8);
+  const viewBtn = u => `<button class="dh-btn ghost" onclick="dashViewAs('${esc(u.id)}')"><i class="fa-regular fa-eye"></i> View as</button>`;
+  return `<div class="dh-kpis">${dashKpi(rows.length, 'active clients', 'navy')}${dashKpi(`${built}<small style="font-size:16px;color:var(--s-mut)"> / ${rows.length}</small>`, `reports built in ${dashMonthName(ms)}`, '', "DASH.team='digital';renderHome()")}
+      ${dashKpi(checks.filter(x => x.level === 'bad').length, 'reports to fix first', 'bad', "DASH.team='digital';DASH.filter='bad';renderHome()")}${dashKpi(overdue, 'tasks overdue', overdue ? 'bad' : 'good')}
+      ${dashKpi(week, 'due this week')}${dashKpi(approve, 'drafts to approve', approve ? 'warn' : '')}${dashKpi(live, 'done this month', 'good')}${dashKpi(inSetup.length, 'accounts in setup', inSetup.length ? 'warn' : '')}</div>
+    <div class="dh-grid"><div>
+      <div class="dh-card"><h3>SEO strategists</h3><table class="dh-tbl"><thead><tr><th>Person</th><th class="num">Clients</th><th class="num">Overdue</th><th class="num">This week</th><th class="num">To approve</th><th class="num">Done this month</th><th></th></tr></thead><tbody>
+        ${seo.map(x => `<tr><td class="cl"><b>${esc(x.u.name)}</b></td><td class="num">${x.n}</td><td class="num" style="${x.overdue ? 'color:#C0392B;font-weight:800' : ''}">${x.overdue}</td><td class="num">${x.week}</td><td class="num">${x.approve}</td><td class="num">${x.done}</td><td style="text-align:right">${viewBtn(x.u)}</td></tr>`).join('')}
+        ${unassigned.length ? `<tr><td class="cl"><b style="color:#C0392B">Not assigned</b></td><td class="num">${unassigned.length}</td><td colspan="5" style="color:var(--s-mut)">${esc(unassigned.slice(0, 4).map(r => r.name).join(', '))}${unassigned.length > 4 ? '…' : ''}</td></tr>` : ''}</tbody></table></div>
+      <div class="dh-card"><h3>Account managers</h3><table class="dh-tbl"><thead><tr><th>Person</th><th class="num">Accounts</th><th class="num">In setup</th><th class="num">Overdue</th><th></th></tr></thead><tbody>
+        ${ams.map(x => `<tr><td class="cl"><b>${esc(x.u.name)}</b></td><td class="num">${x.n}</td><td class="num">${x.setup}</td><td class="num" style="${x.overdue ? 'color:#C0392B;font-weight:800' : ''}">${x.overdue}</td><td style="text-align:right">${viewBtn(x.u)}</td></tr>`).join('')}</tbody></table></div>
+    </div><div>
+      <div class="dh-card"><h3>Reports to fix first <span class="n">${checks.filter(x => x.level === 'bad').length}</span></h3><ul class="dh-list">${worst.map(x => `<li style="cursor:pointer" onclick="dashGo('${esc(x.r.id)}','report')"><span class="ki bad"><i class="fa-solid fa-chart-column"></i></span><div class="tx"><b>${esc(x.r.name)}</b><span>${esc(x.flags.filter(f => f[0] === 'bad').map(f => f[1]).join(' · '))}</span></div></li>`).join('') || '<div class="dh-empty">None.</div>'}</ul>
+        <button class="dh-btn ghost" style="margin-top:8px" onclick="DASH.team='digital';DASH.filter='attn';renderHome()">Open the report check</button></div>
+      <div class="dh-card"><h3>Most overdue</h3><ul class="dh-list">${lateClients.map(r => `<li style="cursor:pointer" onclick="dashAcct('${esc(r.id)}')"><span class="ki bad"><i class="fa-solid fa-clock"></i></span><div class="tx"><b>${esc(r.name)}</b><span>${esc(dashUserName(r.strategist_id) || 'Not assigned')} · ${esc(r.am_name || '')}</span></div><span class="when" style="color:#C0392B;font-weight:800">${r.dl.overdue}</span></li>`).join('') || '<div class="dh-empty">Nothing overdue.</div>'}</ul></div>
+      <div class="dh-card"><h3>Accounts in setup <span class="n">${inSetup.length}</span></h3><ul class="dh-list">${inSetup.map(r => { const st = dashSetupStage(r); return `<li style="cursor:pointer" onclick="dashAcct('${esc(r.id)}')"><div class="tx"><b>${esc(r.name)}</b><span>${esc(r.am_name || '')} · ${esc(dashUserName(r.strategist_id) || 'no strategist')}</span></div><span class="dh-st ${st[0]}">${esc(st[1])}</span></li>`; }).join('') || '<div class="dh-empty">None right now.</div>'}</ul></div>
+    </div></div>`;
+}
+
+// ── view as: the whole console as someone else sees it ─────────────────────
+function dashViewAs(userId) {
+  const u = (USERS || []).find(x => x.id === userId); if (!u) return;
+  if (!REAL_ME) REAL_ME = { ...me };
+  // keep the real id (writes are still recorded as you); change what the
+  // console shows: role, team, name
+  me = { ...REAL_ME, role: u.role, team: u.team || null, name: u.name, email: REAL_ME.email, initials: u.initials || REAL_ME.initials,
+    viewing: { id: u.id, name: u.name, email: u.email, role: u.role, team: u.team || null } };
+  DASH.team = null; DASH.q = ''; DASH.filter = 'attn'; DASH.tab = 'check';
+  dashViewBar();
+  onAuth();
+}
+function dashStopViewing() {
+  if (!REAL_ME) return;
+  me = REAL_ME; REAL_ME = null; DASH.team = null;
+  dashViewBar();
+  onAuth();
+}
+function dashViewBar() {
+  dashStyles();
+  let b = document.getElementById('viewas-bar');
+  if (!me.viewing) { if (b) b.remove(); document.body.classList.remove('viewing-as'); return; }
+  if (!b) { b = document.createElement('div'); b.id = 'viewas-bar'; document.body.appendChild(b); }
+  b.innerHTML = `<i class="fa-regular fa-eye"></i> Viewing as ${esc(me.viewing.name)} (${esc(DASH_TEAMS[dashTeamOf(me.viewing)])}) <small>· still signed in as ${esc(REAL_ME.name)}, so anything you change is saved as you</small><button onclick="dashStopViewing()">Stop viewing</button>`;
+  document.body.classList.add('viewing-as');
+}

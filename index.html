@@ -1060,7 +1060,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in →</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.60.0</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.61.0</div>
   </div>
   </div>
 </div>
@@ -1068,14 +1068,17 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
 <!-- ═══════════ APP SHELL: sidebar · topbar · canvas ═══════════ -->
 <div id="v-app" style="display:none">
   <aside class="sidebar" id="app-header">
-    <div class="sb-logo" onclick="navigate('groups')">
+    <div class="sb-logo" onclick="navigate('home')">
       <span class="icn">44</span><span>44i<small>DIGITAL</small></span>
       <span class="internal-chip">Internal</span>
     </div>
     <div class="sb-label">Overview</div>
+    <button class="sb-item" id="nav-home" onclick="navigate('home')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>
+      Home</button>
     <button class="sb-item" id="nav-groups" onclick="navigate('groups')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
-      Dashboard</button>
+      Partner groups</button>
     <button class="sb-item" id="nav-clients" onclick="sideGo('clients')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
       Clients</button>
@@ -1133,6 +1136,8 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
   <div class="wrap"><div class="crumb" id="crumb" style="display:none"></div></div>
 
   <!-- ── GROUPS (top level) ── -->
+  <!-- V5.61.0: role home dashboards (assets/dashboards.js) -->
+  <div id="v-home" style="display:none"><div id="home-body"></div></div>
   <div id="v-groups" style="display:none">
     <div class="wrap">
       <div class="kpi-row" id="strip"></div>
@@ -1148,7 +1153,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.60.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.61.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1196,7 +1201,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.60.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.61.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1363,7 +1368,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.60.0 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.61.0 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1381,7 +1386,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.60.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.61.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1450,7 +1455,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.60.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.61.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1698,12 +1703,13 @@ let STRATEGISTS = USERS.filter(u=>u.role==='strategist');
 // violate clients.strategist_id and made "Add & generate" fail).
 async function loadStaff(){
   if(OFFLINE) return;
-  let {data,error}=await sb.from('profiles').select('id,name,email,role,trello_username');
+  let {data,error}=await sb.from('profiles').select('id,name,email,role,trello_username,team');
+  if(error) ({data,error}=await sb.from('profiles').select('id,name,email,role,trello_username'));
   if(error) ({data,error}=await sb.from('profiles').select('id,name,email,role'));
   if(error||!data||!data.length){ console.warn('profiles list unavailable — strategist picker will be empty',error); USERS=[]; STRATEGISTS=[]; return; }
   const roleMap={super_admin:'admin', account_manager:'am', strategist:'strategist'};
   USERS=data.map(p=>({ id:p.id, name:p.name||String(p.email||'').split('@')[0], email:p.email,
-    role:roleMap[p.role]||p.role||'strategist', trello:String(p.trello_username||'').replace(/^@/,''),
+    role:roleMap[p.role]||p.role||'strategist', team:p.team||null, trello:String(p.trello_username||'').replace(/^@/,''),
     initials:(p.name||'?').replace(/[^A-Za-z]/g,'').slice(0,2).toUpperCase()||'··' }));
   // only actual strategists are assignable — set roles in Team & access
   STRATEGISTS=USERS.filter(u=>u.role==='strategist');
@@ -1835,12 +1841,13 @@ async function loadGroupClients(){
   groupClients=(data||[]).map(mapClient);
 }
 async function loadMe(uid){
-  let {data,error}=await sb.from('profiles').select('name,email,role,ui_version,ui_admin').eq('id',uid).single();
+  let {data,error}=await sb.from('profiles').select('name,email,role,ui_version,ui_admin,team').eq('id',uid).single();
+  if(error) ({data,error}=await sb.from('profiles').select('name,email,role,ui_version,ui_admin').eq('id',uid).single());
   if(error) ({data,error}=await sb.from('profiles').select('name,email,role').eq('id',uid).single());
   if(error||!data){ console.error(error); return false; }
   const roleMap={super_admin:'admin', account_manager:'am', strategist:'strategist'};
   me={ id:uid, name:data.name, email:data.email, role:roleMap[data.role]||'strategist',
-       ui_version:data.ui_version||'current', ui_admin:!!data.ui_admin,
+       ui_version:data.ui_version||'current', ui_admin:!!data.ui_admin, team:data.team||null,
        initials:(data.name||'?').replace(/[^A-Za-z]/g,'').slice(0,2).toUpperCase()||'··' };
   // V5.56.0 design switch: the page is leaving for the other design, so the
   // sign-in never finishes here (the other copy signs in with the same session).
@@ -1868,11 +1875,21 @@ function classicBadge(){
   document.body.appendChild(b);
 }
 let UI_VERSIONS={};
+let TEAMS_BY_ID={};
 async function loadUiVersions(){
-  UI_VERSIONS={};
-  if(!me.ui_admin) return;
-  const {data}=await sb.from('profiles').select('id,ui_version');
-  (data||[]).forEach(r=>{ UI_VERSIONS[r.id]=r.ui_version||'current'; });
+  UI_VERSIONS={}; TEAMS_BY_ID={};
+  let {data,error}=await sb.from('profiles').select('id,ui_version,team');
+  if(error) ({data}=await sb.from('profiles').select('id,ui_version'));
+  (data||[]).forEach(r=>{ UI_VERSIONS[r.id]=r.ui_version||'current'; TEAMS_BY_ID[r.id]=r.team||''; });
+}
+// V5.61.0: which home dashboard each person gets (super admins set it)
+async function teamSetDash(i, sel){
+  const u=TEAM_USERS[i]; if(!u) return;
+  const v=sel.value||null, prev=TEAMS_BY_ID[u.id]||'';
+  const {error}=await sb.rpc('set_team',{p_user:u.id, p_team:v});
+  if(error){ sel.value=prev; showToast('Could not change the dashboard: '+error.message,true); return; }
+  TEAMS_BY_ID[u.id]=v||''; const su=USERS.find(x=>x.id===u.id); if(su) su.team=v; if(typeof DASH!=='undefined') DASH.rows=null;
+  showToast(`${u.name||u.email} gets the ${v?DASH_TEAMS[v]:'role-based'} dashboard`,false,true);
 }
 async function teamSetDesign(i, sel){
   const u=TEAM_USERS[i]; if(!u) return;
@@ -1944,7 +1961,7 @@ function renderTeam(){
   if(!TEAM_USERS.length){ list.innerHTML='<div class="wmeta" style="padding:18px 0">No users yet.</div>'; return; }
   const fmt=d=>d?new Date(d).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'never';
   list.innerHTML=`<table class="team-tbl"><thead><tr>
-      <th>Name</th><th>Email</th><th>Role</th><th>Trello @</th>${me.ui_admin?'<th title="Which console design they get. Only you can change this.">Design</th>':''}<th>Last sign-in</th><th style="text-align:right">Actions</th>
+      <th>Name</th><th>Email</th><th>Role</th><th title="Which home dashboard they land on">Dashboard</th><th>Trello @</th>${me.ui_admin?'<th title="Which console design they get. Only you can change this.">Design</th>':''}<th>Last sign-in</th><th style="text-align:right">Actions</th>
     </tr></thead><tbody>${TEAM_USERS.map((u,i)=>`<tr>
       <td><b>${esc(u.name||'—')}</b>${u.id===me.id?' <span class="wmeta">(you)</span>':''}</td>
       <td>${esc(u.email||'')}</td>
@@ -1952,6 +1969,7 @@ function renderTeam(){
         `<option value="${v}"${u.role===v?' selected':''}>${l}</option>`).join('')}
         ${u.role&&!TEAM_ROLE_LABEL[u.role]?`<option value="${esc(u.role)}" selected>${esc(u.role)}</option>`:''}
         ${!u.role?'<option value="" selected>— no profile —</option>':''}</select></td>
+      <td><select onchange="teamSetDash(${i},this)" title="Which home dashboard they land on"><option value="">From role</option>${Object.entries(typeof DASH_TEAMS!=='undefined'?DASH_TEAMS:{}).map(([k,l])=>`<option value="${k}"${(TEAMS_BY_ID[u.id]||'')===k?' selected':''}>${l}</option>`).join('')}</select></td>
       <td><input class="team-at" value="${esc(u.trello_username||'')}" placeholder="@username" onchange="teamSetTrello(${i},this)" title="Their Trello username — used to tag them on package cards"></td>
       ${me.ui_admin?`<td><select onchange="teamSetDesign(${i},this)" title="Classic = the pre-redesign console"><option value="current"${(UI_VERSIONS[u.id]||'current')==='current'?' selected':''}>Current</option><option value="classic"${UI_VERSIONS[u.id]==='classic'?' selected':''}>Classic</option></select></td>`:''}
       <td>${fmt(u.last_sign_in_at)}</td>
@@ -2815,13 +2833,14 @@ function onAuth(){
   loadCatalog();  // plan/service catalog — fire-and-forget; falls back to SERVICE_CATALOG
   document.getElementById('h-name').textContent=me.name;
   document.getElementById('h-av').textContent=me.initials;
-  const rc=document.getElementById('h-role'); rc.textContent=ROLE_LABEL[me.role]; rc.className='role-chip role-'+me.role;
+  const rc=document.getElementById('h-role'); rc.textContent=(me.team&&typeof DASH_TEAMS!=='undefined'&&DASH_TEAMS[me.team])||ROLE_LABEL[me.role]; rc.className='role-chip role-'+me.role;
+  if(typeof dashViewBar==='function') dashViewBar();
   const isAdmin=me.role==='admin';
   document.getElementById('nav-team').style.display=isAdmin?'':'none';
   document.getElementById('nav-team-label').style.display=isAdmin?'':'none';
   if(DEEP){ openDeep(); return; }
   if(GBP_RETURN&&isAdmin){ const r=GBP_RETURN; GBP_RETURN=null; navigate('team'); showToast(r.gbp==='connected'?`Google Business Profile ${r.gbp_msg||'connected'}`:`Google Business Profile not connected — ${r.gbp_msg||'unknown error'}`,r.gbp!=='connected',r.gbp==='connected'); return; }
-  navigate('groups');
+  navigate(typeof renderHome==='function'?'home':'groups');
 }
 function showErr(m){ const e=document.getElementById('l-err'); e.textContent=m; e.style.display='block'; }
 
@@ -2831,17 +2850,24 @@ function showErr(m){ const e=document.getElementById('l-err'); e.textContent=m; 
 let currentView='login';
 function navigate(view){
   currentView=view;
-  ['v-login','v-app','v-groups','v-group','v-package','v-team','v-rep'].forEach(id=>document.getElementById(id).style.display='none');
+  ['v-login','v-app','v-home','v-groups','v-group','v-package','v-team','v-rep'].forEach(id=>document.getElementById(id).style.display='none');
   document.querySelectorAll('.sidebar .sb-item').forEach(b=>b.classList.remove('active'));
   if(view==='login'){ document.getElementById('v-login').style.display=''; return; }
   document.getElementById('v-app').style.display='';
   const setTB=(t,s)=>{ document.getElementById('tb-title').textContent=t; document.getElementById('tb-sub').textContent=s; };
   const sw=document.getElementById('tb-search-wrap'), si=document.getElementById('tb-search');
   si.value='';
-  if(view==='groups'){
+  if(view==='home'){
+    document.getElementById('v-home').style.display='';
+    document.getElementById('nav-home').classList.add('active');
+    setTB('Home', typeof dashTeamOf==='function' ? (DASH_TEAMS[dashTeamOf(me.viewing||me)]||'')+' dashboard' : '');
+    sw.style.display='none';
+    document.getElementById('crumb').style.display='none';
+    if(typeof renderHome==='function') renderHome();
+  } else if(view==='groups'){
     document.getElementById('v-groups').style.display='';
     document.getElementById('nav-groups').classList.add('active');
-    setTB('Dashboard', `${GROUPS.length} partner groups · white-label delivery`);
+    setTB('Partner groups', `${GROUPS.length} partner groups · white-label delivery`);
     sw.style.display=''; si.placeholder='Search partner groups…';
     populateGroupFilters(); renderCrumb('groups');
     (async()=>{ await loadRollup(); await renderStrip(); renderGroups(); })();
@@ -7989,7 +8015,8 @@ async function init(){
 init();
 
 </script>
-<script src="assets/setup-coach.js?v=5.60.0"></script>
-<script src="assets/setup-flow.js?v=5.60.0"></script>
+<script src="assets/setup-coach.js?v=5.61.0"></script>
+<script src="assets/setup-flow.js?v=5.61.0"></script>
+<script src="assets/dashboards.js?v=5.61.0"></script>
 </body>
 </html>
