@@ -73,6 +73,7 @@ function shStyles() {
   .sh-tbl{width:100%;border-collapse:collapse;background:var(--s-card);border:1px solid var(--s-border);border-radius:22px;overflow:hidden;font-size:14px}
   .sh-tbl th{text-align:left;font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--s-mut);padding:16px 20px;border-bottom:1px solid var(--s-border)}
   .sh-tbl td{padding:16px 20px;border-bottom:1px solid var(--s-border)} .sh-tbl tr:last-child td{border-bottom:0} .sh-tbl .num{text-align:right}
+  body:not(.sh-off) #v-app a:not([class]){color:#629AD0;text-decoration:none;font-weight:600} body:not(.sh-off) #v-app a:not([class]):hover{text-decoration:underline}
   .sh-btn{border:0;border-radius:999px;padding:8px 15px;font:inherit;font-weight:700;font-size:13px;background:var(--s-card);color:var(--s-ink);box-shadow:inset 0 0 0 1.5px var(--s-border);cursor:pointer;display:inline-flex;gap:7px;align-items:center}
   .sh-btn:hover{box-shadow:inset 0 0 0 1.5px #629AD0} .sh-btn.pri{background:#629AD0;color:#fff;box-shadow:none}
   .sh-empty{padding:40px;text-align:center;color:var(--s-mut);background:var(--s-card);border:1px dashed var(--s-border);border-radius:22px}
