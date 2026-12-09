@@ -231,7 +231,7 @@ function sfStyles() {
     --w-sh-sm:0 1px 0 rgba(44,72,99,.04),0 4px 14px -4px rgba(44,72,99,.12);--w-sh:0 1px 0 rgba(44,72,99,.04),0 12px 32px -8px rgba(44,72,99,.14);--w-sh-lg:0 2px 0 rgba(44,72,99,.04),0 32px 64px -16px rgba(44,72,99,.22);
     --w-ease:cubic-bezier(.2,.7,.2,1);
     position:fixed;inset:0;z-index:900;font-family:'Manrope',system-ui,sans-serif;color:var(--w-ink);-webkit-font-smoothing:antialiased}
-  body[data-theme="dark"] .sf-ov{--w-bg:#0F1B2A;--w-card:#16263A;--w-ink:#E6EDF5;--w-soft:#AFC0D1;--w-quiet:#7F93A8;--w-rule:rgba(255,255,255,.10);--w-input:rgba(255,255,255,.18);
+  body[data-theme="dark"] .sf-ov{--w-bg:#07111F;--w-card:#0E1B2F;--w-ink:#E6EDF5;--w-soft:#AFC0D1;--w-quiet:#7F93A8;--w-rule:rgba(255,255,255,.10);--w-input:rgba(255,255,255,.18);
     --w-blue-t:rgba(98,154,208,.16);--w-mint-t:rgba(162,210,156,.14);--w-warn-t:rgba(232,153,35,.14);--w-sh-sm:0 4px 14px -4px rgba(0,0,0,.4);--w-sh:0 12px 32px -8px rgba(0,0,0,.45);--w-sh-lg:0 32px 64px -16px rgba(0,0,0,.55)}
   .sf-ov.sf-modal{background:rgba(15,27,40,.45);display:flex;align-items:center;justify-content:center;padding:24px;backdrop-filter:blur(3px);animation:sfFade .2s var(--w-ease)}
   /* full-screen app */

@@ -67,16 +67,17 @@ body{
   --sb-active:rgba(75,155,215,0.22); --sb-active-fg:#2F6FA8; --sb-border:rgba(43,72,99,0.12);
 }
 body[data-theme="dark"]{
-  --s-canvas:#152536; --s-card:#1F3247; --s-sunk:#1A2C40; --s-sunk2:#2A415A;
-  --s-border:#32495F; --s-div:#2A3F55;
-  --s-head:#F2F7FB; --s-ink:#D9E4EE; --s-mut:#9DB1C4; --s-mut1:#BACAD9;
-  --s-faint:#6E869C; --s-faint2:#41586F;
-  --s-topbar:rgba(23,39,56,0.92);
-  --s-blue-text:#85BCE7; --s-green-text:#A5D3A0; --s-warn-text:#EBB672;
-  --s-tint-blue:rgba(75,155,215,0.18); --s-tint-green:rgba(111,181,106,0.18); --s-tint-warn:rgba(232,153,35,0.18); --s-tint-crit:rgba(225,72,59,0.18);
-  --sb-bg:#1B3145; --sb-fg:rgba(255,255,255,0.62); --sb-fg-strong:#FFFFFF;
-  --sb-label:rgba(255,255,255,0.35); --sb-hover:rgba(255,255,255,0.07);
-  --sb-active:rgba(75,155,215,0.28); --sb-active-fg:#FFFFFF; --sb-border:rgba(255,255,255,0.1)
+  /* V5.81.0: deep midnight sapphire (was a grey slate) */
+  --s-canvas:#07111F; --s-card:#0E1B2F; --s-sunk:#0A1627; --s-sunk2:#14253E;
+  --s-border:#1C3150; --s-div:#152842;
+  --s-head:#F3F6FB; --s-ink:#DCE6F2; --s-mut:#8FA4C2; --s-mut1:#B7C7DC;
+  --s-faint:#5E7698; --s-faint2:#263D5E;
+  --s-topbar:rgba(8,18,33,0.84);
+  --s-blue-text:#93C4F2; --s-green-text:#A8D8A2; --s-warn-text:#EDBB78;
+  --s-tint-blue:rgba(98,154,208,0.16); --s-tint-green:rgba(111,181,106,0.16); --s-tint-warn:rgba(232,153,35,0.16); --s-tint-crit:rgba(225,72,59,0.17);
+  --sb-bg:#050D19; --sb-fg:rgba(226,236,250,0.62); --sb-fg-strong:#FFFFFF;
+  --sb-label:rgba(226,236,250,0.34); --sb-hover:rgba(140,185,240,0.07);
+  --sb-active:rgba(98,154,208,0.20); --sb-active-fg:#FFFFFF; --sb-border:rgba(140,185,240,0.10)
 }
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'Manrope',system-ui,sans-serif;color:var(--s-ink);background:var(--s-canvas);line-height:1.5;-webkit-font-smoothing:antialiased;transition:background 240ms var(--ease)}
@@ -1062,7 +1063,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.80.0</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.81.0</div>
   </div>
   </div>
 </div>
@@ -1159,7 +1160,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.80.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.81.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1207,7 +1208,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.80.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.81.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1376,7 +1377,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.80.0 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.81.0 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1394,7 +1395,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.80.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.81.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1469,7 +1470,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.80.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.81.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -2245,7 +2246,7 @@ async function replanCampaign(c){
   const span=horizonOf(c), cur=cycleOf(c);
   // 'skipped' rows normally live in the past (mid-campaign imports); one at or
   // past the current month means the campaign month moved earlier — re-fund it.
-  const replannable=d=>(d.state==='planned'||d.state==='skipped') && !d.topic_id && !d.extra && (d.month_offset||1)>=cur;   // extras (V5.80.0) are never re-planned away
+  const replannable=d=>(d.state==='planned'||d.state==='skipped') && !d.topic_id && !d.extra && (d.month_offset||1)>=cur;   // extras (V5.81.0) are never re-planned away
   const keep=all.filter(d=>!replannable(d)), drop=all.filter(replannable);
   if(drop.length){
     const {error}=await sb.from('deliverables').delete().in('id',drop.map(d=>d.id));
@@ -6428,7 +6429,7 @@ async function generatePackage(){
       const n=data.counts||{content_topics:(PK&&PK.topics?PK.topics.length:0)};
       const fixIds = Array.isArray(data.fix_ids) ? data.fix_ids : [];
       showToast(`Audit complete — ${n.competitors||0} competitors · ${n.opportunities||0} opportunities · ${n.findings||0} findings · ${fixIds.length} fixes · ${n.content_topics||0} content pieces`, false, true);
-      // Fixes are written automatically; content topics wait for approval (V5.80.0). Kick off the fix
+      // Fixes are written automatically; content topics wait for approval (V5.81.0). Kick off the fix
       // artifacts in parallel so the package opens fully drafted. Then build the
       // client progress report. Each step is non-blocking on the others' results.
       // Auto-fill any contracted content slots the audit couldn't fund from
@@ -6436,7 +6437,7 @@ async function generatePackage(){
       const autoAdded = await autoFillTopics();
       if(activeClient!==c) return;
       const tasks = [];
-      // V5.80.0: new topics wait for a person to approve them (Write content →
+      // V5.81.0: new topics wait for a person to approve them (Write content →
       // Topics to approve); nothing is written until then.
       if((n.content_topics||0)+autoAdded > 0) setTimeout(()=>showToast(`${(n.content_topics||0)+autoAdded} new topic${((n.content_topics||0)+autoAdded)===1?' is':'s are'} waiting for approval on Write content`, false, true), 2500);
       // v1.8.1+: run-audit dispatches fix-writing server-side; we just watch
@@ -8103,18 +8104,18 @@ async function init(){
 init();
 
 </script>
-<script src="assets/setup-coach.js?v=5.80.0"></script>
-<script src="assets/setup-flow.js?v=5.80.0"></script>
-<script src="assets/calendar.js?v=5.80.0"></script>
-<script src="assets/client-shell.js?v=5.80.0"></script>
-<script src="assets/content-studio.js?v=5.80.0"></script>
-<script src="assets/publish.js?v=5.80.0"></script>
-<script src="assets/dashboards.js?v=5.80.0"></script>
-<script src="assets/report-renew.js?v=5.80.0"></script>
-<script src="assets/topbar.js?v=5.80.0"></script>
-<script src="assets/shell.js?v=5.80.0"></script>
-<script src="assets/admin-pages.js?v=5.80.0"></script>
-<script src="assets/forms.js?v=5.80.0"></script>
-<script src="assets/links.js?v=5.80.0"></script>
+<script src="assets/setup-coach.js?v=5.81.0"></script>
+<script src="assets/setup-flow.js?v=5.81.0"></script>
+<script src="assets/calendar.js?v=5.81.0"></script>
+<script src="assets/client-shell.js?v=5.81.0"></script>
+<script src="assets/content-studio.js?v=5.81.0"></script>
+<script src="assets/publish.js?v=5.81.0"></script>
+<script src="assets/dashboards.js?v=5.81.0"></script>
+<script src="assets/report-renew.js?v=5.81.0"></script>
+<script src="assets/topbar.js?v=5.81.0"></script>
+<script src="assets/shell.js?v=5.81.0"></script>
+<script src="assets/admin-pages.js?v=5.81.0"></script>
+<script src="assets/forms.js?v=5.81.0"></script>
+<script src="assets/links.js?v=5.81.0"></script>
 </body>
 </html>
