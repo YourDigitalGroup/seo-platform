@@ -11,8 +11,15 @@
 //
 //  Input:  { "client_id": "<uuid>", "draft_id": "<uuid>" }   // push content
 //      or  { "client_id": "<uuid>", "fix_id": "<uuid>" }     // push meta/schema
+//      or  { "client_id": "<uuid>", "package": {deploy package} }   // V2: one-click
+//          "Schedule posts": the console's deploy package (only APPROVED
+//          content, each piece dated on the campaign calendar) goes to the
+//          connector's /package route, the same code as WP Admin → Import &
+//          apply. Approved pieces are scheduled as WordPress "future" posts
+//          that publish themselves; nobody logs in to the site. Each push is
+//          logged in site_pushes.
 //
-//  Account managers / super admins only. The draft or fix must belong to the
+//  Staff with a role (super admin, account manager, strategist). The draft or fix must belong to the
 //  client, and the client URL must be a public hostname (no IPs, no internal
 //  hosts) — the request carries the site's write key. external_id is the
 //  TOPIC id, the same id the console's deploy package uses, so a push and a
@@ -38,6 +45,13 @@ async function gateCaller(req: Request, roles?: string[]): Promise<{ userId: str
   const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
   if (!tok) return json({ error: "sign in required" }, 401);
   if (svc && tok === svc) return { userId: null, role: "service" };
+  // The gateway verifies the JWT signature (verify_jwt on), so a service_role
+  // claim here is genuine (pg_cron / seop_invoke_function send that form).
+  try {
+    const part = tok.split(".")[1] || "";
+    const claims = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "=")));
+    if (claims?.role === "service_role") return { userId: null, role: "service" };
+  } catch { /* not a JWT */ }
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, svc, { auth: { persistSession: false } });
   const { data } = await admin.auth.getUser(tok);
   if (!data?.user) return json({ error: "sign in required" }, 401);
@@ -55,7 +69,7 @@ const PAGE_KINDS = new Set(["landing", "service", "pillar"]);
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
-  const who = await gateCaller(req, ["super_admin", "account_manager"]);
+  const who = await gateCaller(req, ["super_admin", "account_manager", "strategist"]);
   if (who instanceof Response) return who;
   try {
     const body = await req.json().catch(() => ({}));
@@ -81,7 +95,7 @@ Deno.serve(async (req) => {
       style === "pretty"
         ? `https://${host}/wp-json/seo-platform/v1${path}`
         : `https://${host}/?rest_route=${encodeURIComponent(`/seo-platform/v1${path}`)}`;
-    const call = async (path: string, payload: unknown) => {
+    const call = async (path: string, payload: unknown, timeoutMs = 20000) => {
       const styles: ("pretty" | "plain")[] = restStyle ? [restStyle] : ["pretty", "plain"];
       let lastErr = "";
       for (const style of styles) {
@@ -90,7 +104,7 @@ Deno.serve(async (req) => {
           headers: { "Authorization": `Bearer ${client.wp_api_key}`, "Content-Type": "application/json" },
           body: JSON.stringify(payload),
           redirect: "manual",                    // a redirect would turn the POST into a GET (and could carry the key elsewhere)
-          signal: AbortSignal.timeout(20000),
+          signal: AbortSignal.timeout(timeoutMs),
         });
         if (r.status >= 300 && r.status < 400) {
           throw new Error(`WordPress redirected to ${r.headers.get("location") || "another URL"} — update the client URL to the site's final address (www vs non-www, https)`);
@@ -107,6 +121,60 @@ Deno.serve(async (req) => {
       }
       throw new Error(`WordPress REST unreachable (${lastErr}) — is the connector plugin active?`);
     };
+
+    // ── Mode 0: one-click "Schedule posts" — the whole deploy package ──
+    if (body.package) {
+      const pkg = body.package;
+      if (!pkg || typeof pkg !== "object" || !["ydg-deploy-package", "44i-deploy-package"].includes(String(pkg.format || ""))) {
+        return json({ error: "not a deploy package" }, 400);
+      }
+      // the package must have been built for THIS client's site
+      let pkgHost = "";
+      try { pkgHost = new URL(String(pkg.site || "")).hostname.toLowerCase(); } catch { /* none */ }
+      const bare = (h: string) => h.replace(/^www\./, "");
+      if (pkgHost && bare(pkgHost) !== bare(host)) return json({ error: `this package was built for ${pkgHost}, not ${host}` }, 400);
+      // only approved content ever travels (the console filters too)
+      if (Array.isArray(pkg.content)) pkg.content = pkg.content.filter((c: any) => c && c.approved !== false);
+      const log = { client_id, pushed_by: who.userId };
+      try {
+        const res = await call("/package", pkg, 140000);
+        const applied: string[] = Array.isArray(res?.applied) ? res.applied : [];
+        const skipped: string[] = Array.isArray(res?.skipped) ? res.skipped : [];
+        const scheduled = applied.filter((x) => /^Scheduled "/.test(String(x))).length;
+        const published = applied.filter((x) => /" published — live now$/.test(String(x))).length;
+        await supa.from("site_pushes").insert({ ...log, ok: !!res?.ok, scheduled, published, applied: applied.length, skipped: skipped.length,
+          report: { applied: applied.slice(0, 300), skipped: skipped.slice(0, 300), manual: (res?.manual || []).slice(0, 100), imported_at: res?.imported_at || null } });
+        if (!client.wp_connected) await supa.from("clients").update({ wp_connected: true }).eq("id", client_id);
+        return json({ ok: !!res?.ok, kind: "package", scheduled, published, applied, skipped, manual: res?.manual || [] });
+      } catch (e) {
+        let msg = String((e as Error)?.message || e);
+        if (/WordPress 40[13]/.test(msg)) msg = "the site didn't accept this client's connector key: the SEO Platform Connector isn't installed or hasn't registered yet. It installs itself through Fortified 44i (SiteVitals); until then, download the deploy file and import it once in WP Admin → Settings → SEO Platform.";
+        await supa.from("site_pushes").insert({ ...log, ok: false, error: msg.slice(0, 500) });
+        return json({ error: "push failed", detail: msg }, 502);
+      }
+    }
+
+    // ── Check: does the site answer with this client's key? (GET /status) ──
+    if (body.check) {
+      const tryGet = async (style: "pretty" | "plain") => {
+        const r = await fetch(urlFor(style, "/status"), {
+          headers: { "Authorization": `Bearer ${client.wp_api_key}` }, redirect: "manual", signal: AbortSignal.timeout(15000),
+        });
+        const j = await r.json().catch(() => null);
+        return { status: r.status, j };
+      };
+      try {
+        let r = await tryGet("pretty");
+        if (r.status === 404 || !r.j) r = await tryGet("plain");
+        if (r.status >= 200 && r.status < 300 && r.j?.ok) {
+          if (!client.wp_connected) await supa.from("clients").update({ wp_connected: true }).eq("id", client_id);
+          return json({ ok: true, connected: true, version: r.j.connector_version || null, seo_plugin: r.j.seo_plugin || null });
+        }
+        return json({ ok: true, connected: false, reason: r.status === 401 || r.status === 403 ? "key not accepted: connector not installed or not registered yet" : `site answered HTTP ${r.status}` });
+      } catch (e) {
+        return json({ ok: true, connected: false, reason: `couldn't reach the site (${String(e).slice(0, 120)})` });
+      }
+    }
 
     // ── Mode 1: push a written content draft (as a DRAFT post/page) ──
     if (body.draft_id) {
@@ -151,7 +219,7 @@ Deno.serve(async (req) => {
       return json({ error: `kind '${f.kind}' is not auto-deployable — apply manually`, manual: true }, 422);
     }
 
-    return json({ error: "provide draft_id (content) or fix_id (meta/schema)" }, 400);
+    return json({ error: "provide package (schedule posts), draft_id (content) or fix_id (meta/schema)" }, 400);
   } catch (e) {
     console.error("publish-wp", e);
     return json({ error: "publish failed", detail: String(e) }, 502);
