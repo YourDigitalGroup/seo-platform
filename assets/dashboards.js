@@ -170,6 +170,12 @@ function dashStyles() {
   .dh-acct .row2{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 0;font-size:12.5px;color:var(--s-mut)}
   .dh-bar{height:6px;background:var(--s-sunk);border-radius:99px;overflow:hidden;margin:10px 0 4px} .dh-bar i{display:block;height:100%;background:linear-gradient(90deg,#629AD0,#A2D29C);border-radius:99px}
   .dh-empty{padding:26px;text-align:center;color:var(--s-mut);font-size:14px}
+  .md-greet{display:flex;gap:20px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#2C4863;color:#fff;border-radius:24px;padding:22px 26px;margin:0 0 18px;box-shadow:0 30px 60px -28px rgba(32,72,101,.55);animation:dhUp .45s both}
+  .md-greet h2{margin:0;font-size:28px;font-weight:500;letter-spacing:-.01em;color:#fff;text-transform:none;border:0;padding:0}
+  .md-greet h2 strong{font-weight:800;position:relative;z-index:0} .md-greet h2 strong::after{content:"";position:absolute;left:-3px;right:-4px;bottom:.06em;height:.26em;background:#629AD0;z-index:-1;transform:skewX(-12deg)}
+  .md-greet p{margin:6px 0 0;color:#C3D4E5;font-size:15px}
+  .md-next{display:flex;gap:10px;align-items:center;margin:12px 0 4px;padding:10px 12px;background:var(--s-sunk);border-radius:14px}
+  .md-next .lbl{font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#629AD0} .md-next .tx{flex:1;font-size:13.5px;font-weight:600;color:var(--s-ink)}
   .dh-loading{padding:60px;text-align:center;color:var(--s-mut)}
   /* account drawer */
   .dh-dr-ov{position:fixed;inset:0;background:rgba(15,27,40,.35);z-index:880;animation:dhFade .2s both}
@@ -304,44 +310,81 @@ function dashDigital(rows) {
     </tbody></table></div></div>`;
 }
 
-// ── SEO strategists: today, this week, attention, my clients ───────────────
+// ── SEO strategists: My Day (redesign screen 1) ────────────────────────────
+// Navy "what needs you" card, a numbers strip, a draggable This week strip,
+// and client lanes (stuck, ending soon, due this week, waiting, on track),
+// each card with ONE next step and the button that does it.
+function dashNext(r) {
+  const su = r.setup || {}, am = su.am || {}, st = su.strat || {};
+  const blockers = [];
+  if (am.done_at && !st.done_at) blockers.push(['fa-handshake', st.opened_at ? 'Setup not finished' : 'New account to set up', 'Guided setup', 'guide']);
+  if (!r.gsc) blockers.push(['fa-google', 'Search Console not connected', 'Connect', 'access']);
+  if (r.push && r.push.ok === false) blockers.push(['fa-paper-plane', 'Last send to the site failed', 'Try again', 'content']);
+  if (r.health && r.health.status && r.health.status !== 'success') blockers.push(['fa-triangle-exclamation', 'Search Console data not coming in', 'Check it', 'access']);
+  const endDays = r.end && !r.evergreen ? Math.round((Date.parse(r.end) - Date.now()) / 864e5) : null;
+  let next;
+  if (blockers.length) next = { lane: 'blocked', text: blockers[0][1], btn: blockers[0][2], go: blockers[0][3], score: 100 };
+  else if (endDays != null && endDays <= 45 && endDays >= -14) next = { lane: 'ending', text: endDays >= 0 ? `Contract ends in ${endDays} day${endDays === 1 ? '' : 's'}. Plan the renewal.` : `Contract ended ${-endDays} days ago`, btn: 'Open report', go: 'report', score: 80 - Math.max(0, endDays) / 2 };
+  else if (r.dl.overdue) next = { lane: 'week', text: `Catch up ${r.dl.overdue} overdue item${r.dl.overdue > 1 ? 's' : ''}`, btn: 'Open the plan', go: 'calendar', score: 60 + r.dl.overdue };
+  else if (r.to_approve) next = { lane: r.dl.week ? 'week' : 'ok', text: `Approve ${r.to_approve} draft${r.to_approve > 1 ? 's' : ''}`, btn: 'Review drafts', go: 'content', score: 40 + Math.min(20, r.to_approve) };
+  else if (r.dl.week) next = { lane: 'week', text: `${r.dl.week} item${r.dl.week > 1 ? 's' : ''} due this week${r.dl.next_due ? `, next ${dashFmt(r.dl.next_due)}` : ''}`, btn: 'Open the plan', go: 'calendar', score: 30 };
+  else if (am.started_at && !am.done_at) next = { lane: 'waiting', text: 'Waiting on the account manager\'s intake', btn: 'View intake', go: 'intake', score: 10 };
+  else next = { lane: 'ok', text: r.dl.next_due ? `On track. Next due ${dashFmt(r.dl.next_due)}` : 'On track', btn: 'Open', go: 'calendar', score: 0 };
+  return { ...next, blockers, endDays };
+}
+function dashClientCard(r, n, i) {
+  const st = dashSetupStage(r), m = Number((r.snap || {}).program_month) || null;
+  const len = r.evergreen ? null : (r.start && r.end ? Math.max(1, Math.round((Date.parse(r.end) - Date.parse(r.start)) / (30.4 * 864e5))) : null);
+  const monthPill = m ? `<span class="dh-st ${n.endDays != null && n.endDays < 0 ? 'bad' : n.endDays != null && n.endDays <= 45 ? 'warn' : 'mut'}">Month ${m}${len ? ' of ' + len : ''}</span>` : '';
+  const site = r.wp && r.wp_key ? '<span class="dh-st ok"><i class="fa-solid fa-circle" style="font-size:7px"></i> Website connected</span>' : r.wp ? '<span class="dh-st warn">Connector not confirmed</span>' : '<span class="dh-st mut">Placed by hand</span>';
+  const done = r.dl.delivered_month + r.live_month;
+  return `<div class="dh-acct md-card" style="animation-delay:${Math.min(i, 12) * 30}ms" onclick="dashGo('${esc(r.id)}','${n.go}')">
+    <div style="display:flex;gap:8px;justify-content:space-between;align-items:flex-start"><div style="min-width:0"><h4>${esc(r.name)}</h4><div class="g">${esc(r.group || '')} · ${esc(typeof planLabel === 'function' ? planLabel(r.tier) : r.tier || '')}</div></div>${monthPill}</div>
+    <div class="row2" style="margin-top:2px">${site}${r.snap && new Date(r.snap.built_at) >= dashMonthStart(0) ? '<span class="dh-st ok">Report built</span>' : ''}</div>
+    <div class="md-next"><span class="lbl">Next</span><span class="tx">${esc(n.text)}</span><button class="dh-btn" onclick="event.stopPropagation();dashGo('${esc(r.id)}','${n.go}')">${esc(n.btn)} <i class="fa-solid fa-arrow-right"></i></button></div>
+    ${n.blockers.length > 1 ? `<div class="row2" style="color:#C0392B"><i class="fa-solid fa-triangle-exclamation"></i> ${esc(n.blockers.slice(1, 3).map(b => b[1]).join(' · '))}${n.blockers.length > 3 ? ` +${n.blockers.length - 3} more` : ''}</div>` : ''}
+    <div class="row2">This month: <b style="color:var(--s-ink)">${done}</b> done · <b style="color:var(--s-ink)">${r.dl.week}</b> due this week${r.dl.overdue ? ` · <span style="color:#C0392B"><b>${r.dl.overdue}</b> overdue</span>` : ''}${r.to_approve ? ` · ${r.to_approve} to approve` : ''}</div></div>`;
+}
 async function dashSeo(rows, person) {
   const mine = dashMine(rows, 'seo', person);
   const ids = mine.map(r => r.id);
   let items = [];
   if (ids.length) {
-    const until = new Date(Date.now() + 7 * DAY_MS).toISOString();
-    const { data } = await sb.from('deliverables').select('id,client_id,name,kind,engine,state,due_at,topic_id,auto')
-      .in('client_id', ids).not('due_at', 'is', null).lt('due_at', until).not('state', 'in', '(delivered,skipped)').order('due_at').limit(400);
+    const until = new Date(Date.now() + 7 * 864e5).toISOString();
+    const { data } = await sb.from('deliverables').select(typeof CAL_COLS !== 'undefined' ? CAL_COLS : 'id,client_id,name,kind,engine,state,due_at,topic_id')
+      .in('client_id', ids).not('due_at', 'is', null).lt('due_at', until).not('state', 'in', '(delivered,skipped)').order('due_at').limit(500);
     items = data || [];
   }
-  const byId = Object.fromEntries(mine.map(r => [r.id, r]));
+  if (typeof calStyles === 'function') calStyles();
+  const nameOf = id => (mine.find(r => r.id === id) || {}).name || '';
   const startToday = new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' }) + 'T00:00:00-06:00').getTime();
   const overdue = items.filter(d => Date.parse(d.due_at) < startToday);
-  const today = items.filter(d => Date.parse(d.due_at) >= startToday && Date.parse(d.due_at) < startToday + DAY_MS);
-  const week = items.filter(d => Date.parse(d.due_at) >= startToday + DAY_MS);
-  const handoffs = mine.filter(r => (r.setup || {}).am && r.setup.am.done_at && !((r.setup || {}).strat || {}).done_at);
-  const approve = mine.reduce((n, r) => n + (r.to_approve || 0), 0);
-  const kindIc = k => ({ gbp_post: 'fa-store', blog: 'fa-pen-nib', pillar: 'fa-book-open', landing: 'fa-file-lines', service: 'fa-file-lines', faq: 'fa-circle-question' }[k] || 'fa-list-check');
-  const itemRow = (d, cls) => { const r = byId[d.client_id] || {}; const auto = r.wp && r.wp_key && d.kind !== 'gbp_post';
-    return `<li><span class="ki ${cls || ''}"><i class="fa-solid ${kindIc(d.kind)}"></i></span><div class="tx"><b>${esc(d.name || d.kind || 'Task')}</b><span>${esc(r.name || '')}${!person ? ' · ' + esc(dashUserName(r.strategist_id) || 'not assigned') : ''}${auto ? ' · goes live by itself, check it looks right' : d.kind === 'gbp_post' ? ' · post to Business Profile' : ''}</span></div>
-      <span class="when">${esc(dashDay(d.due_at))}</span><button class="dh-btn ${auto ? 'ghost' : ''}" onclick="dashGo('${esc(d.client_id)}','${d.kind === 'gbp_post' || d.engine === 'content' ? 'content' : 'plan'}')">Open</button></li>`; };
-  // attention: things that block the work
-  const attn = [];
-  handoffs.forEach(r => attn.push(['warn', 'fa-handshake', `${r.name}: handed off ${dashFmt(r.setup.am.done_at)}`, ((r.setup.strat || {}).opened_at ? 'Finish the guided setup' : 'Start the guided setup'), `dashGo('${r.id}','guide')`]));
-  mine.filter(r => !r.gsc).forEach(r => attn.push(['bad', 'fa-google', `${r.name}: Search Console not connected`, 'Reports and verification need it', `dashGo('${r.id}','access')`]));
-  mine.filter(r => r.push && r.push.ok === false).forEach(r => attn.push(['bad', 'fa-paper-plane', `${r.name}: last send to the site failed`, 'Open the client and try Schedule posts again', `dashGo('${r.id}','content')`]));
-  mine.filter(r => (r.to_approve || 0) >= 8).forEach(r => attn.push(['warn', 'fa-file-pen', `${r.name}: ${r.to_approve} drafts waiting for approval`, 'Approved pieces schedule themselves', `dashGo('${r.id}','content')`]));
-  return `<div class="dh-kpis">${dashKpi(overdue.length, 'overdue', overdue.length ? 'bad' : 'good')}${dashKpi(today.length, 'due today', today.length ? 'navy' : '')}
-      ${dashKpi(week.length, 'due the rest of this week')}${dashKpi(approve, 'drafts to approve', approve ? 'warn' : 'good')}${dashKpi(handoffs.length, 'new accounts to set up', handoffs.length ? 'warn' : '')}${dashKpi(mine.length, 'clients')}</div>
-    <div class="dh-grid"><div>
-      <div class="dh-card"><h3>${person ? 'Your week' : 'This week'} <span class="n">${items.length}</span></h3><p class="cs">Locked due dates for your clients. Website pieces on connected sites go live by themselves: just check them.</p>
-        ${overdue.length ? `<div class="dh-grp bad"><i class="fa-solid fa-circle-exclamation"></i> Overdue</div><ul class="dh-list">${overdue.map(d => itemRow(d, 'bad')).join('')}</ul>` : ''}
-        <div class="dh-grp"><i class="fa-solid fa-sun"></i> Today</div>${today.length ? `<ul class="dh-list">${today.map(d => itemRow(d, 'ok')).join('')}</ul>` : '<div class="dh-empty" style="padding:12px">Nothing due today.</div>'}
-        <div class="dh-grp"><i class="fa-regular fa-calendar"></i> This week</div>${week.length ? `<ul class="dh-list">${week.map(d => itemRow(d)).join('')}</ul>` : '<div class="dh-empty" style="padding:12px">Nothing else this week.</div>'}
-      </div></div>
-      <div><div class="dh-card"><h3>Needs attention <span class="n">${attn.length}</span></h3>${attn.length ? `<ul class="dh-list">${attn.map(a => `<li><span class="ki ${a[0]}"><i class="fa-solid ${a[1]}"></i></span><div class="tx"><b>${esc(a[2])}</b><span>${esc(a[3])}</span></div><button class="dh-btn ghost" onclick="${a[4]}">Open</button></li>`).join('')}</ul>` : '<div class="dh-empty">All clear.</div>'}</div>
-      <div class="dh-card"><h3>${person ? 'Your clients' : 'All clients'} <span class="n">${mine.length}</span></h3><ul class="dh-list">${mine.map(r => `<li style="cursor:pointer" onclick="dashGo('${esc(r.id)}','plan')"><div class="tx"><b>${esc(r.name)}</b><span>${r.dl.overdue ? `<span style="color:#C0392B">${r.dl.overdue} overdue</span> · ` : ''}${r.dl.week} this week · ${r.to_approve} to approve${r.live_month ? ` · ${r.live_month} live this month` : ''}</span></div>${dashIcons(r)}</li>`).join('') || '<div class="dh-empty">No clients assigned yet.</div>'}</ul></div></div></div>`;
+  const today = items.filter(d => Date.parse(d.due_at) >= startToday && Date.parse(d.due_at) < startToday + 864e5);
+  // the calendar module drives the strip (drag a chip to another day)
+  if (typeof CAL !== 'undefined') { CAL.items = items; CAL.ctx = { kind: 'week', rerender: () => { DASH.rows = null; renderHome(); } }; }
+  const cards = mine.map(r => ({ r, n: dashNext(r) })).sort((a, b) => b.n.score - a.n.score);
+  const lanes = [['blocked', 'Stuck · needs a fix', 'bad'], ['ending', 'Ending soon', 'warn'], ['week', 'Due this week', ''], ['waiting', 'Waiting on someone else', 'mut'], ['ok', 'On track', 'ok']];
+  const needs = overdue.length + today.length + cards.filter(x => x.n.lane === 'blocked' || x.n.lane === 'ending').length;
+  const top = cards[0];
+  const approve = mine.reduce((s, r) => s + (r.to_approve || 0), 0), week = items.length - overdue.length;
+  const ending = cards.filter(x => x.n.lane === 'ending').length;
+  const noStrat = !person ? rows.filter(r => !r.strategist_id) : [];
+  const greet = `<div class="md-greet"><div><div class="dh-eyebrow" style="color:#A2D29C">${person ? 'Your day' : 'The team\'s day'}</div>
+      <h2>${needs} thing${needs === 1 ? '' : 's'} <strong>need${needs === 1 ? 's' : ''}</strong> ${person ? 'you' : 'the team'} today.</h2>
+      <p>${top && top.n.score > 0 ? `Start with ${esc(top.r.name)}: ${esc(top.n.text.replace(/\.$/, ''))}.` : 'Everyone\'s on track. Nice.'}</p></div>
+      ${top && top.n.score > 0 ? `<button class="dh-btn" style="padding:12px 22px;font-size:14px" onclick="dashGo('${esc(top.r.id)}','${top.n.go}')">Start with ${esc(top.r.name)} <i class="fa-solid fa-arrow-right"></i></button>` : ''}</div>`;
+  const kpis = `<div class="dh-kpis">${dashKpi(approve, 'drafts to review', approve ? 'warn' : 'good')}${dashKpi(week, 'items due this week')}${dashKpi(overdue.length, 'overdue', overdue.length ? 'bad' : 'good')}${dashKpi(ending, 'contracts ending in 45 days', ending ? 'warn' : '')}</div>`;
+  const strip = `<div class="dh-card"><h3>This week <span class="n">${week}</span><span style="margin-left:auto;font-size:13px;font-weight:600"><a href="#" onclick="event.preventDefault();navigate('calendar')">Open full calendar</a></span></h3>
+      <p class="cs">Drag a card to another day. Scheduled posts on connected sites move with it.</p>
+      ${overdue.length ? `<div class="dh-grp bad"><i class="fa-solid fa-circle-exclamation"></i> Overdue · drag onto a day to reschedule</div><div class="cal"><div class="cal-tray" style="margin:0 0 10px"><div class="row">${overdue.slice(0, 8).map(d => calCard(d, { client: nameOf(d.client_id) })).join('')}</div>${overdue.length > 8 ? `<div style="font-size:12.5px;color:var(--s-mut);margin-top:8px">+${overdue.length - 8} more overdue. <a href="#" onclick="event.preventDefault();navigate('calendar')">See them all on the calendar</a></div>` : ''}</div></div>` : ''}
+      ${typeof calWeekHtml === 'function' ? calWeekHtml(items, nameOf) : ''}</div>`;
+  const laneHtml = lanes.map(([k, label, cls]) => { const list = cards.filter(x => x.n.lane === k); if (!list.length) return '';
+    const collapsed = k === 'ok' && !DASH.showOk;
+    return `<div class="dh-grp ${cls === 'bad' ? 'bad' : ''}" style="margin-top:18px"><i class="fa-solid ${k === 'blocked' ? 'fa-triangle-exclamation' : k === 'ending' ? 'fa-hourglass-half' : k === 'week' ? 'fa-calendar-week' : k === 'waiting' ? 'fa-hourglass' : 'fa-circle-check'}"></i> ${label} <span class="n" style="background:var(--s-sunk);border-radius:99px;padding:1px 8px;color:var(--s-mut)">${list.length}</span>
+      ${k === 'ok' ? `<a href="#" style="margin-left:6px;text-transform:none;letter-spacing:0;font-weight:600" onclick="event.preventDefault();DASH.showOk=!DASH.showOk;renderHome()">${collapsed ? 'Show' : 'Hide'}</a>` : ''}</div>
+      ${collapsed ? '' : `<div class="dh-accts">${list.map((x, i) => dashClientCard(x.r, x.n, i)).join('')}</div>`}`; }).join('');
+  return `${greet}${kpis}${noStrat.length ? `<div class="dh-card"><h3 style="color:#C0392B">No strategist yet <span class="n">${noStrat.length}</span></h3><ul class="dh-list">${noStrat.map(r => `<li style="cursor:pointer" onclick="dashGo('${esc(r.id)}','setup')"><div class="tx"><b>${esc(r.name)}</b><span>${esc(r.group || '')} · ${esc(r.am_name || '')}</span></div><button class="dh-btn ghost">Assign</button></li>`).join('')}</ul></div>` : ''}
+    ${strip}${laneHtml || '<div class="dh-empty">No clients assigned yet.</div>'}`;
 }
 
 // ── Account managers: accounts + deep account drawer ───────────────────────

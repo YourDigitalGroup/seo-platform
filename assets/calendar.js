@@ -1,0 +1,473 @@
+// ════════════════════════════════════════════════════════════
+//  CAMPAIGN CALENDAR (console V5.62.0, redesign stage 1)
+//  Every deliverable in a client's contract on a calendar you can drag.
+//    Months view: one column per contract month, with contract meters
+//      ("GBP posts 3 of 3", "1 short"), overdue items and live items locked.
+//    Calendar view: a month grid by day, with a "no date yet" tray.
+//  Moving a card updates the plan (deliverables.due_at / month_offset), logs
+//  it (plan_changes, with Undo), and makes the client's website follow: a
+//  piece already scheduled on a connected WordPress site gets its new date
+//  through publish-wp (connector 1.19 /reschedule; older connectors are
+//  updated by re-sending the client's posts). GBP posts and hand-placed
+//  pieces just move their reminder. Used on the client page (tab 2), on the
+//  Calendar page across clients, and by My Day's "This week" strip.
+// ════════════════════════════════════════════════════════════
+const CAL = { view: 'months', month: null, filter: 'all', clientFilter: '', undo: [], items: [], ctx: null, topicStatus: {}, liveTopics: new Set(), busy: false };
+const CAL_TYPES = {
+  gbp_post: ['GBP post', 'fa-location-dot', '#34A853'], blog: ['Blog', 'fa-file-lines', '#629AD0'], pillar: ['Pillar page', 'fa-landmark', '#2C4863'],
+  landing: ['Landing page', 'fa-window-maximize', '#7C5CBF'], service: ['Service page', 'fa-window-maximize', '#7C5CBF'], faq: ['FAQ', 'fa-circle-question', '#629AD0'],
+  fix: ['Fix', 'fa-wrench', '#B7791F'], audit: ['Research', 'fa-magnifying-glass-chart', '#51708D'], reporting: ['Report', 'fa-chart-column', '#4E9A46'], content: ['Content', 'fa-pen-nib', '#629AD0'],
+};
+const CAL_DAY = 864e5;
+const calType = d => d.kind && CAL_TYPES[d.kind] ? d.kind : (CAL_TYPES[d.engine] ? d.engine : 'content');
+const calTitle = d => String(d.name || CAL_TYPES[calType(d)][0]).replace(/\s+—\s+Month\s+\d+\s*$/i, '').replace(/\s*\(#\d+ of \d+\)/, '').trim();
+const calTypeKey = d => calType(d) === 'service' ? 'landing' : calType(d);
+const calFmt = ms => new Date(ms).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'America/Chicago' });
+const calIsLive = d => d.state === 'delivered' || (d.topic_id && CAL.liveTopics.has(d.topic_id));
+const calIsDone = d => calIsLive(d);
+
+// contract month windows from a start date ("YYYY-MM-DD"): month m runs from
+// the start day of the month to the day before the same day a month later
+function calWindow(startIso, m) {
+  const s = new Date((startIso || new Date().toISOString().slice(0, 10)) + 'T00:00:00Z');
+  const y = s.getUTCFullYear(), mo = s.getUTCMonth(), d = s.getUTCDate();
+  const at = k => { const last = new Date(Date.UTC(y, mo + k + 1, 0)).getUTCDate(); return Date.UTC(y, mo + k, Math.min(d, last), 15, 0, 0); };
+  return { start: at(m - 1), end: at(m) - CAL_DAY };
+}
+function calMonthOf(startIso, ms) {
+  for (let m = 1; m <= 120; m++) { const w = calWindow(startIso, m); if (ms < w.start && m === 1) return 1; if (ms <= w.end + CAL_DAY - 1) return m; }
+  return 120;
+}
+function calClientInfo(clientId) {
+  if (CAL.ctx && CAL.ctx.client && CAL.ctx.client.id === clientId) return CAL.ctx.client;
+  const r = (typeof DASH !== 'undefined' && DASH.rows || []).find(x => x.id === clientId);
+  return r ? { id: r.id, name: r.name, start: r.start, end: r.end, evergreen: r.evergreen, wp: r.wp && r.wp_key, platform: null } : { id: clientId, name: '' };
+}
+
+// ── styles ─────────────────────────────────────────────────────────────────
+function calStyles() {
+  if (document.getElementById('cal-css')) return;
+  const s = document.createElement('style'); s.id = 'cal-css';
+  s.textContent = `
+  .cal{font-family:'Manrope',system-ui,sans-serif;color:var(--s-ink)}
+  .cal-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 14px}
+  .cal-seg{display:inline-flex;background:var(--s-card);border:1px solid var(--s-border);border-radius:999px;padding:4px}
+  .cal-seg button{border:0;background:none;border-radius:999px;padding:6px 13px;font:inherit;font-size:13px;font-weight:700;color:var(--s-mut);cursor:pointer}
+  .cal-seg button.on{background:#2C4863;color:#fff}
+  .cal-chip{border:1.5px solid var(--s-border);background:var(--s-card);border-radius:999px;padding:5px 11px;font:inherit;font-size:12.5px;font-weight:700;color:var(--s-mut);cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+  .cal-chip.on{border-color:#629AD0;color:var(--s-blue-text);background:var(--s-tint-blue)}
+  .cal-btn{border:0;border-radius:999px;padding:7px 14px;font:inherit;font-weight:700;font-size:13px;background:var(--s-sunk);color:var(--s-ink);cursor:pointer;display:inline-flex;gap:7px;align-items:center}
+  .cal-btn.pri{background:#629AD0;color:#fff} .cal-btn:disabled{opacity:.45;cursor:default}
+  .cal-sp{flex:1}
+  .cal-sum{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px;font-size:12.5px}
+  .cal-meter{border-radius:999px;padding:4px 10px;font-weight:700;background:var(--s-tint-green);color:var(--s-green-text);display:inline-flex;gap:6px;align-items:center}
+  .cal-meter.short,.cal-meter.over{background:var(--s-tint-warn);color:var(--s-warn-text)}
+  .cal-months{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 14px;scroll-snap-type:x proximity}
+  .cal-col{flex:0 0 250px;background:var(--s-sunk);border-radius:20px;padding:10px;scroll-snap-align:start;transition:background .2s,box-shadow .2s;min-height:200px}
+  .cal-col.now{background:var(--s-tint-blue);box-shadow:inset 0 0 0 2px #629AD0}
+  .cal-col.past{opacity:.92}
+  .cal-col.over{box-shadow:inset 0 0 0 2px #A2D29C;background:var(--s-tint-green)}
+  .cal-col h4{margin:2px 4px 2px;font-size:14px;font-weight:800;color:var(--s-head);display:flex;gap:6px;align-items:center}
+  .cal-col h4 .now{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;background:#629AD0;color:#fff;border-radius:999px;padding:2px 7px}
+  .cal-col .rng{font-size:11.5px;color:var(--s-mut);margin:0 4px 8px}
+  .cal-meters{display:flex;flex-wrap:wrap;gap:4px;margin:0 2px 8px}
+  .cal-meters span{font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;background:var(--s-card);color:var(--s-mut)}
+  .cal-meters span.ok{color:var(--s-green-text)} .cal-meters span.short,.cal-meters span.over{background:var(--s-tint-warn);color:var(--s-warn-text)}
+  .cal-card{background:var(--s-card);border:1px solid var(--s-border);border-radius:14px;padding:9px 10px;margin:0 0 7px;cursor:grab;display:grid;grid-template-columns:26px 1fr;gap:4px 9px;align-items:start;box-shadow:0 1px 0 rgba(44,72,99,.04),0 4px 12px -6px rgba(44,72,99,.14);transition:transform .15s,box-shadow .15s,opacity .15s;position:relative}
+  .cal-card:hover{transform:translateY(-1px);box-shadow:0 10px 22px -10px rgba(44,72,99,.3)}
+  .cal-card.dragging{opacity:.4} .cal-card.locked{cursor:default} .cal-card.skipped{opacity:.45;cursor:default}
+  .cal-card .ti{width:26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff;grid-row:span 2}
+  .cal-card b{font-size:12.5px;font-weight:700;line-height:1.3;color:var(--s-head);display:block}
+  .cal-card .mt{font-size:11.5px;color:var(--s-mut);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .cal-dot{width:7px;height:7px;border-radius:50%;display:inline-block;background:#9CA8B4}
+  .cal-dot.writing{background:#E89923} .cal-dot.review{background:#629AD0} .cal-dot.approved{background:#2C4863} .cal-dot.live{background:#4E9A46} .cal-dot.att{background:#C0392B}
+  .cal-card .ov{color:#C0392B;font-weight:800}
+  .cal-card .acts{position:absolute;right:6px;bottom:6px;display:flex;gap:4px;opacity:0;transition:opacity .15s;pointer-events:none}
+  .cal-card:hover .acts,.cal-card:focus-within .acts{opacity:1;pointer-events:auto}
+  .cal-tray .cal-card .acts,.cal-week .cal-card .acts{display:none}
+  .cal-card .acts button{border:0;background:var(--s-card);box-shadow:0 0 0 1px var(--s-border),0 4px 10px -4px rgba(44,72,99,.3);color:var(--s-ink);border-radius:999px;padding:3px 9px;font:inherit;font-size:11px;font-weight:700;cursor:pointer}
+  .cal-card .acts button.red{background:var(--s-tint-crit);color:#C0392B}
+  .cal-card .sync{grid-column:2;font-size:11px;margin-top:2px} .cal-card .sync.failed,.cal-card .sync.pending{color:var(--s-warn-text)} .cal-card .sync.ok{color:var(--s-green-text)}
+  .cal-card .cl{font-size:10.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--s-mut)}
+  .cal-empty{font-size:12px;color:var(--s-mut);text-align:center;padding:14px 6px;border:1.5px dashed var(--s-border);border-radius:14px}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+  .cal-dow{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--s-mut);padding:0 6px}
+  .cal-day{background:var(--s-card);border:1px solid var(--s-border);border-radius:14px;min-height:112px;padding:6px;transition:background .15s,box-shadow .15s}
+  .cal-day.other{opacity:.45} .cal-day.today{box-shadow:inset 0 0 0 2px #629AD0}
+  .cal-day.over{background:var(--s-tint-green);box-shadow:inset 0 0 0 2px #A2D29C}
+  .cal-day .dn{font-size:12px;font-weight:800;color:var(--s-mut);margin:0 2px 4px;display:flex;justify-content:space-between}
+  .cal-day.today .dn{color:#629AD0}
+  .cal-day .cal-card{grid-template-columns:18px 1fr;padding:5px 7px;border-radius:10px;margin:0 0 4px;gap:2px 6px}
+  .cal-day .cal-card .ti{width:18px;height:18px;border-radius:6px;font-size:9px;grid-row:span 1}
+  .cal-day .cal-card b{font-size:11.5px;grid-column:2} .cal-day .cal-card .mt{display:none} .cal-day .cal-card .acts{display:none}
+  .cal-tray{margin:14px 0 0;background:var(--s-sunk);border-radius:18px;padding:10px 12px}
+  .cal-tray h5{margin:0 0 8px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--s-mut)}
+  .cal-tray .row{display:flex;gap:8px;flex-wrap:wrap} .cal-tray .cal-card{flex:0 0 230px;margin:0}
+  .cal-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+  .cal-week .cal-day{min-height:120px}
+  .cal-toast{position:fixed;left:18px;bottom:18px;z-index:950;max-width:520px;background:#2C4863;color:#fff;border-radius:16px;padding:12px 14px;font:600 13.5px 'Manrope',system-ui,sans-serif;display:flex;gap:12px;align-items:flex-start;box-shadow:0 18px 40px -14px rgba(0,0,0,.45);animation:calIn .3s cubic-bezier(.2,.7,.2,1)}
+  .cal-toast i{color:#A2D29C;margin-top:2px} .cal-toast.warn i{color:#F4C26B}
+  .cal-toast button{border:0;border-radius:999px;background:#A2D29C;color:#1B3145;font:inherit;font-weight:800;padding:5px 12px;cursor:pointer;white-space:nowrap}
+  .cal-toast small{display:block;font-weight:500;color:#C3D4E5;margin-top:2px}
+  .cal-pop{position:fixed;z-index:960;background:var(--s-card);border:1px solid var(--s-border);border-radius:16px;padding:12px;box-shadow:0 20px 40px -14px rgba(15,27,40,.4);font:13px 'Manrope',system-ui,sans-serif;color:var(--s-ink)}
+  .cal-pop input{font:inherit;padding:8px 10px;border:1px solid var(--s-border);border-radius:10px;background:var(--s-card);color:var(--s-ink)}
+  .cal-dlg-ov{position:fixed;inset:0;background:rgba(15,27,40,.45);z-index:970;display:flex;align-items:center;justify-content:center;padding:20px}
+  .cal-dlg{background:var(--s-card);color:var(--s-ink);border-radius:22px;max-width:440px;padding:20px 22px;font:14px/1.5 'Manrope',system-ui,sans-serif;box-shadow:0 30px 60px -20px rgba(0,0,0,.5)}
+  .cal-dlg h4{margin:0 0 6px;font-size:17px;color:var(--s-head)} .cal-dlg .b{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+  @keyframes calIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){.cal *,.cal-toast{animation:none!important;transition:none!important}}
+  @media (max-width:760px){.cal-grid{grid-template-columns:repeat(7,minmax(44px,1fr));overflow-x:auto}.cal-week{grid-template-columns:1fr}}
+  `;
+  document.head.appendChild(s);
+}
+
+// ── data ───────────────────────────────────────────────────────────────────
+const CAL_COLS = 'id,client_id,name,kind,engine,state,due_at,month_offset,topic_id,cadence,cadence_type,delivered_at,site_sync,seq';
+async function calLoad(clientIds, range) {
+  let q = sb.from('deliverables').select(CAL_COLS).in('client_id', clientIds);
+  if (range) q = q.gte('due_at', new Date(range[0]).toISOString()).lt('due_at', new Date(range[1]).toISOString());
+  const { data, error } = await q.order('month_offset').order('seq').limit(5000);
+  if (error) throw new Error(error.message);
+  const items = data || [];
+  const topics = [...new Set(items.map(d => d.topic_id).filter(Boolean))];
+  CAL.topicStatus = {}; CAL.liveTopics = new Set();
+  if (topics.length) {
+    for (let i = 0; i < topics.length; i += 300) {
+      const part = topics.slice(i, i + 300);
+      const [ts, lv] = await Promise.all([
+        sb.from('content_topics').select('id,status,title').in('id', part),
+        sb.from('wp_publish_events').select('topic_id').in('topic_id', part),
+      ]);
+      (ts.data || []).forEach(t => { CAL.topicStatus[t.id] = t; });
+      (lv.data || []).forEach(e => { if (e.topic_id) CAL.liveTopics.add(e.topic_id); });
+    }
+  }
+  return items;
+}
+function calStatus(d) {
+  if (d.state === 'skipped') return ['', 'Before us'];
+  if (calIsLive(d)) return ['live', 'Live'];
+  if (d.site_sync && d.site_sync.state === 'failed') return ['att', 'Needs attention'];
+  const t = d.topic_id && CAL.topicStatus[d.topic_id];
+  if (t && t.status === 'approved') return ['approved', d.due_at ? 'Approved, scheduled' : 'Approved'];
+  if (t && t.status === 'drafted') return ['review', 'Needs review'];
+  if (d.state === 'generating') return ['writing', 'Writing'];
+  if (d.state === 'ready') return ['review', 'Ready'];
+  return ['', 'Planned'];
+}
+const calOverdue = d => !calIsDone(d) && d.state !== 'skipped' && d.due_at && Date.parse(d.due_at) < Date.now() - CAL_DAY / 2;
+
+// ── cards ──────────────────────────────────────────────────────────────────
+function calCard(d, opts) {
+  opts = opts || {};
+  const t = CAL_TYPES[calType(d)], st = calStatus(d), live = calIsLive(d), skipped = d.state === 'skipped';
+  const sync = d.site_sync && d.site_sync.msg ? `<div class="sync ${esc(d.site_sync.state || '')}">${d.site_sync.state === 'failed' ? '<i class="fa-solid fa-triangle-exclamation"></i> ' : d.site_sync.state === 'ok' ? '<i class="fa-solid fa-circle-check"></i> ' : ''}${esc(d.site_sync.msg)}${d.site_sync.state === 'failed' ? ` <a href="#" onclick="event.preventDefault();calRetrySync('${d.id}')">Retry</a>` : ''}</div>` : '';
+  const thisMonth = opts.nowMonth;
+  return `<div class="cal-card${live ? ' locked' : ''}${skipped ? ' skipped' : ''}" ${skipped ? '' : `draggable="true"`} data-id="${esc(d.id)}" ondragstart="calDragStart(event,'${esc(d.id)}')" ondragend="calDragEnd(event)" tabindex="0" title="${esc(calTitle(d))}">
+    <span class="ti" style="background:${t[2]}"><i class="fa-solid ${t[1]}"></i></span>
+    <div>${opts.client ? `<div class="cl">${esc(opts.client)}</div>` : ''}<b>${esc(calTitle(d))}</b></div>
+    <div class="mt"><span class="cal-dot ${st[0]}"></span>${esc(st[1])}${live ? ' <i class="fa-solid fa-lock" title="Already live"></i>' : ''} · ${d.due_at ? esc(calFmt(Date.parse(d.due_at))) : 'No date yet'}${calOverdue(d) ? ' · <span class="ov">Overdue</span>' : ''}</div>
+    ${skipped ? '' : `<div class="acts"><button onclick="calMoveTo('${esc(d.id)}',this)">Move to…</button></div>`}
+    ${!skipped && calOverdue(d) && thisMonth && (d.month_offset || 1) < thisMonth ? `<div style="grid-column:2"><button class="cal-btn" style="padding:3px 10px;font-size:11px;background:var(--s-tint-crit);color:#C0392B;margin-top:3px" onclick="calMoveThisMonth('${esc(d.id)}')">Move to this month</button></div>` : ''}
+    ${sync}</div>`;
+}
+
+// ── drag and drop ──────────────────────────────────────────────────────────
+function calDragStart(e, id) { CAL.dragId = id; try { e.dataTransfer.setData('text/plain', id); e.dataTransfer.effectAllowed = 'move'; } catch (_) {} const el = e.target.closest('.cal-card'); if (el) el.classList.add('dragging'); }
+function calDragEnd(e) { const el = e.target.closest('.cal-card'); if (el) el.classList.remove('dragging'); document.querySelectorAll('.cal-col.over,.cal-day.over').forEach(x => x.classList.remove('over')); }
+function calDragOver(e) { e.preventDefault(); try { e.dataTransfer.dropEffect = 'move'; } catch (_) {} const z = e.currentTarget; if (!z.classList.contains('over')) { document.querySelectorAll('.cal-col.over,.cal-day.over').forEach(x => x.classList.remove('over')); z.classList.add('over'); } }
+function calDragLeave(e) { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove('over'); }
+function calDropMonth(e, m) { e.preventDefault(); e.currentTarget.classList.remove('over'); const id = CAL.dragId || (e.dataTransfer && e.dataTransfer.getData('text/plain')); CAL.dragId = null; if (id) calMoveToMonth(id, m); }
+function calDropDay(e, dayMs) { e.preventDefault(); e.currentTarget.classList.remove('over'); const id = CAL.dragId || (e.dataTransfer && e.dataTransfer.getData('text/plain')); CAL.dragId = null; if (id) calMoveToDay(id, dayMs); }
+
+// ── moves ──────────────────────────────────────────────────────────────────
+const calFind = id => CAL.items.find(x => x.id === id) || ((typeof PK !== 'undefined' && PK.campaign) || []).find(x => x.id === id);
+function calKeepTime(oldIso, dayMs) {
+  const t = oldIso ? new Date(oldIso) : null;
+  const day = new Date(dayMs);
+  return Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), t ? t.getUTCHours() : 15, t ? t.getUTCMinutes() : 0);
+}
+async function calMoveToMonth(id, m) {
+  const d = calFind(id); if (!d) return;
+  if ((d.month_offset || 1) === m) return;
+  const ci = calClientInfo(d.client_id);
+  let due = null;
+  if (d.due_at && ci.start) {
+    // same position inside the new month (clamped), never in the past
+    const ow = calWindow(ci.start, d.month_offset || 1), nw = calWindow(ci.start, m);
+    const off = Math.max(0, Date.parse(d.due_at) - ow.start);
+    due = Math.min(nw.start + off, nw.end);
+    if (due < Date.now()) due = Math.min(Math.max(Date.now() + CAL_DAY, nw.start), nw.end);
+    due = calKeepTime(d.due_at, due);
+  }
+  await calApplyMove(d, { month_offset: m, due_at: due != null ? new Date(due).toISOString() : d.due_at });
+}
+async function calMoveToDay(id, dayMs) {
+  const d = calFind(id); if (!d) return;
+  const due = calKeepTime(d.due_at, dayMs);
+  const ci = calClientInfo(d.client_id);
+  const m = ci.start ? calMonthOf(ci.start, due) : (d.month_offset || 1);
+  if (d.due_at && Math.abs(Date.parse(d.due_at) - due) < 60000) return;
+  await calApplyMove(d, { due_at: new Date(due).toISOString(), month_offset: m });
+}
+function calMoveTo(id, btn) {
+  const d = calFind(id); if (!d) return;
+  document.querySelectorAll('.cal-pop').forEach(x => x.remove());
+  const p = document.createElement('div'); p.className = 'cal-pop';
+  const cur = d.due_at ? new Date(d.due_at).toISOString().slice(0, 10) : new Date(Date.now() + CAL_DAY).toISOString().slice(0, 10);
+  p.innerHTML = `<div style="font-weight:800;margin-bottom:8px">Move "${esc(calTitle(d))}"</div><input type="date" value="${cur}"> <button class="cal-btn pri" style="margin-left:6px">Move</button> <button class="cal-btn">Cancel</button>`;
+  document.body.appendChild(p);
+  const r = btn.getBoundingClientRect(); p.style.left = Math.max(10, Math.min(window.innerWidth - 340, r.left)) + 'px'; p.style.top = Math.min(window.innerHeight - 120, r.bottom + 6) + 'px';
+  const [inp, ok, no] = [p.querySelector('input'), p.querySelectorAll('button')[0], p.querySelectorAll('button')[1]];
+  inp.focus();
+  const go = () => { const v = inp.value; p.remove(); if (v) calMoveToDay(id, Date.parse(v + 'T12:00:00Z')); };
+  ok.onclick = go; no.onclick = () => p.remove();
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); if (e.key === 'Escape') p.remove(); });
+}
+function calMoveThisMonth(id) {
+  const d = calFind(id); if (!d) return;
+  const ci = calClientInfo(d.client_id);
+  const m = ci.start ? calMonthOf(ci.start, Date.now()) : (d.month_offset || 1);
+  const w = ci.start ? calWindow(ci.start, m) : null;
+  const day = Math.max(Date.now() + CAL_DAY, w ? w.start : 0);
+  calApplyMove(d, { month_offset: m, due_at: new Date(calKeepTime(d.due_at, Math.min(day, w ? w.end : day))).toISOString() });
+}
+function calConfirm(title, text, yes) {
+  return new Promise(res => {
+    const ov = document.createElement('div'); ov.className = 'cal-dlg-ov';
+    ov.innerHTML = `<div class="cal-dlg" role="dialog" aria-modal="true"><h4>${esc(title)}</h4><div>${esc(text)}</div><div class="b"><button class="cal-btn">Cancel</button><button class="cal-btn pri">${esc(yes || 'Continue')}</button></div></div>`;
+    document.body.appendChild(ov);
+    const done = v => { ov.remove(); res(v); };
+    ov.querySelectorAll('button')[0].onclick = () => done(false);
+    ov.querySelectorAll('button')[1].onclick = () => done(true);
+    ov.onclick = e => { if (e.target === ov) done(false); };
+    ov.querySelectorAll('button')[1].focus();
+  });
+}
+// the one place a move happens: plan, log, site, undo, redraw
+async function calApplyMove(d, to, opts) {
+  opts = opts || {};
+  if (CAL.busy) return; CAL.busy = true;
+  try {
+    if (calIsLive(d) && !opts.undo) {
+      const okLive = await calConfirm('This is already live', 'Moving it only changes the plan, not the live page. Continue?', 'Move it in the plan');
+      if (!okLive) return;
+    }
+    const from = { due_at: d.due_at || null, month_offset: d.month_offset || 1 };
+    const patch = { due_at: to.due_at != null ? to.due_at : null, month_offset: to.month_offset != null ? to.month_offset : from.month_offset };
+    const { error } = await sb.from('deliverables').update(patch).eq('id', d.id);
+    if (error) { showToast('Could not move it: ' + error.message, true); return; }
+    Object.assign(d, patch);
+    calSyncPK(d);
+    let logId = null;
+    try {
+      const { data: lg } = await sb.from('plan_changes').insert({ client_id: d.client_id, deliverable_id: d.id, title: calTitle(d), from_due: from.due_at, to_due: patch.due_at, from_month: from.month_offset, to_month: patch.month_offset }).select('id').single();
+      logId = lg && lg.id;
+    } catch (_) {}
+    if (!opts.undo) { CAL.undo.push({ id: d.id, from, logId }); if (CAL.undo.length > 10) CAL.undo.shift(); }
+    calRerender();
+    const site = await calSyncSite(d, from);
+    if (logId) sb.from('plan_changes').update({ site_result: site.msg }).eq('id', logId).then(() => {});
+    const when = patch.due_at ? calFmt(Date.parse(patch.due_at)) : `Month ${patch.month_offset}`;
+    calToast(`${opts.undo ? 'Undone. Back to' : 'Moved to'} ${when}.`, site.msg, site.state === 'failed' || site.state === 'pending' ? 'warn' : '', opts.undo ? null : () => calUndo());
+    calRerender();
+  } finally { CAL.busy = false; }
+}
+// keep the open client's working copy in step (schedules read PK.campaign)
+function calSyncPK(d) {
+  if (typeof PK === 'undefined' || !PK.campaign || !activeClient || activeClient.id !== d.client_id) return;
+  const x = PK.campaign.find(y => y.id === d.id); if (x && x !== d) Object.assign(x, { due_at: d.due_at, month_offset: d.month_offset, site_sync: d.site_sync });
+}
+// make the client's website (or reminder) follow the new date
+async function calSyncSite(d, from) {
+  const ci = calClientInfo(d.client_id);
+  const kind = d.kind || '';
+  let res = { state: 'na', msg: '' };
+  if (kind === 'gbp_post') res = { state: 'na', msg: 'The Business Profile reminder follows the new date.' };
+  else if (!d.due_at) res = { state: 'na', msg: '' };
+  else if (!d.topic_id) res = { state: 'na', msg: d.engine === 'content' ? 'Not written yet. It\'ll be scheduled on the new date.' : '' };
+  else {
+    let r = null;
+    try { const out = await sb.functions.invoke('publish-wp', { body: { client_id: d.client_id, reschedule: { topic_id: d.topic_id, at: d.due_at } } }); r = out.data || null; if (out.error) r = { result: 'failed', detail: out.error.message }; }
+    catch (e) { r = { result: 'failed', detail: String(e.message || e) }; }
+    const host = String((ci.url || (activeClient && activeClient.id === d.client_id && activeClient.url) || 'the site')).replace(/^https?:\/\//, '');
+    const was = from.due_at ? calFmt(Date.parse(from.due_at)) : '';
+    switch (r && r.result) {
+      case 'moved': res = { state: 'ok', msg: `Updated the scheduled post on ${host}${was ? ` (was ${was})` : ''}.` }; break;
+      case 'live': res = { state: 'ok', msg: 'Already live on the site, so only the plan changed.' }; break;
+      case 'not_on_site': case 'not_scheduled': res = { state: 'na', msg: 'Not on the site yet. It goes out on the new date.' }; break;
+      case 'not_connected': res = { state: 'na', msg: 'This site is updated by hand, so the reminder follows the new date.' }; break;
+      case 'old_connector':
+        if (typeof sfPushQuiet === 'function' && activeClient && activeClient.id === d.client_id && PK && PK.audit) {
+          const q = await sfPushQuiet();
+          res = q.ok ? { state: 'ok', msg: `Re-sent this client's posts to ${host} with the new date.` } : { state: 'failed', msg: `Couldn't update the site: ${q.error}` };
+        } else res = { state: 'pending', msg: 'This site has an older connector. Open the client and press Schedule posts to update the site.' };
+        break;
+      default: res = { state: 'failed', msg: `Couldn't reach the site to change the date${r && r.detail ? ` (${r.detail})` : ''}. Try again in a minute.` };
+    }
+  }
+  const sync = res.msg ? { state: res.state, at: new Date().toISOString(), msg: res.msg } : null;
+  d.site_sync = sync; calSyncPK(d);
+  await sb.from('deliverables').update({ site_sync: sync }).eq('id', d.id);
+  return res;
+}
+async function calRetrySync(id) {
+  const d = calFind(id); if (!d) return;
+  const res = await calSyncSite(d, { due_at: null });
+  calToast(res.state === 'failed' ? 'Still couldn\'t reach the site.' : 'Site updated.', res.msg, res.state === 'failed' ? 'warn' : '');
+  calRerender();
+}
+async function calUndo() {
+  const u = CAL.undo.pop(); if (!u) return;
+  const d = calFind(u.id); if (!d) return;
+  if (u.logId) sb.from('plan_changes').update({ undone_at: new Date().toISOString() }).eq('id', u.logId).then(() => {});
+  await calApplyMove(d, { due_at: u.from.due_at, month_offset: u.from.month_offset }, { undo: true });
+}
+function calToast(text, sub, cls, onUndo) {
+  document.querySelectorAll('.cal-toast').forEach(x => x.remove());
+  const t = document.createElement('div'); t.className = 'cal-toast ' + (cls || ''); t.setAttribute('role', 'status');
+  t.innerHTML = `<i class="fa-solid ${cls === 'warn' ? 'fa-triangle-exclamation' : 'fa-circle-check'}"></i><div style="flex:1">${esc(text)}${sub ? `<small>${esc(sub)}</small>` : ''}</div>${onUndo ? '<button>Undo</button>' : ''}`;
+  document.body.appendChild(t);
+  if (onUndo) t.querySelector('button').onclick = () => { t.remove(); onUndo(); };
+  setTimeout(() => t.remove(), cls === 'warn' ? 10000 : 6500);
+}
+function calRerender() { if (CAL.ctx && CAL.ctx.rerender) CAL.ctx.rerender(); }
+
+// ── contract meters ────────────────────────────────────────────────────────
+// For each type that recurs monthly, the expected count per month is the
+// most common count across the contract; a month above or below is flagged.
+function calMeters(items) {
+  const counted = items.filter(d => d.state !== 'skipped');
+  const byKind = {};
+  counted.forEach(d => { const k = calTypeKey(d); (byKind[k] = byKind[k] || []).push(d); });
+  const expect = {};
+  Object.entries(byKind).forEach(([k, list]) => {
+    if (!list.some(d => d.cadence_type === 'recurring')) return;
+    const per = {}; list.forEach(d => { const m = d.month_offset || 1; per[m] = (per[m] || 0) + 1; });
+    const counts = Object.values(per); const freq = {}; counts.forEach(c => freq[c] = (freq[c] || 0) + 1);
+    expect[k] = Number(Object.entries(freq).sort((a, b) => b[1] - a[1] || b[0] - a[0])[0][0]);
+  });
+  return { byKind, expect };
+}
+const calKindLabel = (k, n) => { const l = (CAL_TYPES[k] || ['Item'])[0]; return n === 1 ? l : (l.endsWith('s') ? l : l + 's').replace(/ys$/, 'ies'); };
+
+// ── client calendar (tab 2 of a client) ────────────────────────────────────
+async function calRenderClient(force) {
+  calStyles();
+  const el = document.getElementById('cal-client'); if (!el) return;
+  const c = activeClient; if (!c || OFFLINE) { el.innerHTML = ''; return; }
+  CAL.ctx = { kind: 'client', client: { id: c.id, name: c.name, url: c.url, start: c.engagement_start_date, end: c.contract_end_date, evergreen: c.contract_is_evergreen, wp: c.wp && c.wp_api_key }, rerender: () => calPaintClient() };
+  if (force || CAL.loadedFor !== c.id) {
+    el.innerHTML = '<div class="cal-empty"><i class="fa-solid fa-circle-notch fa-spin"></i> Loading the plan…</div>';
+    try { CAL.items = await calLoad([c.id]); CAL.loadedFor = c.id; }
+    catch (e) { el.innerHTML = `<div class="cal-empty">Couldn't load the plan: ${esc(e.message)}</div>`; return; }
+    if (activeClient !== c) return;
+  }
+  calPaintClient();
+}
+function calPaintClient() {
+  const el = document.getElementById('cal-client'); if (!el || !CAL.ctx || CAL.ctx.kind !== 'client') return;
+  const ci = CAL.ctx.client, items = CAL.items.filter(d => d.client_id === ci.id);
+  if (!items.length) { el.innerHTML = '<div class="cal-empty">No plan yet. Add the plan and contract on Setup first, then it appears here.</div>'; return; }
+  const types = [...new Set(items.map(calTypeKey))];
+  const shown = items.filter(d => CAL.filter === 'all' || calTypeKey(d) === CAL.filter);
+  const nowM = ci.start ? calMonthOf(ci.start, Date.now()) : null;
+  const len = typeof contractLengthOf === 'function' ? contractLengthOf(activeClient) : null;
+  const span = Math.max(len || 0, ...items.map(d => d.month_offset || 1));
+  const { byKind, expect } = calMeters(items);
+  // whole-contract summary
+  const sum = Object.entries(byKind).map(([k, list]) => {
+    const done = list.filter(calIsDone).length;
+    return `<span class="cal-meter"><i class="fa-solid ${(CAL_TYPES[k] || CAL_TYPES.content)[1]}"></i> ${calKindLabel(k, 2)} ${done} of ${list.length} done</span>`;
+  }).join('');
+  const bar = `<div class="cal-bar"><div class="cal-seg"><button class="${CAL.view === 'months' ? 'on' : ''}" onclick="CAL.view='months';calPaintClient()">Months</button><button class="${CAL.view === 'grid' ? 'on' : ''}" onclick="CAL.view='grid';calPaintClient()">Calendar</button></div>
+      <button class="cal-chip ${CAL.filter === 'all' ? 'on' : ''}" onclick="CAL.filter='all';calPaintClient()">All</button>
+      ${types.map(k => `<button class="cal-chip ${CAL.filter === k ? 'on' : ''}" onclick="CAL.filter='${k}';calPaintClient()"><i class="fa-solid ${(CAL_TYPES[k] || CAL_TYPES.content)[1]}" style="color:${(CAL_TYPES[k] || CAL_TYPES.content)[2]}"></i> ${esc(calKindLabel(k, 2))}</button>`).join('')}
+      <span class="cal-sp"></span><button class="cal-btn" ${CAL.undo.length ? '' : 'disabled'} onclick="calUndo()"><i class="fa-solid fa-rotate-left"></i> Undo</button>
+      <button class="cal-btn" onclick="calRenderClient(true)" title="Reload"><i class="fa-solid fa-rotate"></i></button></div>
+    <div class="cal-sum">${sum}</div>`;
+  if (CAL.view === 'grid') { el.innerHTML = `<div class="cal">${bar}${calGridHtml(shown, false, nowM)}</div>`; return; }
+  const cols = [];
+  for (let m = 1; m <= span; m++) {
+    const list = shown.filter(d => (d.month_offset || 1) === m).sort((a, b) => (Date.parse(a.due_at || 0) || 9e15) - (Date.parse(b.due_at || 0) || 9e15));
+    const w = ci.start ? calWindow(ci.start, m) : null;
+    const allM = items.filter(d => (d.month_offset || 1) === m && d.state !== 'skipped');
+    const meters = Object.keys(expect).map(k => { const n = allM.filter(d => calTypeKey(d) === k).length, e = expect[k];
+      return `<span class="${n === e ? 'ok' : n < e ? 'short' : 'over'}">${esc(calKindLabel(k, e))} ${n} of ${e}${n < e ? ` · ${e - n} short` : n > e ? ` · ${n - e} over` : ''}</span>`; }).join('');
+    const before = allM.length === 0 && items.some(d => (d.month_offset || 1) === m && d.state === 'skipped');
+    cols.push(`<div class="cal-col${nowM === m ? ' now' : nowM && m < nowM ? ' past' : ''}" ondragover="calDragOver(event)" ondragleave="calDragLeave(event)" ondrop="calDropMonth(event,${m})">
+      <h4>Month ${m}${nowM === m ? '<span class="now">Now</span>' : ''}</h4><div class="rng">${w ? `${esc(new Date(w.start).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }))} to ${esc(new Date(w.end).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }))}` : ''}${before ? ' · before us, not counted' : ''}</div>
+      ${meters ? `<div class="cal-meters">${meters}</div>` : ''}
+      ${list.map(d => calCard(d, { nowMonth: nowM })).join('') || '<div class="cal-empty">Drop a tactic here</div>'}</div>`);
+  }
+  el.innerHTML = `<div class="cal">${bar}<div class="cal-months" id="cal-months">${cols.join('')}</div>
+    <div class="cal-hint" style="font-size:12.5px;color:var(--s-mut)"><i class="fa-regular fa-hand"></i> Drag a card to another month, or use Move to… on the card. Pieces already scheduled on a connected site move there too. Live items are locked.</div></div>`;
+  // bring "now" into view
+  const nowCol = el.querySelector('.cal-col.now'); const wrap = el.querySelector('#cal-months');
+  if (nowCol && wrap && !CAL.scrolled) { wrap.scrollLeft = Math.max(0, nowCol.offsetLeft - 20); CAL.scrolled = true; }
+}
+// month grid by day; multi = items from several clients (client name on chips)
+function calGridHtml(items, multi, nowM) {
+  const base = CAL.month || new Date(); const y = base.getFullYear(), mo = base.getMonth();
+  const first = new Date(Date.UTC(y, mo, 1)), startDow = first.getUTCDay();
+  const gridStart = Date.UTC(y, mo, 1 - startDow, 12), days = [];
+  for (let i = 0; i < 42; i++) days.push(gridStart + i * CAL_DAY);
+  const todayKey = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+  const keyOf = ms => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+  const byDay = {}; items.filter(d => d.due_at).forEach(d => { const k = keyOf(Date.parse(d.due_at)); (byDay[k] = byDay[k] || []).push(d); });
+  const name = id => multi ? (calClientInfo(id).name || '') : '';
+  const undated = items.filter(d => !d.due_at && d.state !== 'skipped' && !calIsDone(d) && (!nowM || (d.month_offset || 1) === nowM));
+  const title = new Date(Date.UTC(y, mo, 1)).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  return `<div class="cal-bar" style="margin-top:-4px"><button class="cal-btn" onclick="calShiftMonth(-1)" aria-label="Previous month"><i class="fa-solid fa-chevron-left"></i></button>
+      <b style="font-size:16px;min-width:150px;text-align:center">${esc(title)}</b><button class="cal-btn" onclick="calShiftMonth(1)" aria-label="Next month"><i class="fa-solid fa-chevron-right"></i></button>
+      <button class="cal-btn" onclick="CAL.month=null;calRerender()">Today</button></div>
+    <div class="cal-grid">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(x => `<div class="cal-dow">${x}</div>`).join('')}
+    ${days.map(ms => { const k = keyOf(ms), dd = new Date(ms); const list = (byDay[k] || []);
+      return `<div class="cal-day${dd.getUTCMonth() !== mo ? ' other' : ''}${k === todayKey ? ' today' : ''}" ondragover="calDragOver(event)" ondragleave="calDragLeave(event)" ondrop="calDropDay(event,${ms})">
+        <div class="dn"><span>${dd.getUTCDate()}</span>${list.length > 3 ? `<span>${list.length}</span>` : ''}</div>${list.map(d => calCard(d, { client: name(d.client_id) })).join('')}</div>`; }).join('')}</div>
+    ${undated.length ? `<div class="cal-tray"><h5>No date yet${nowM ? ' this month' : ''} · drag onto a day</h5><div class="row">${undated.slice(0, 30).map(d => calCard(d, { client: name(d.client_id) })).join('')}</div></div>` : ''}`;
+}
+function calShiftMonth(n) { const b = CAL.month || new Date(); CAL.month = new Date(b.getFullYear(), b.getMonth() + n, 1); if (CAL.ctx && CAL.ctx.kind === 'all') calRenderAll(); else calRerender(); }
+
+// ── Calendar page: every tactic for my clients ─────────────────────────────
+async function calRenderAll() {
+  calStyles();
+  const el = document.getElementById('cal-all'); if (!el) return;
+  el.innerHTML = '<div class="cal-empty"><i class="fa-solid fa-circle-notch fa-spin"></i> Loading the calendar…</div>';
+  let rows;
+  try { rows = await dashLoad(); } catch (e) { el.innerHTML = `<div class="cal-empty">${esc(e.message)}</div>`; return; }
+  const person = dashPerson(), team = dashTeamOf(person);
+  const everyone = dashIsAdmin() && !me.viewing;
+  let mine = everyone ? rows : team === 'seo' ? dashMine(rows, 'seo', person) : team === 'am' ? dashMine(rows, 'am', person) : rows;
+  if (CAL.clientFilter) mine = mine.filter(r => r.id === CAL.clientFilter);
+  const base = CAL.month || new Date();
+  const range = [Date.UTC(base.getFullYear(), base.getMonth(), 1) - 7 * CAL_DAY, Date.UTC(base.getFullYear(), base.getMonth() + 1, 1) + 7 * CAL_DAY];
+  CAL.ctx = { kind: 'all', rerender: () => calPaintAll(mine, rows) };
+  try { CAL.items = mine.length ? await calLoad(mine.map(r => r.id), range) : []; }
+  catch (e) { el.innerHTML = `<div class="cal-empty">${esc(e.message)}</div>`; return; }
+  calPaintAll(mine, rows);
+}
+function calPaintAll(mine, rows) {
+  const el = document.getElementById('cal-all'); if (!el) return;
+  const person = dashPerson(), everyone = dashIsAdmin() && !me.viewing;
+  const opts = (everyone ? rows : mine.length || !CAL.clientFilter ? rows.filter(r => mine.some(m => m.id === r.id) || CAL.clientFilter === r.id) : rows);
+  const shown = CAL.items.filter(d => CAL.filter === 'all' || calTypeKey(d) === CAL.filter);
+  const types = [...new Set(CAL.items.map(calTypeKey))];
+  el.innerHTML = `<div class="cal"><div class="dh-hero" style="margin-bottom:14px"><div class="t"><div class="dh-eyebrow">${everyone ? 'Every client' : esc(person.name || '') + '\'s clients'}</div><h1 class="dh-h1"><strong>Plan</strong> the month</h1>
+      <p class="dh-sub">Drag a card to another day. Scheduled posts on connected sites move with it; you'll see what changed.</p></div></div>
+    <div class="cal-bar"><select class="dh-search" style="flex:0 1 280px" onchange="CAL.clientFilter=this.value;calRenderAll()"><option value="">All ${everyone ? '' : 'my '}clients (${(everyone ? rows : mine).length})</option>${(everyone ? rows : rows.filter(r => mine.some(m => m.id === r.id) || r.id === CAL.clientFilter)).map(r => `<option value="${esc(r.id)}"${CAL.clientFilter === r.id ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select>
+      <button class="cal-chip ${CAL.filter === 'all' ? 'on' : ''}" onclick="CAL.filter='all';calRerender()">All</button>
+      ${types.map(k => `<button class="cal-chip ${CAL.filter === k ? 'on' : ''}" onclick="CAL.filter='${k}';calRerender()"><i class="fa-solid ${(CAL_TYPES[k] || CAL_TYPES.content)[1]}" style="color:${(CAL_TYPES[k] || CAL_TYPES.content)[2]}"></i> ${esc(calKindLabel(k, 2))}</button>`).join('')}
+      <span class="cal-sp"></span><button class="cal-btn" ${CAL.undo.length ? '' : 'disabled'} onclick="calUndo()"><i class="fa-solid fa-rotate-left"></i> Undo</button></div>
+    ${calGridHtml(shown, true, null)}</div>`;
+}
+
+// ── My Day's "This week" strip ─────────────────────────────────────────────
+function calWeekHtml(items, nameOf) {
+  const keyOf = ms => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+  const today = new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' }) + 'T12:00:00Z').getTime();
+  const days = Array.from({ length: 7 }, (_, i) => today + i * CAL_DAY);
+  return `<div class="cal"><div class="cal-week">${days.map((ms, i) => { const k = keyOf(ms); const list = items.filter(d => d.due_at && keyOf(Date.parse(d.due_at)) === k);
+    return `<div class="cal-day${i === 0 ? ' today' : ''}" ondragover="calDragOver(event)" ondragleave="calDragLeave(event)" ondrop="calDropDay(event,${ms})"><div class="dn"><span>${esc(new Date(ms).toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', timeZone: 'UTC' }))}</span>${list.length ? `<span>${list.length}</span>` : ''}</div>
+      ${list.map(d => calCard(d, { client: nameOf(d.client_id) })).join('')}</div>`; }).join('')}</div></div>`;
+}
