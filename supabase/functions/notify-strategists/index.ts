@@ -24,7 +24,7 @@
 // ============================================================================
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const VERSION = "2.2.2";
+const VERSION = "2.3.0";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -131,6 +131,21 @@ function contentSchedule(c: Client, approved: T[], monthOfT: Record<string, numb
   });
   approved.filter((t) => t.kind === "landing").forEach((t) => { out[t.id] = now; });   // landing pages go live on import
   return out;
+}
+
+// ── Fourge scheduled publishing ─────────────────────────────────────────
+async function fourgeTicks(a: any) {
+  const { data } = await a.from("clients").select("url, wp_api_key, intake").eq("status", "active").not("wp_api_key", "is", null);
+  const sites = (data || []).filter((c: any) => String(c.intake?.site_platform || "").toLowerCase() === "fourge");
+  const res = await Promise.allSettled(sites.map(async (c: any) => {
+    const host = String(c.url || "").replace(/^https?:\/\//i, "").replace(/\/.*$/, "").toLowerCase();
+    if (!host || !host.includes(".")) return { host, ok: false };
+    const r = await fetch(`https://${host}/api/seo-platform/tick`, { method: "POST", redirect: "manual", signal: AbortSignal.timeout(15000),
+      headers: { "Authorization": `Bearer ${c.wp_api_key}`, "X-SEO-PKG-TOKEN": String(c.wp_api_key), "Content-Type": "application/json" }, body: "{}" });
+    const j = await r.json().catch(() => null);
+    return { host, ok: r.ok && !!j?.ok, published: j?.count || 0 };
+  }));
+  return res.map((x) => x.status === "fulfilled" ? x.value : { ok: false });
 }
 
 // ── text helpers ────────────────────────────────────────────────────────
@@ -506,6 +521,9 @@ Deno.serve(async (req) => {
     const now = Date.now();
     const a = admin();
     const mode: "weekly" | "hourly" = action === "hourly" || body.mode === "hourly" ? "hourly" : "weekly";
+    // Fourge sites publish their scheduled pieces when their tick is called;
+    // this hourly run is that clock (independent of whether emails are on).
+    const ticks = action === "hourly" ? await fourgeTicks(a) : null;
     const { settings, digests } = await buildDigests(now, mode);
     if (action === "preview") {
       const one = body.to ? digests.find((d) => d.to === String(body.to).toLowerCase()) : digests[0];
@@ -522,7 +540,7 @@ Deno.serve(async (req) => {
       return json({ ok: r.ok, error: r.error, sent_to: to, digest_of: d.to, mode, items: d.items.length });
     }
     if (action === "weekly" || action === "hourly") {
-      if (!settings.enabled && !body.force) return json({ ok: true, skipped: "disabled — turn on notify_settings.enabled", would_send: digests.filter((d) => d.items.length).length });
+      if (!settings.enabled && !body.force) return json({ ok: true, skipped: "disabled — turn on notify_settings.enabled", would_send: digests.filter((d) => d.items.length).length, fourge_ticks: ticks });
       const kind = action === "weekly" ? "weekly_digest" : "reminder";
       const results: any[] = [];
       // hourly: each task is reminded once (keys already sent are dropped)
@@ -546,7 +564,7 @@ Deno.serve(async (req) => {
         const r = await sendTracked(settings.from_address, d.to, subject, html, { strategist_id: d.strategist_id, kind, keys: d.items.map((i) => i.key) });
         results.push({ to: d.to, items: d.items.length, ok: r.ok, error: r.error });
       }
-      return json({ ok: true, version: VERSION, action, sent: results });
+      return json({ ok: true, version: VERSION, action, sent: results, fourge_ticks: ticks });
     }
     return json({ error: "unknown action" }, 400);
   } catch (e) {

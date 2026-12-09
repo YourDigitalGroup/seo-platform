@@ -70,6 +70,138 @@ const SCHEMA_KINDS = new Set(["faq_schema", "local_business_schema", "org_schema
 // content kinds that map to a WordPress page vs a blog post
 const PAGE_KINDS = new Set(["landing", "service", "pillar"]);
 
+// ── Fourge (FoundryCMS) sites ───────────────────────────────────────────────
+// Fourge has the importer built in: POST the same deploy package to
+// /api/seo-platform/package with the site's SEO package key (generated in the
+// site's Fourge admin, saved on the client in the same field as a WordPress
+// key). Same rules as the WordPress connector: approved copy for a live page
+// updates it in place, drafts never replace live copy, scheduled pieces go
+// live on their date (Fourge's /api/seo-platform/tick, which notify-strategists
+// calls hourly). Its report is translated into the connector's wording so the
+// console reads both the same way.
+type FStep = { status: number; j: any };
+async function fourgePost(host: string, key: string, payload: unknown, mode = "apply", timeoutMs = 140000): Promise<FStep> {
+  const urls = [
+    `https://${host}/api/seo-platform/package${mode !== "apply" ? `?mode=${mode}` : ""}`,
+    `https://${host}/admin/api.php?action=seo_package${mode !== "apply" ? `&mode=${mode}` : ""}`,
+  ];
+  let last: FStep = { status: 0, j: null };
+  for (const u of urls) {
+    const r = await fetch(u, {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${key}`, "X-SEO-PKG-TOKEN": key, "Content-Type": "application/json" },
+      body: JSON.stringify(payload), redirect: "manual", signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (r.status >= 300 && r.status < 400) throw new Error(`the site redirected to ${r.headers.get("location") || "another URL"} — update the client URL to the site's final address (www vs non-www)`);
+    const t = await r.text(); let j: any = null; try { j = JSON.parse(t); } catch { /* html */ }
+    last = { status: r.status, j };
+    if (j && (r.status !== 404)) return last;      // the endpoint answered (ok or a real error)
+  }
+  return last;
+}
+function fourgeLines(rep: any) {
+  const applied: string[] = [], skipped: string[] = [], manual: string[] = [];
+  let scheduled = 0, published = 0;
+  for (const a of (rep?.applied || [])) {
+    const type = String(a?.type || ""), item = String(a?.item || ""), note = String(a?.note || "");
+    if (type === "content_post" || type === "content_page") {
+      const m = note.match(/scheduled for ([0-9T:+\-Z]+)/);
+      if (/already live/.test(note)) applied.push(`"${item}" is already live — updated in place`);
+      else if (m) { scheduled++; applied.push(`Scheduled "${item}" → publishes ${m[1].replace("T", " ").slice(0, 16)}`); }
+      else if (/draft/.test(note)) applied.push(`"${item}" saved as a draft for review (${note})`);
+      else { published++; applied.push(`"${item}" published — live now`); }
+    } else applied.push(`${type.replace(/_/g, " ")} → ${item}${note ? ` (${note})` : ""}`);
+  }
+  for (const k of (rep?.skipped || [])) skipped.push(`${String(k?.type || "").replace(/_/g, " ")} ${String(k?.item || "")} — ${String(k?.reason || "skipped")}`);
+  for (const m of (rep?.manual || [])) manual.push(`${String(m?.item || m?.type || "")}${m?.action ? ": " + String(m.action) : ""}`);
+  for (const p of (rep?.published_now || [])) { published++; applied.push(`"${String(p?.title || p?.item || p?.id || "a scheduled piece")}" published — live now`); }
+  return { applied, skipped, manual, scheduled, published };
+}
+async function fourgeHandle(body: any, client: any, host: string, supa: any, who: { userId: string | null }, client_id: string) {
+  const key = String(client.wp_api_key || "");
+  const site = `https://${host}`;
+  const fmt = (extra: Record<string, unknown>) => ({ format: "ydg-deploy-package", format_version: 1, site, generated_at: new Date().toISOString(), ...extra });
+  const why = (r: FStep) => r.status === 401 || r.status === 403 ? "the site didn't accept this client's Fourge SEO package key"
+    : r.status === 404 || !r.j ? "this Fourge site has no SEO package endpoint yet (update Fourge, or check the client URL)"
+    : `the site answered HTTP ${r.status}${r.j?.error ? ": " + r.j.error : ""}`;
+
+  // the calendar moved a piece: re-send the client's posts with the new date
+  if (body.reschedule) return json({ ok: true, result: "old_connector", platform: "fourge" });
+
+  if (body.check) {
+    try {
+      const r = await fourgePost(host, key, fmt({}), "preview", 20000);
+      if (r.status >= 200 && r.status < 300 && r.j?.ok) {
+        let version: string | null = null;
+        try { const v = await fetch(`${site}/admin/version.json`, { signal: AbortSignal.timeout(10000) }); version = (await v.json())?.version || null; } catch { /* optional */ }
+        if (!client.wp_connected) await supa.from("clients").update({ wp_connected: true }).eq("id", client_id);
+        return json({ ok: true, connected: true, platform: "fourge", version, cms_version: version, seo_plugin: null });
+      }
+      return json({ ok: true, connected: false, platform: "fourge", reason: why(r) });
+    } catch (e) {
+      return json({ ok: true, connected: false, platform: "fourge", reason: `couldn't reach the site (${String(e).slice(0, 120)})` });
+    }
+  }
+
+  if (body.package) {
+    const pkg = body.package;
+    if (!pkg || typeof pkg !== "object" || !["ydg-deploy-package", "44i-deploy-package"].includes(String(pkg.format || ""))) return json({ error: "not a deploy package" }, 400);
+    if (Array.isArray(pkg.content)) pkg.content = pkg.content.filter((c: any) => c && c.approved !== false);
+    pkg.format = "ydg-deploy-package"; pkg.format_version = 1;
+    const log = { client_id, pushed_by: who.userId };
+    try {
+      const r = await fourgePost(host, key, pkg);
+      if (!(r.status >= 200 && r.status < 300 && r.j?.ok)) throw new Error(why(r));
+      const L = fourgeLines(r.j);
+      await supa.from("site_pushes").insert({ ...log, ok: true, scheduled: L.scheduled, published: L.published, applied: L.applied.length, skipped: L.skipped.length,
+        report: { platform: "fourge", applied: L.applied.slice(0, 300), skipped: L.skipped.slice(0, 300), manual: L.manual.slice(0, 100), imported_at: r.j?.imported_at || null } });
+      if (!client.wp_connected) await supa.from("clients").update({ wp_connected: true }).eq("id", client_id);
+      return json({ ok: true, kind: "package", platform: "fourge", scheduled: L.scheduled, published: L.published, applied: L.applied, skipped: L.skipped, manual: L.manual });
+    } catch (e) {
+      const msg = String((e as Error)?.message || e);
+      await supa.from("site_pushes").insert({ ...log, ok: false, error: msg.slice(0, 500) });
+      return json({ error: "push failed", detail: msg }, 502);
+    }
+  }
+
+  if (body.fix_id) {
+    const { data: f, error: fErr } = await supa.from("fixes")
+      .select("id, kind, target_page, after_text, schema_jsonld, audits(client_id)").eq("id", body.fix_id).single();
+    if (fErr || !f) return json({ error: "fix not found", detail: fErr?.message }, 404);
+    const fixOwner: any = Array.isArray((f as any).audits) ? (f as any).audits[0] : (f as any).audits;
+    if (fixOwner?.client_id !== client_id) return json({ error: "that fix belongs to a different client" }, 403);
+    if (MANUAL_KINDS.has(f.kind)) return json({ error: `${f.kind} changes visible page content — apply this one manually`, manual: true }, 422);
+    const target = f.target_page || site;
+    let extra: Record<string, unknown> | null = null;
+    if (f.kind === "title_tag") extra = { seo_meta: [{ target, seo_title: f.after_text || "" }] };
+    else if (f.kind === "meta_description") extra = { seo_meta: [{ target, seo_description: f.after_text || "" }] };
+    else if (f.kind === "canonical") {
+      const raw = String(f.after_text || "").trim();
+      const href = (raw.match(/href\s*=\s*["']([^"']+)["']/i) || [])[1] || raw;
+      if (!/^https?:\/\//i.test(href)) return json({ error: "the canonical fix has no URL in it", manual: true }, 422);
+      extra = { seo_meta: [{ target, canonical: href }] };
+    } else if (SCHEMA_KINDS.has(f.kind)) {
+      let ld: any = f.schema_jsonld;
+      if (!ld && f.after_text) { try { ld = JSON.parse(String(f.after_text).replace(/^\s*<script[^>]*>/i, "").replace(/<\/script>\s*$/i, "")); } catch { /* not JSON */ } }
+      if (!ld || typeof ld !== "object") return json({ error: "no JSON-LD on this fix" }, 400);
+      extra = { schema: [{ target, jsonld: ld }] };
+    }
+    if (!extra) return json({ error: `kind '${f.kind}' is not auto-deployable — apply manually`, manual: true }, 422);
+    try {
+      const r = await fourgePost(host, key, fmt(extra), "apply", 30000);
+      if (!(r.status >= 200 && r.status < 300 && r.j?.ok)) throw new Error(why(r));
+      const sk = (r.j?.skipped || [])[0];
+      if (sk && !(r.j?.applied || []).length) return json({ error: `the site skipped it: ${sk.reason || "no matching page"}`, manual: true }, 422);
+      return json({ ok: true, kind: f.kind, platform: "fourge", site: fourgeLines(r.j).applied });
+    } catch (e) {
+      return json({ error: "publish failed", detail: String((e as Error)?.message || e) }, 502);
+    }
+  }
+
+  if (body.draft_id) return json({ error: "Fourge sites take content through Schedule posts (the whole approved package), not one draft at a time", manual: true }, 422);
+  return json({ error: "provide package, fix_id, reschedule or check" }, 400);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
@@ -82,11 +214,15 @@ Deno.serve(async (req) => {
 
     const supa = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const { data: client, error: cErr } = await supa.from("clients")
-      .select("id, url, wp_api_key, wp_connected").eq("id", client_id).single();
+      .select("id, url, wp_api_key, wp_connected, intake").eq("id", client_id).single();
     if (cErr || !client) return json({ error: "client not found", detail: cErr?.message }, 404);
+    const isFourge = String((client as any).intake?.site_platform || "").toLowerCase() === "fourge";
     if (!client.wp_api_key) {
       if (body.reschedule) return json({ ok: true, result: "not_connected" });
-      return json({ error: "WordPress not connected — install the connector plugin on the site and save its API key on the client" }, 400);
+      if (body.check) return json({ ok: true, connected: false, platform: isFourge ? "fourge" : "wordpress", reason: "no site key saved on the client" });
+      return json({ error: isFourge
+        ? "Fourge site not connected: in the site's Fourge admin, generate the SEO package key and save it on the client"
+        : "WordPress not connected — install the connector plugin on the site and save its API key on the client" }, 400);
     }
 
     let host = "";
@@ -94,6 +230,7 @@ Deno.serve(async (req) => {
     const internal = !host || !host.includes(".") || /^(localhost|.*\.local|.*\.internal)$/.test(host) ||
       /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.startsWith("[") || host.includes(":");
     if (internal) return json({ error: `client URL "${client.url}" is not a public website hostname` }, 400);
+    if (isFourge) return await fourgeHandle(body, client, host, supa, who, client_id);
     // Two ways to reach the WP REST API: pretty permalinks serve /wp-json/…;
     // sites on "Plain" permalinks 404 there and only answer ?rest_route=….
     // Try pretty first, remember whichever works for the rest of this run.
