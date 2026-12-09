@@ -153,6 +153,22 @@ see `docs/FOURGE_IMPORTER_PROMPT.md` for the spec.
 - Use HTTPS so the key isn't exposed in transit.
 - Regenerate the key anytime from the settings screen.
 
+## v1.18 — dormant on non-client sites, installed fleet-wide
+
+- **Installed on every WordPress site we host** by the Fortified 44i plugin
+  (2.5.0+, published through SiteVitals). Fortified reads
+  `wp-plugin/connector-latest.json` daily and installs, updates and activates
+  the connector (SHA-256 checked; respects DISALLOW_FILE_MODS). Status per site:
+  option `seop_boot_status`.
+- **Dormant until the site is an SEO client.** On a site that isn't linked to
+  a client the connector changes nothing visitors see or receive (no schema,
+  headers, footer link, about-page sentence, llms.txt, script delay, gzip, WebP
+  or share images). It only registers itself, keeps itself current and prints
+  Google's verification tag when the platform sets one. It switches on for good
+  the first time the platform proves the site is a client: a successful
+  registration, an authenticated platform call, or a deploy-file import.
+  Settings → SEO Platform shows Status: active / dormant.
+
 ## v1.17.1 — import fix
 
 - **Import & apply no longer crashes.** Since 1.15.1, a deploy file holding a
