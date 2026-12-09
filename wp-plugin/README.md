@@ -153,6 +153,17 @@ see `docs/FOURGE_IMPORTER_PROMPT.md` for the spec.
 - Use HTTPS so the key isn't exposed in transit.
 - Regenerate the key anytime from the settings screen.
 
+## v1.19 — reschedule from the campaign calendar
+
+New authenticated route `POST /wp-json/seo-platform/v1/reschedule` with
+`{external_id, schedule}`. It changes only the publish date of a piece the
+platform already scheduled (a WordPress "future" post found by its external
+id); the copy is never touched. A live post answers `live` and is left alone, a
+draft answers `not_scheduled`, and an unknown id answers `not_on_site`. The
+console's drag-and-drop calendar calls it through `publish-wp` (reschedule
+mode) whenever a scheduled piece is moved. Sites on older connectors are
+updated by re-sending the client's posts, which also moves the dates.
+
 ## v1.18 — dormant on non-client sites, installed fleet-wide
 
 - **Installed on every WordPress site we host** by the Fortified 44i plugin

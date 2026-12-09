@@ -1060,7 +1060,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in →</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.61.0</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.62.0</div>
   </div>
   </div>
 </div>
@@ -1076,6 +1076,9 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     <button class="sb-item" id="nav-home" onclick="navigate('home')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>
       Home</button>
+    <button class="sb-item" id="nav-calendar" onclick="navigate('calendar')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>
+      Calendar</button>
     <button class="sb-item" id="nav-groups" onclick="navigate('groups')">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
       Partner groups</button>
@@ -1138,6 +1141,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
   <!-- ── GROUPS (top level) ── -->
   <!-- V5.61.0: role home dashboards (assets/dashboards.js) -->
   <div id="v-home" style="display:none"><div id="home-body"></div></div>
+  <div id="v-calendar" style="display:none"><div id="cal-all"></div></div>
   <div id="v-groups" style="display:none">
     <div class="wrap">
       <div class="kpi-row" id="strip"></div>
@@ -1153,7 +1157,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.61.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.62.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1201,7 +1205,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.61.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.62.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1287,6 +1291,8 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
           <li>Deployed the fixes? Click <b>↻ Re-run audit</b> — it re-measures and rescores the site without rebuilding the package, and <b>Audit History</b> below keeps every run so you can watch the score climb.</li>
         </ol>
       </div>
+      <div class="section-h"><h2>Campaign calendar</h2><div class="ln"></div><span class="tag">drag to reschedule · the site follows</span></div>
+      <div id="cal-client" style="margin:0 0 26px"></div>
       <div class="section-h"><h2>Audit &amp; Intelligence</h2><div class="ln"></div>
         <button class="reaudit-btn" id="reaudit-btn" onclick="reRunAudit()" title="Re-measure and re-score the site without touching the package — no new fixes staged, no content rebuilt. Use it after deploying to see the movement.">↻ Re-run audit</button>
         <span class="tag" id="domtag">—</span></div>
@@ -1368,7 +1374,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.61.0 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.62.0 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1386,7 +1392,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.61.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.62.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1455,7 +1461,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.61.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.62.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -2850,7 +2856,7 @@ function showErr(m){ const e=document.getElementById('l-err'); e.textContent=m; 
 let currentView='login';
 function navigate(view){
   currentView=view;
-  ['v-login','v-app','v-home','v-groups','v-group','v-package','v-team','v-rep'].forEach(id=>document.getElementById(id).style.display='none');
+  ['v-login','v-app','v-home','v-calendar','v-groups','v-group','v-package','v-team','v-rep'].forEach(id=>document.getElementById(id).style.display='none');
   document.querySelectorAll('.sidebar .sb-item').forEach(b=>b.classList.remove('active'));
   if(view==='login'){ document.getElementById('v-login').style.display=''; return; }
   document.getElementById('v-app').style.display='';
@@ -2864,6 +2870,13 @@ function navigate(view){
     sw.style.display='none';
     document.getElementById('crumb').style.display='none';
     if(typeof renderHome==='function') renderHome();
+  } else if(view==='calendar'){
+    document.getElementById('v-calendar').style.display='';
+    document.getElementById('nav-calendar').classList.add('active');
+    setTB('Calendar','every tactic for your clients · drag to reschedule');
+    sw.style.display='none';
+    document.getElementById('crumb').style.display='none';
+    if(typeof calRenderAll==='function') calRenderAll();
   } else if(view==='groups'){
     document.getElementById('v-groups').style.display='';
     document.getElementById('nav-groups').classList.add('active');
@@ -3611,6 +3624,7 @@ function renderPackage(){
 
   renderCampaignControls(); renderClientNotes(); renderKickoffSubmit(); renderAddonRow();
   if(typeof sfRenderBanner==='function') try{ sfRenderBanner(); }catch(e){ console.warn('setup banner',e); }
+  if(typeof calRenderClient==='function') try{ calRenderClient(); }catch(e){ console.warn('calendar',e); }
   renderAccessPanel(); renderDataSources(); renderClientReputation(); renderBizFacts(); renderTradeArea(); renderScorecard(); renderInsights(); renderAuditHistory(); renderDirective(); renderChecklist(); renderOpportunities(); renderRoadmap(); renderReportBar(); renderMetrics(); renderBars();
   renderCompetitors(); renderCompPages(); renderGaps(); renderQueue();
   renderFixes(); renderDeliverables(); renderEngines(); renderReportWL();
@@ -5034,7 +5048,7 @@ async function openDeep(){
     await openGroup(c.partner_group_id);
     await openClient(c.id);
     clean();
-    const tab={setup:1,access:1,reputation:1,audit:2,plan:3,content:3,fixes:4,report:5}[d.go]||1;
+    const tab={setup:1,access:1,reputation:1,audit:2,calendar:2,plan:3,content:3,fixes:4,report:5}[d.go]||1;
     showPTab(tab);
     // V5.54.0: the handoff email opens the guided setup; a question opens the intake
     if(d.go==='guide'&&typeof openGuide==='function'){ setTimeout(()=>openGuide(),300); return; }
@@ -5047,7 +5061,7 @@ async function openDeep(){
         else { const q=document.getElementById('queue'); if(q) q.scrollIntoView({behavior:'smooth',block:'start'}); } },350);
       return;
     }
-    const target={setup:'access-panel',access:'access-panel',reputation:'rep-client',plan:'queue',content:'queue'}[d.go];
+    const target={setup:'access-panel',access:'access-panel',reputation:'rep-client',plan:'queue',content:'queue',calendar:'cal-client'}[d.go];
     if(target) setTimeout(()=>{ const el=document.getElementById(target); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); },400);
   }catch(e){ console.error(e); clean(); navigate('groups'); }
 }
@@ -8015,8 +8029,9 @@ async function init(){
 init();
 
 </script>
-<script src="assets/setup-coach.js?v=5.61.0"></script>
-<script src="assets/setup-flow.js?v=5.61.0"></script>
-<script src="assets/dashboards.js?v=5.61.0"></script>
+<script src="assets/setup-coach.js?v=5.62.0"></script>
+<script src="assets/setup-flow.js?v=5.62.0"></script>
+<script src="assets/calendar.js?v=5.62.0"></script>
+<script src="assets/dashboards.js?v=5.62.0"></script>
 </body>
 </html>

@@ -11,6 +11,10 @@
 //
 //  Input:  { "client_id": "<uuid>", "draft_id": "<uuid>" }   // push content
 //      or  { "client_id": "<uuid>", "fix_id": "<uuid>" }     // push meta/schema
+//      or  { "client_id": "<uuid>", "reschedule": { "topic_id", "at" } }   // V3:
+//          the campaign calendar moved a piece: change ONLY its date on the
+//          site (connector 1.19 /reschedule). Answers result: moved | live |
+//          not_on_site | not_scheduled | old_connector | not_connected.
 //      or  { "client_id": "<uuid>", "package": {deploy package} }   // V2: one-click
 //          "Schedule posts": the console's deploy package (only APPROVED
 //          content, each piece dated on the campaign calendar) goes to the
@@ -80,7 +84,10 @@ Deno.serve(async (req) => {
     const { data: client, error: cErr } = await supa.from("clients")
       .select("id, url, wp_api_key, wp_connected").eq("id", client_id).single();
     if (cErr || !client) return json({ error: "client not found", detail: cErr?.message }, 404);
-    if (!client.wp_api_key) return json({ error: "WordPress not connected — install the connector plugin on the site and save its API key on the client" }, 400);
+    if (!client.wp_api_key) {
+      if (body.reschedule) return json({ ok: true, result: "not_connected" });
+      return json({ error: "WordPress not connected — install the connector plugin on the site and save its API key on the client" }, 400);
+    }
 
     let host = "";
     try { host = new URL("https://" + String(client.url || "").trim().replace(/^https?:\/\//i, "")).hostname.toLowerCase(); } catch { /* invalid */ }
@@ -151,6 +158,37 @@ Deno.serve(async (req) => {
         if (/WordPress 40[13]/.test(msg)) msg = "the site didn't accept this client's connector key: the SEO Platform Connector isn't installed or hasn't registered yet. It installs itself through Fortified 44i (SiteVitals); until then, download the deploy file and import it once in WP Admin → Settings → SEO Platform.";
         await supa.from("site_pushes").insert({ ...log, ok: false, error: msg.slice(0, 500) });
         return json({ error: "push failed", detail: msg }, 502);
+      }
+    }
+
+    // ── Reschedule: the calendar moved a scheduled piece; change only its date ──
+    if (body.reschedule) {
+      const topic_id = String(body.reschedule.topic_id || ""), at = String(body.reschedule.at || "");
+      if (!/^[0-9a-f-]{36}$/i.test(topic_id) || isNaN(Date.parse(at))) return json({ error: "topic_id and at required" }, 400);
+      const { data: tp } = await supa.from("content_topics").select("id, packages(client_id)").eq("id", topic_id).maybeSingle();
+      const tOwner: any = tp && (Array.isArray((tp as any).packages) ? (tp as any).packages[0] : (tp as any).packages);
+      if (!tp || tOwner?.client_id !== client_id) return json({ error: "that piece belongs to a different client" }, 403);
+      const send = async (style: "pretty" | "plain") => {
+        const r = await fetch(urlFor(style, "/reschedule"), {
+          method: "POST", headers: { "Authorization": `Bearer ${client.wp_api_key}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ external_id: topic_id, schedule: new Date(at).toISOString() }), redirect: "manual", signal: AbortSignal.timeout(20000),
+        });
+        const t = await r.text(); let j: any = null; try { j = JSON.parse(t); } catch { /* html */ }
+        return { status: r.status, j };
+      };
+      try {
+        let r = await send("pretty");
+        if (!r.j || (r.status === 404 && r.j?.code !== "rest_no_route")) r = await send("plain");
+        if (r.status >= 200 && r.status < 300 && r.j?.ok) return json({ ok: true, ...r.j });
+        if (r.j?.code === "rest_no_route") {
+          // the namespace answers but has no /reschedule: an older connector
+          const st = await fetch(urlFor(restStyle || "pretty", "/status"), { headers: { "Authorization": `Bearer ${client.wp_api_key}` }, redirect: "manual", signal: AbortSignal.timeout(15000) }).catch(() => null);
+          return json({ ok: true, result: st && st.ok ? "old_connector" : "not_connected" });
+        }
+        if (r.status === 401 || r.status === 403) return json({ ok: true, result: "not_connected", detail: "the site didn't accept this client's connector key" });
+        return json({ ok: false, result: "failed", detail: `the site answered HTTP ${r.status}${r.j?.message ? ": " + r.j.message : ""}` });
+      } catch (e) {
+        return json({ ok: false, result: "failed", detail: `couldn't reach the site (${String(e).slice(0, 120)})` });
       }
     }
 

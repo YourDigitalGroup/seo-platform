@@ -15,7 +15,7 @@
 //  Loaded after the main console script and uses its globals (sb, me, PK,
 //  activeClient, showToast, esc, buildDeployPackage, contentSchedule…).
 // ════════════════════════════════════════════════════════════
-const SF_VERSION = '5.55.0';
+const SF_VERSION = '5.60.0';
 const SF = { mode: null, step: 0, saveTimer: null, wp: null, wpChecking: false, lastPush: null, busy: false };
 
 const SF_GOALS = [
@@ -34,107 +34,109 @@ const SF_VOICES = [
   ['plain', 'Plain and no-nonsense', 'Short sentences, straight answers, no fluff.'],
 ];
 const SF_PLATFORMS = [['wordpress', 'WordPress'], ['squarespace', 'Squarespace'], ['wix', 'Wix'], ['shopify', 'Shopify'], ['fourge', 'Fourge CMS'], ['other', 'Other / not sure']];
-const SF_ACCESS = [['have', 'We already have access'], ['requested', 'Asked the client today'], ['none', 'They don\'t have one']];
+const SF_ACCESS = [['have', 'Already set up for 44i'], ['requested', 'Invite on its way'], ['none', 'Don\'t have one yet']];
 
-// ── the account-manager wizard: sections (left rail) made of small screens ──
-// One or two questions per screen, one line to say to the client, then Next.
+// ── the account-manager wizard: sections (top stepper) made of small screens ──
+// One or two questions per screen, then Next. Everything on the form is
+// written so the client can read it over a screen share ("you" = the
+// client's business). The account manager's private notes are in the Call
+// coach (press C twice), never on the form.
 const SF_AM_STEPS = [
   { id: 'start', title: 'Before you start', icon: 'fa-flag-checkered', screens: [
-    { q: 'Is this the right client and contract?', why: 'Check this before the call. Everything after this saves as you type, so you can stop and come back any time.',
-      ask: '"Thanks for making time. This takes about 20 minutes. I\'ll ask about the business, your goals, and what you want to show up for on Google."',
-      req: [], body: () => sfScrClient() },
-    { q: 'Who are you talking to?', ask: '"Who\'s the best person for us to work with day to day?"', req: ['contact_name'],
-      body: () => sfGrid(sfIn('contact_name', 'Their name', { req: true, ph: 'e.g. Dana Miller' }) + sfIn('contact_role', 'Their role', { ph: 'Owner, office manager, marketing lead' })) },
-    { q: 'How do we reach them?', ask: '"What\'s the best email and phone number for you directly?"', req: [],
+    { q: 'Let\'s get you *set up*', why: 'This takes about 20 minutes. We\'ll cover your business, your goals, and what you want to show up for on Google. Everything saves as we go.',
+      ask: 'First, a quick check that we have your plan right.', req: [], body: () => sfScrClient() },
+    { q: 'Who\'s our main *contact*?', ask: 'Who\'s the best person for us to work with day to day?', req: ['contact_name'],
+      body: () => sfGrid(sfIn('contact_name', 'Name', { req: true, ph: 'e.g. Dana Miller' }) + sfIn('contact_role', 'Role', { ph: 'Owner, office manager, marketing lead' })) },
+    { q: 'How do we *reach* you?', ask: 'The best email and phone number for quick questions and approvals.', req: [],
       body: () => sfGrid(sfIn('contact_email', 'Email', { ph: 'dana@business.com', type: 'email' }) + sfIn('contact_phone', 'Direct phone', { ph: '(605) 555-0134' })) },
   ] },
   { id: 'basics', title: 'Business basics', icon: 'fa-address-card', screens: [
-    { q: 'What phone number should customers call?', why: 'The phone, address and hours have to match Google and every directory exactly. Mismatches cost rankings.',
-      ask: '"What number should customers call? Is that the same one that\'s on Google?"', req: ['phone'],
-      body: () => sfGrid(sfIn('phone', 'Public phone number', { req: true, ph: '(605) 555-0134', hint: 'Exactly as it appears on Google.' }) + sfIn('email', 'Public email (optional)', { ph: 'office@business.com' })) },
-    { q: 'What\'s the address customers see?', ask: '"What\'s the exact address? Is there a suite number?"', req: ['street', 'city', 'state', 'zip'], body: () => sfScrAddress() },
-    { q: 'What are their hours?', ask: '"What are your hours? Any days you\'re closed or open late?"', req: ['hours'],
-      body: () => sfGrid(sfIn('hours', 'Hours', { req: true, wide: true, ph: 'Mon-Fri 8am-5pm, Sat 9am-noon, closed Sunday', hint: 'Include the days they\'re closed.' })) },
+    { q: 'What *phone number* should customers call?', why: 'Your phone, address and hours need to match Google and every directory exactly. Small differences can cost you rankings.',
+      ask: 'Is this the same number that\'s on your Google listing?', req: ['phone'],
+      body: () => sfGrid(sfIn('phone', 'Phone number', { req: true, ph: '(605) 555-0134', hint: 'Exactly as it appears on Google.' }) + sfIn('email', 'Public email (optional)', { ph: 'office@business.com' })) },
+    { q: 'What\'s the *address* customers see?', ask: 'Include a suite or unit number if you have one.', req: ['street', 'city', 'state', 'zip'], body: () => sfScrAddress() },
+    { q: 'What are your *hours*?', ask: 'Include days you\'re closed and any late nights.', req: ['hours'],
+      body: () => sfGrid(sfIn('hours', 'Hours', { req: true, wide: true, ph: 'Mon-Fri 8am-5pm, Sat 9am-noon, closed Sunday' })) },
   ] },
-  { id: 'business', title: 'What they do', icon: 'fa-briefcase', screens: [
-    { q: 'How would they describe the business?', why: 'The audit, the plan and every article are built from this. Specific beats general.',
-      ask: '"In a couple of sentences, how would you describe the business to a new customer?"', req: ['description'], body: () => sfScrDescription() },
-    { q: 'What\'s their Google category?', ask: '"What category is your Google Business Profile listed under?"', req: ['category_primary'],
+  { id: 'business', title: 'What you do', icon: 'fa-briefcase', screens: [
+    { q: 'How would you *describe* your business?', why: 'Everything we write starts here. Specific beats general: "emergency furnace repair" says more than "HVAC".',
+      ask: 'A couple of sentences, the way you\'d explain it to a new customer.', req: ['description'], body: () => sfScrDescription() },
+    { q: 'What\'s your *Google category*?', ask: 'It\'s on your Google Business Profile. Not sure? Pick the closest match to your main service.', req: ['category_primary'],
       body: () => sfGrid(sfCategoryField() + sfIn('year_established', 'Year established (optional)', { ph: '2016' })) },
-    { q: 'What services do they offer?', ask: '"What services do you offer? Which ones do you want more of?"', req: ['services'],
-      body: () => sfGrid(sfIn('services', 'Services', { req: true, area: true, rows: 5, wide: true, ph: 'One per line. Most important first.', hint: 'Put the ones they want more of at the top.' })) },
-    { q: 'Where do they work?', ask: '"Which towns or areas do you serve? Anywhere you don\'t want work from?"', req: ['service_areas'],
-      body: () => sfGrid(sfIn('service_areas', 'Areas they serve', { req: true, area: true, rows: 4, wide: true, ph: 'Cities, counties or ZIPs, one per line', hint: 'If there are areas they don\'t want, write "not: …" on its own line.' })) },
+    { q: 'What *services* do you offer?', ask: 'Put the ones you want more of at the top.', req: ['services'],
+      body: () => sfGrid(sfIn('services', 'Services', { req: true, area: true, rows: 5, wide: true, ph: 'One per line, most important first' })) },
+    { q: '*Where* do you work?', ask: 'The towns or areas you serve. Anywhere you\'d rather not take work from? Add it as "not: …" on its own line.', req: ['service_areas'],
+      body: () => sfGrid(sfIn('service_areas', 'Areas you serve', { req: true, area: true, rows: 4, wide: true, ph: 'Cities, counties or ZIPs, one per line' })) },
   ] },
   { id: 'goals', title: 'Goals', icon: 'fa-bullseye', screens: [
-    { q: 'What do they want most?', why: 'The strategist plans the whole campaign around this.',
-      ask: '"If we could only fix one thing, what would you want more of?"', req: ['goal_primary'], auto: 'goal_primary',
+    { q: 'What do you want *most*?', why: 'We build your whole campaign around this.',
+      ask: 'If we could only improve one thing, what would you want more of?', req: ['goal_primary'], auto: 'goal_primary',
       body: () => sfCards('goal_primary', SF_GOALS, true) },
-    { q: 'What does success look like in 90 days?', ask: '"If this goes really well, what\'s different for your business three months from now?"', req: ['success_90d'],
-      body: () => sfGrid(sfIn('success_90d', 'In their words', { req: true, area: true, wide: true, ph: 'e.g. "10 more furnace calls a week before winter"', hint: 'Write it the way they say it. Numbers are great if they have them.' })) },
-    { q: 'Who is their best customer?', ask: '"Who\'s your best customer? Who do you want more of?"', req: [],
-      body: () => sfGrid(sfIn('ideal_customer', 'Best customer', { area: true, wide: true, ph: 'e.g. homeowners 35-65 with older homes, property managers' }) + sfIn('priority_services', 'Services to push hardest', { area: true, wide: true, ph: 'Most profitable or most wanted' })) },
-    { q: 'Any busy or slow seasons?', ask: '"Are there times of year you\'re slammed, or slow and want more work?"', req: [],
-      body: () => sfGrid(sfIn('seasonality', 'Seasons', { area: true, wide: true, ph: 'e.g. slow Jan-Feb, slammed in May' }) + sfIn('goal_detail', 'Anything else about their goals', { area: true, wide: true, ph: 'A new location, a service launch, a target number…' })) },
+    { q: 'What does success look like in *90 days*?', ask: 'Three months from now, if this is going really well, what\'s different? Numbers are great if you have them.', req: ['success_90d'],
+      body: () => sfGrid(sfIn('success_90d', 'In your words', { req: true, area: true, wide: true, ph: 'e.g. 10 more furnace calls a week before winter' })) },
+    { q: 'Who is your *best customer*?', ask: 'The kind of customer you\'d love more of, and the services you most want to grow.', req: [],
+      body: () => sfGrid(sfIn('ideal_customer', 'Best customer', { area: true, wide: true, ph: 'e.g. homeowners with older homes, property managers' }) + sfIn('priority_services', 'Services to grow most', { area: true, wide: true, ph: 'Your most profitable or most wanted' })) },
+    { q: 'Any busy or slow *seasons*?', ask: 'We plan content to go live before your busy season, when people start searching.', req: [],
+      body: () => sfGrid(sfIn('seasonality', 'Seasons', { area: true, wide: true, ph: 'e.g. slow Jan-Feb, slammed in May' }) + sfIn('goal_detail', 'Anything else coming up?', { area: true, wide: true, ph: 'A new location, a service launch, a target number…' })) },
   ] },
   { id: 'keywords', title: 'Searches to win', icon: 'fa-magnifying-glass', screens: [
-    { q: 'What would a customer type into Google?', why: 'Every blog, page and Google post is written to win these first. Service plus town works best.',
-      ask: '"If you were a customer looking for you, what would you type into Google? Which towns?"', req: ['kw_min3'], body: () => sfScrKeywords() },
-    { q: 'Any specific pages they want?', ask: '"Is there a service or town you want its own page for?"', req: [],
-      body: () => sfGrid(sfIn('landing_targets', 'Pages (optional)', { area: true, wide: true, rows: 4, ph: 'One per line, e.g. Furnace Repair Sioux Falls, SD', hint: 'Only if the client asks. The strategist plans the rest.' })) },
+    { q: 'What would a customer *type into Google*?', why: 'Every blog, page and Google post we write aims to win these searches first. A service plus a town works best.',
+      ask: 'Think like a customer who needs you. What would you search for, and where?', req: ['kw_min3'], body: () => sfScrKeywords() },
+    { q: 'Any *specific pages* you want?', ask: 'A service or a town you\'d like its own page for. Optional: we plan the rest from our research.', req: [],
+      body: () => sfGrid(sfIn('landing_targets', 'Pages (optional)', { area: true, wide: true, rows: 4, ph: 'One per line, e.g. Furnace Repair Sioux Falls, SD' })) },
   ] },
   { id: 'competitors', title: 'Competitors and credibility', icon: 'fa-trophy', screens: [
-    { q: 'Who are their competitors?', why: 'The audit benchmarks against the competitors they name first.',
-      ask: '"Who do you lose jobs to? Who shows up above you on Google?"', req: ['competitors'],
-      body: () => sfGrid(sfIn('competitors', 'Competitors', { req: true, area: true, rows: 4, wide: true, ph: 'One per line: a business name or website', hint: 'Even one helps.' })) },
-    { q: 'Who is the face of the business?', ask: '"Who\'s the owner or the person customers know?"', req: [],
+    { q: 'Who are your *competitors*?', why: 'We compare your business against these first: rankings, reviews and Google profile.',
+      ask: 'Who do you lose jobs to? Who shows up above you on Google? Even one helps.', req: ['competitors'],
+      body: () => sfGrid(sfIn('competitors', 'Competitors', { req: true, area: true, rows: 4, wide: true, ph: 'One per line: a business name or website' })) },
+    { q: 'Who is the *face* of the business?', ask: 'The owner, or the person customers know by name. Google trusts businesses with a real expert behind them.', req: [],
       body: () => sfGrid(sfIn('owner', 'Owner or public face', { ph: 'Name, title' }) + sfIn('license', 'License number (if any)', {})) },
-    { q: 'What makes them credible?', ask: '"Any licenses, certifications, awards or associations we should mention?"', req: [],
+    { q: 'What makes you *credible*?', ask: 'Licenses, certifications, awards, memberships. We only mention what\'s real.', req: [],
       body: () => sfGrid(sfIn('credentials', 'Credentials and awards', { area: true, wide: true, ph: 'Licenses, certifications, awards, years in business' }) + sfIn('associations', 'Associations and memberships', { area: true, wide: true, ph: 'Chamber, trade groups, BBB' })) },
   ] },
   { id: 'voice', title: 'Voice and approvals', icon: 'fa-comments', screens: [
-    { q: 'How should the content sound?', why: 'So the content sounds like them and nobody is surprised by what goes live.',
-      ask: '"How do you want to come across: friendly, expert, premium, or plain-spoken?"', req: ['voice'], auto: 'voice',
+    { q: 'How should your content *sound*?', why: 'So everything we write sounds like you.',
+      ask: 'Pick the one closest to how you talk to customers.', req: ['voice'], auto: 'voice',
       body: () => sfCards('voice', SF_VOICES, false) },
-    { q: 'Anything to always say, or never say?', ask: '"Anything we should always mention? Anything we should never say or promise?"', req: [],
+    { q: 'Anything to *always* say, or *never* say?', ask: 'Things like free estimates or 24/7 service. And anything you never want promised or mentioned.', req: [],
       body: () => sfGrid(sfIn('must_mention', 'Always mention', { area: true, wide: true, ph: 'e.g. family-owned, 24/7 emergency service, free estimates' }) + sfIn('avoid', 'Never say or promise', { area: true, wide: true, ph: 'e.g. no prices, don\'t name competitors, never say "cheapest"' })) },
-    { q: 'Who approves content?', ask: '"Who should see the content before it goes live?"', req: ['approver_name'],
+    { q: 'Who *approves* content?', ask: 'The person who should see new content before it goes live.', req: ['approver_name'],
       body: () => sfGrid(sfIn('approver_name', 'Name', { req: true }) + sfIn('approver_email', 'Email', { type: 'email', ph: 'name@business.com' })) },
-    { q: 'How do they want to approve?', ask: '"Do you want to see each piece, or just the first month, or trust us to run with it?"', req: ['approval_pref'], auto: 'approval_pref',
+    { q: 'How would you like to *approve*?', ask: 'Most people review the first month, then let us run with it.', req: ['approval_pref'], auto: 'approval_pref',
       body: () => sfCards('approval_pref', SF_APPROVALS, false) },
   ] },
   { id: 'access', title: 'Access', icon: 'fa-key', screens: [
-    { q: 'What is the website built on?', why: 'Without access the strategist can\'t publish, verify or report.',
-      ask: '"What is your website built on? Who takes care of it?"', req: ['site_platform'], body: () => sfScrPlatform() },
-    { q: 'Can we manage their Google Business Profile?', ask: '"Who manages your Google Business Profile? Can you add us as a manager today?"', req: ['access_gbp'], body: () => sfScrGbp() },
-    { q: 'Search Console and Analytics?', ask: '"Do you have Google Search Console or Google Analytics set up?"', req: [],
+    { q: 'What is your *website* built on?', why: 'With access we can publish new content, verify your site with Google, and report results.',
+      ask: 'And who takes care of it today?', req: ['site_platform'], body: () => sfScrPlatform() },
+    { q: 'Can we manage your *Business Profile*?', ask: 'Adding us as a manager lets us post updates and photos for you. The steps are below.', req: ['access_gbp'], body: () => sfScrGbp() },
+    { q: '*Search Console* and Analytics?', ask: 'These show which searches find you and what visitors do. Not sure? That\'s fine, we\'ll check.', req: [],
       body: () => `<div style="display:flex;flex-direction:column;gap:14px"><div class="sf-f w"><label>Google Search Console</label>${sfCards('access_gsc', SF_ACCESS, false)}</div>
         <div class="sf-f w"><label>Google Analytics (GA4)</label>${sfCards('access_ga4', SF_ACCESS, false)}</div></div>
-        <div style="margin-top:14px">${sfGrid(sfIn('access_notes', 'Access notes (optional)', { area: true, wide: true, ph: 'Anything you couldn\'t get, who to follow up with' }))}</div>` },
+        <div style="margin-top:14px">${sfGrid(sfIn('access_notes', 'Anything we should know about access? (optional)', { area: true, wide: true, ph: 'e.g. a previous agency set these up' }))}</div>` },
   ] },
   { id: 'handoff', title: 'Review and hand off', icon: 'fa-handshake', screens: [
-    { q: 'Anything missing?', why: 'A quick check before the strategist takes over. Click any section to fill a gap.',
-      ask: '"Here\'s what happens next: your strategist reviews this, builds the plan, and you\'ll see the first content for approval."', req: [], body: () => sfScrReview() },
-    { q: 'Hand it to the strategist', ask: '', req: [], body: () => sfScrHandoff() },
+    { q: 'Anything *missing*?', why: 'A quick look before your strategist takes over. Click any section to fill in a gap.',
+      ask: 'Next, your strategist reviews all of this, builds your plan, and sends the first content for approval.', req: [], body: () => sfScrReview() },
+    { q: 'Meet your *strategist*', ask: '', req: [], body: () => sfScrHandoff() },
   ] },
 ];
 const SF_APPROVALS = [
-  ['trust', 'Our strategist approves', 'Content goes live on schedule. The client sees it in the monthly report.'],
-  ['first_month', 'Client reviews month 1, then we take it', 'Most common. Builds trust, then gets out of the way.'],
-  ['every_piece', 'Client reviews every piece', 'Slower. Posts wait until the client signs off.'],
+  ['trust', 'Our team approves', 'Content goes live on schedule. You see all of it in your monthly report.'],
+  ['first_month', 'You review month 1, then we take it', 'Most popular. You get comfortable, then we get out of your way.'],
+  ['every_piece', 'You review every piece', 'Posts wait for your sign-off, so things move a little slower.'],
 ];
 
 // ── the strategist's guided setup ──────────────────────────────────────────
 const SF_ST_STEPS = [
-  { id: 'read', title: 'Read the handoff', icon: 'fa-envelope-open' },
-  { id: 'facts', title: 'Check the business facts', icon: 'fa-address-card' },
-  { id: 'connect', title: 'Connect the site and Google', icon: 'fa-plug' },
-  { id: 'build', title: 'Build the plan', icon: 'fa-wand-magic-sparkles' },
-  { id: 'plan', title: 'Review the plan', icon: 'fa-route' },
-  { id: 'content', title: 'Approve month-1 content', icon: 'fa-file-pen' },
-  { id: 'calendar', title: 'Check the dates', icon: 'fa-calendar-days' },
-  { id: 'publish', title: 'Schedule posts on the site', icon: 'fa-paper-plane' },
-  { id: 'done', title: 'Finish', icon: 'fa-flag-checkered' },
+  { id: 'read', title: '*Read* the handoff', icon: 'fa-envelope-open' },
+  { id: 'facts', title: '*Check* the business facts', icon: 'fa-address-card' },
+  { id: 'connect', title: '*Connect* the site and Google', icon: 'fa-plug' },
+  { id: 'build', title: '*Build* the plan', icon: 'fa-wand-magic-sparkles' },
+  { id: 'plan', title: '*Review* the plan', icon: 'fa-route' },
+  { id: 'content', title: '*Approve* month-1 content', icon: 'fa-file-pen' },
+  { id: 'calendar', title: '*Check* the dates', icon: 'fa-calendar-days' },
+  { id: 'publish', title: '*Schedule* posts on the site', icon: 'fa-paper-plane' },
+  { id: 'done', title: '*Finish*', icon: 'fa-flag-checkered' },
 ];
 
 // ── state helpers ──────────────────────────────────────────────────────────
@@ -160,10 +162,10 @@ function sfReqMissing(step) {
   return miss;
 }
 const SF_LABELS = {
-  contact_name: 'client contact name', phone: 'phone', street: 'street address', city: 'city', state: 'state', zip: 'ZIP', hours: 'hours',
+  contact_name: 'contact name', phone: 'phone', street: 'street address', city: 'city', state: 'state', zip: 'ZIP', hours: 'hours',
   description: 'business description', category_primary: 'primary Google category', services: 'services', service_areas: 'service areas',
   goal_primary: 'main goal', success_90d: 'what success looks like', competitors: 'at least one competitor',
-  voice: 'voice', approver_name: 'who approves content', approval_pref: 'how they want to approve', site_platform: 'website platform', access_gbp: 'Business Profile access',
+  voice: 'voice', approver_name: 'who approves content', approval_pref: 'how you\'d like to approve', site_platform: 'website platform', access_gbp: 'Business Profile access',
 };
 
 // Save: merge into clients.intake (the Setup tab's Business Facts read the
@@ -219,113 +221,292 @@ async function sfEnsureIntake() {
 }
 
 // ── overlay shell ──────────────────────────────────────────────────────────
+// ── look: 44idigital.com (bright canvas, navy ink, blue + mint, pills) ──────
 function sfStyles() {
   if (document.getElementById('sf-css')) return;
   const s = document.createElement('style'); s.id = 'sf-css';
   s.textContent = `
-  .sf-ov{position:fixed;inset:0;background:rgba(15,27,40,.55);z-index:900;display:flex;align-items:stretch;justify-content:center;padding:24px}
-  .sf-box{background:var(--s-card);color:var(--s-ink);width:100%;max-width:1080px;border-radius:20px;box-shadow:var(--shadow-xl);display:grid;grid-template-columns:270px 1fr;overflow:hidden;max-height:calc(100vh - 48px)}
-  .sf-rail{background:#2C4863;color:#fff;padding:22px 16px;overflow:auto}
-  .sf-rail h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#A9CFEC;margin:0 0 4px;font-weight:700}
-  .sf-rail .sf-cl{font-size:17px;font-weight:800;line-height:1.25;margin-bottom:18px;word-break:break-word}
-  .sf-st{display:flex;gap:10px;align-items:center;padding:9px 10px;border-radius:12px;cursor:pointer;font-size:13.5px;color:#DCE7F2;border:0;background:none;width:100%;text-align:left}
-  .sf-st:hover{background:rgba(255,255,255,.08)} .sf-st.on{background:#fff;color:#2C4863;font-weight:700}
-  .sf-st .sf-n{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;background:rgba(255,255,255,.14);flex:none}
-  .sf-st.on .sf-n{background:#629AD0;color:#fff} .sf-st.ok .sf-n{background:#A2D29C;color:#1B3145}
-  .sf-st.warn .sf-n{background:#F4C26B;color:#1B3145}
-  .sf-main{display:flex;flex-direction:column;min-height:0}
-  .sf-top{display:flex;align-items:center;gap:12px;padding:18px 24px;border-bottom:1px solid var(--s-border)}
-  .sf-top .sf-prog{flex:1;height:6px;background:var(--s-sunk);border-radius:99px;overflow:hidden}
-  .sf-top .sf-prog i{display:block;height:100%;background:#629AD0;border-radius:99px;transition:width .3s}
-  .sf-save{font-size:12px;color:var(--s-mut);white-space:nowrap}
-  .sf-x{border:0;background:var(--s-sunk);color:var(--s-ink);width:34px;height:34px;border-radius:50%;font-size:15px}
-  .sf-body{padding:22px 28px 10px;overflow:auto;flex:1}
-  .sf-box{font-family:'Manrope',system-ui,sans-serif}
-  .sf-body h2{font-family:inherit;font-size:24px;font-weight:800;margin:0 0 6px;color:var(--s-ink);text-transform:none;letter-spacing:-.01em;border:0;padding:0}
-  .sf-why{color:var(--s-mut);font-size:14.5px;margin:0 0 16px;max-width:720px}
-  .sf-ask{background:var(--s-tint-blue);border-radius:14px;padding:12px 16px;margin:0 0 20px}
-  .sf-ask b{display:block;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--s-blue-text);margin-bottom:4px}
-  .sf-ask div{font-size:14px;margin:3px 0;color:var(--s-ink)}
-  .sf-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px}
-  .sf-f{display:flex;flex-direction:column;gap:5px} .sf-f.w{grid-column:1/-1}
-  .sf-f label{font-size:13px;font-weight:700;color:var(--s-ink)} .sf-f label .rq{color:#E1483B;margin-left:3px}
-  .sf-f label small{font-weight:500;color:var(--s-mut);margin-left:6px}
-  .sf-f input,.sf-f textarea,.sf-f select{font:inherit;font-size:14px;padding:10px 12px;border:1.5px solid var(--s-border);border-radius:12px;background:var(--s-card);color:var(--s-ink);width:100%;box-sizing:border-box}
-  .sf-f input:focus,.sf-f textarea:focus,.sf-f select:focus{outline:none;border-color:#629AD0;box-shadow:var(--ring)}
-  .sf-f .sf-hint{font-size:12px;color:var(--s-mut)}
-  .sf-f .sf-sugg{font-size:12px;color:var(--s-warn-text)}
+  .sf-ov{--w-bg:#F6F6F8;--w-card:#FFFFFF;--w-ink:#2C4863;--w-soft:#51708D;--w-quiet:#8499AB;--w-rule:#E6E8EC;--w-input:#D8D4CC;
+    --w-blue:#629AD0;--w-blue-h:#4F88BF;--w-blue-t:#EAF2FA;--w-mint:#A2D29C;--w-mint-d:#4E9A46;--w-mint-t:#EAF5E8;--w-warn:#B7791F;--w-warn-t:#FDF4E3;--w-red:#C0392B;
+    --w-sh-sm:0 1px 0 rgba(44,72,99,.04),0 4px 14px -4px rgba(44,72,99,.12);--w-sh:0 1px 0 rgba(44,72,99,.04),0 12px 32px -8px rgba(44,72,99,.14);--w-sh-lg:0 2px 0 rgba(44,72,99,.04),0 32px 64px -16px rgba(44,72,99,.22);
+    --w-ease:cubic-bezier(.2,.7,.2,1);
+    position:fixed;inset:0;z-index:900;font-family:'Manrope',system-ui,sans-serif;color:var(--w-ink);-webkit-font-smoothing:antialiased}
+  body[data-theme="dark"] .sf-ov{--w-bg:#0F1B2A;--w-card:#16263A;--w-ink:#E6EDF5;--w-soft:#AFC0D1;--w-quiet:#7F93A8;--w-rule:rgba(255,255,255,.10);--w-input:rgba(255,255,255,.18);
+    --w-blue-t:rgba(98,154,208,.16);--w-mint-t:rgba(162,210,156,.14);--w-warn-t:rgba(232,153,35,.14);--w-sh-sm:0 4px 14px -4px rgba(0,0,0,.4);--w-sh:0 12px 32px -8px rgba(0,0,0,.45);--w-sh-lg:0 32px 64px -16px rgba(0,0,0,.55)}
+  .sf-ov.sf-modal{background:rgba(15,27,40,.45);display:flex;align-items:center;justify-content:center;padding:24px;backdrop-filter:blur(3px);animation:sfFade .2s var(--w-ease)}
+  /* full-screen app */
+  .sf-app{position:absolute;inset:0;background:var(--w-bg);display:flex;flex-direction:column;overflow:hidden;animation:sfAppIn .32s var(--w-ease)}
+  .sf-app.closing{animation:sfAppOut .2s var(--w-ease) forwards}
+  .sf-app::before,.sf-app::after{content:"";position:absolute;border-radius:50%;filter:blur(70px);opacity:.55;pointer-events:none;z-index:0}
+  .sf-app::before{width:520px;height:520px;background:radial-gradient(circle,rgba(98,154,208,.28),transparent 70%);top:-180px;right:-120px}
+  .sf-app::after{width:460px;height:460px;background:radial-gradient(circle,rgba(162,210,156,.26),transparent 70%);bottom:-200px;left:-140px}
+  .sf-bar{position:relative;z-index:3;display:flex;align-items:center;gap:18px;padding:12px 28px;background:color-mix(in srgb,var(--w-card) 88%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--w-rule)}
+  .sf-brand{display:flex;align-items:center;gap:12px;min-width:0;flex:0 1 260px}
+  .sf-brand img{height:30px;width:auto;flex:none} .sf-brand .rev{display:none}
+  body[data-theme="dark"] .sf-brand .pos{display:none} body[data-theme="dark"] .sf-brand .rev{display:block}
+  .sf-brand div{min-width:0;border-left:1px solid var(--w-rule);padding-left:12px}
+  .sf-brand small{display:block;font-size:10.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--w-blue)}
+  .sf-brand b{display:block;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sf-steps{flex:1;display:flex;align-items:center;justify-content:center;gap:0;min-width:0}
+  .sf-dot{position:relative;border:0;background:none;padding:0;display:flex;align-items:center;cursor:pointer;color:var(--w-quiet);font:inherit}
+  .sf-dot .d{width:28px;height:28px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;border:2px solid var(--w-rule);background:var(--w-card);transition:all .35s var(--w-ease);flex:none}
+  .sf-dot .l{max-width:0;overflow:hidden;white-space:nowrap;font-size:12.5px;font-weight:700;opacity:0;transition:max-width .45s var(--w-ease),opacity .3s,margin .45s var(--w-ease);margin-left:0}
+  .sf-dot:hover .d{border-color:var(--w-blue);color:var(--w-blue)}
+  .sf-dot.done .d{background:var(--w-mint);border-color:var(--w-mint);color:#1B3145}
+  .sf-dot.warn .d{background:var(--w-warn-t);border-color:#F4C26B;color:var(--w-warn)}
+  .sf-dot.on{color:var(--w-ink)} .sf-dot.on .d{background:var(--w-blue);border-color:var(--w-blue);color:#fff;box-shadow:0 0 0 6px rgba(98,154,208,.18)}
+  .sf-dot.on .l{max-width:220px;opacity:1;margin-left:9px}
+  .sf-dot.pop .d{animation:sfPop .5s var(--w-ease)}
+  .sf-line{flex:0 1 34px;min-width:10px;height:2px;background:var(--w-rule);margin:0 6px;border-radius:2px;position:relative;overflow:hidden}
+  .sf-line i{position:absolute;inset:0;background:var(--w-mint);transform:scaleX(0);transform-origin:left;transition:transform .5s var(--w-ease)}
+  .sf-line.done i{transform:scaleX(1)}
+  .sf-tools{display:flex;align-items:center;gap:8px;flex:0 1 auto;justify-content:flex-end}
+  .sf-save{font-size:12px;color:var(--w-quiet);white-space:nowrap;transition:opacity .3s}
+  .sf-tog{border:1.5px solid var(--w-rule);background:var(--w-card);color:var(--w-ink);border-radius:999px;padding:7px 13px;font:inherit;font-size:12.5px;font-weight:700;display:inline-flex;gap:7px;align-items:center;white-space:nowrap;cursor:pointer;transition:all .2s var(--w-ease)}
+  .sf-tog:hover{border-color:var(--w-blue)} .sf-tog.on{background:var(--w-ink);border-color:var(--w-ink);color:var(--w-card)}
+  .sf-tog.coach{border-color:var(--w-blue);color:var(--w-blue)} .sf-tog.coach.on{background:var(--w-mint);border-color:var(--w-mint);color:#1B3145}
+  .sf-x{border:0;background:transparent;color:var(--w-soft);width:38px;height:38px;border-radius:999px;font-size:17px;cursor:pointer;transition:background .2s,transform .2s}
+  .sf-x:hover{background:var(--w-blue-t);color:var(--w-ink);transform:rotate(90deg)}
+  .sf-progline{position:relative;z-index:3;height:3px;background:transparent}
+  .sf-progline i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--w-blue),var(--w-mint));border-radius:0 3px 3px 0;transition:width .6s var(--w-ease)}
+  .sf-stage{position:relative;z-index:1;flex:1;overflow:auto;scroll-behavior:smooth}
+  .sf-pane{max-width:1180px;margin:0 auto;padding:44px 40px 48px;display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:48px;align-items:start}
+  .sf-pane.solo{grid-template-columns:minmax(0,1fr);max-width:820px}
+  .sf-main2{min-width:0}
+  .sf-eyebrow,.sf-sec{display:flex;gap:8px;align-items:center;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--w-blue);margin:0 0 14px}
+  .sf-sec span,.sf-eyebrow span{color:var(--w-quiet)}
+  .sf-h{font-family:inherit;font-size:44px;line-height:1.06;letter-spacing:-.02em;font-weight:500;margin:0 0 14px;color:var(--w-ink);text-transform:none;border:0;padding:0}
+  .sf-h strong{font-weight:800;position:relative;white-space:nowrap;z-index:0}
+  .sf-h strong::after{content:"";position:absolute;left:-4px;right:-6px;bottom:.06em;height:.26em;background:var(--w-mint);z-index:-1;transform:skewX(-12deg) scaleX(0);transform-origin:left;animation:sfHl .7s .25s var(--w-ease) forwards;border-radius:2px}
+  .sf-why{color:var(--w-soft);font-size:17px;line-height:1.55;margin:0 0 22px;max-width:640px}
+  .sf-ask{display:flex;gap:14px;align-items:flex-start;background:var(--w-card);border-radius:18px;padding:14px 18px;margin:0 0 22px;box-shadow:var(--w-sh-sm)}
+  .sf-ask .ic{width:34px;height:34px;border-radius:999px;background:var(--w-blue-t);color:var(--w-blue);display:flex;align-items:center;justify-content:center;flex:none}
+  .sf-ask b{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--w-blue);margin:1px 0 3px}
+  .sf-ask div div{font-size:15.5px;color:var(--w-ink);font-weight:600;line-height:1.45}
+  .sf-card-main{background:var(--w-card);border-radius:24px;padding:28px;box-shadow:var(--w-sh)}
+  /* fields */
+  .sf-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px 20px}
+  .sf-f{display:flex;flex-direction:column;gap:7px} .sf-f.w{grid-column:1/-1}
+  .sf-f label{font-size:14px;font-weight:700;color:var(--w-ink)} .sf-f label .rq{color:#DC2626;margin-left:3px}
+  .sf-f label small{font-weight:500;color:var(--w-quiet);margin-left:6px}
+  .sf-f input,.sf-f textarea,.sf-f select,.sf-kw input{font:inherit;font-size:16px;padding:13px 15px;border:1px solid var(--w-input);border-radius:12px;background:var(--w-card);color:var(--w-ink);width:100%;box-sizing:border-box;transition:border-color .2s,box-shadow .2s,background .2s}
+  .sf-f textarea{resize:vertical;line-height:1.5}
+  .sf-f input::placeholder,.sf-f textarea::placeholder,.sf-kw input::placeholder{color:var(--w-quiet)}
+  .sf-f input:focus,.sf-f textarea:focus,.sf-f select:focus,.sf-kw input:focus{outline:none;border-color:var(--w-blue);box-shadow:0 0 0 4px rgba(98,154,208,.18)}
+  .sf-f .sf-hint,.sf-hint{font-size:13px;color:var(--w-quiet)}
+  .sf-f .sf-sugg{font-size:12.5px;color:var(--w-warn);display:flex;gap:6px;align-items:center}
   .sf-f.miss input,.sf-f.miss textarea{border-color:#F4C26B}
-  .sf-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
-  .sf-card{border:1.5px solid var(--s-border);border-radius:14px;padding:12px 14px;background:var(--s-card);color:var(--s-ink);text-align:left;font-size:14px;display:flex;gap:10px;align-items:flex-start}
-  .sf-card i{color:#629AD0;margin-top:2px} .sf-card small{display:block;color:var(--s-mut);font-size:12px;margin-top:3px}
-  .sf-card.on{border-color:#629AD0;background:var(--s-tint-blue);font-weight:700}
-  .sf-kw{display:grid;grid-template-columns:1fr 200px 34px;gap:8px;margin-bottom:8px}
-  .sf-kw button{border:0;background:var(--s-sunk);border-radius:10px;color:var(--s-mut)}
-  .sf-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
-  .sf-chip{border:1px dashed #629AD0;background:none;color:var(--s-blue-text);border-radius:99px;padding:4px 10px;font-size:12.5px}
-  .sf-chip:hover{background:var(--s-tint-blue)}
-  .sf-foot{display:flex;align-items:center;gap:10px;padding:14px 24px;border-top:1px solid var(--s-border);background:var(--s-card)}
-  .sf-foot .sf-missing{flex:1;font-size:13px;color:var(--s-warn-text)}
-  .sf-btn{border:0;border-radius:99px;padding:11px 22px;font-weight:700;font-size:14px;background:#629AD0;color:#fff;display:inline-flex;gap:8px;align-items:center}
-  .sf-btn:disabled{opacity:.5;cursor:not-allowed}
-  .sf-btn.ghost{background:var(--s-sunk);color:var(--s-ink)} .sf-btn.navy{background:#2C4863} .sf-btn.mint{background:#A2D29C;color:#1B3145}
-  .sf-sum{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin:0 0 18px}
-  .sf-sumc{border:1px solid var(--s-border);border-radius:14px;padding:12px 14px}
-  .sf-sumc h4{margin:0 0 6px;font-size:13px;display:flex;gap:8px;align-items:center}
-  .sf-sumc p{margin:2px 0;font-size:13px;color:var(--s-mut)} .sf-sumc a{font-size:12.5px;cursor:pointer;color:var(--s-blue-text)}
-  .sf-one{max-width:760px}
-  .sf-box.sharing .sf-why,.sf-box.sharing .sf-ask,.sf-box.sharing .sf-hint,.sf-box.sharing .sf-sugg,.sf-box.sharing .sf-missing{display:none!important}
-  .sf-tog{border:1.5px solid var(--s-border);background:var(--s-card);color:var(--s-ink);border-radius:99px;padding:6px 12px;font-size:12.5px;font-weight:700;display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
-  .sf-tog.on{background:#2C4863;border-color:#2C4863;color:#fff} .sf-tog.coach{border-color:#629AD0;color:var(--s-blue-text)} .sf-tog.coach.on{background:#A2D29C;border-color:#A2D29C;color:#1B3145}
-  @media (max-width:900px){.sf-save{display:none}}
-  .sf-sec{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--s-blue-text);margin:4px 0 8px}
-  .sf-sec span{color:var(--s-mut);font-weight:600}
-  .sf-one h2{font-size:28px;line-height:1.2;margin-bottom:10px}
-  .sf-mut{color:var(--s-mut)} .sf-ok{color:#3E8E41} .sf-bad{color:#C0392B} .sf-wait{color:#B7791F}
+  .sf-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+  .sf-card{position:relative;border:1.5px solid var(--w-rule);border-radius:16px;padding:16px 16px;background:var(--w-card);color:var(--w-ink);text-align:left;font:inherit;font-size:15px;font-weight:600;display:flex;gap:12px;align-items:flex-start;cursor:pointer;box-shadow:var(--w-sh-sm);transition:transform .18s var(--w-ease),border-color .2s,background .2s,box-shadow .2s}
+  .sf-card:hover{transform:translateY(-2px);border-color:var(--w-blue);box-shadow:var(--w-sh)}
+  .sf-card:active{transform:scale(.98)}
+  .sf-card i{color:var(--w-blue);margin-top:3px;font-size:16px} .sf-card small{display:block;color:var(--w-soft);font-size:12.5px;font-weight:500;margin-top:4px;line-height:1.4}
+  .sf-card.on{border-color:var(--w-blue);background:var(--w-blue-t)}
+  .sf-card.on::after{content:"\\f00c";font-family:"Font Awesome 6 Free";font-weight:900;position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:999px;background:var(--w-blue);color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;animation:sfPop .45s var(--w-ease)}
+  .sf-kw{display:grid;grid-template-columns:1fr 220px 40px;gap:10px;margin-bottom:10px}
+  .sf-kw button{border:0;background:var(--w-bg);border-radius:12px;color:var(--w-quiet);cursor:pointer;transition:all .2s} .sf-kw button:hover{color:var(--w-red);background:#FDECEC}
+  .sf-chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}
+  .sf-chip{border:1.5px dashed var(--w-blue);background:none;color:var(--w-blue);border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:all .2s var(--w-ease)}
+  .sf-chip:hover{background:var(--w-blue-t);border-style:solid;transform:translateY(-1px)}
+  /* buttons */
+  .sf-btn{border:0;border-radius:999px;padding:13px 26px;font:inherit;font-weight:700;font-size:15px;background:var(--w-blue);color:#fff;display:inline-flex;gap:10px;align-items:center;cursor:pointer;box-shadow:0 2px 0 rgba(44,72,99,.25);transition:background .2s,transform .15s,box-shadow .2s,opacity .2s}
+  .sf-btn:hover{background:var(--w-blue-h)} .sf-btn:hover .fa-arrow-right{transform:translateX(3px)} .sf-btn .fa-arrow-right{transition:transform .2s var(--w-ease)}
+  .sf-btn:active{transform:translateY(1px);box-shadow:0 1px 0 rgba(44,72,99,.25)}
+  .sf-btn:disabled{opacity:.45;cursor:not-allowed}
+  .sf-btn.ghost{background:transparent;color:var(--w-ink);box-shadow:inset 0 0 0 2px var(--w-ink)} .sf-btn.ghost:hover{background:var(--w-blue-t)}
+  .sf-btn.skip{background:transparent;color:var(--w-soft);box-shadow:inset 0 0 0 1.5px var(--w-rule)} .sf-btn.skip:hover{color:var(--w-ink);box-shadow:inset 0 0 0 1.5px var(--w-blue)}
+  .sf-btn.navy{background:var(--w-ink);color:var(--w-card)} .sf-btn.mint{background:var(--w-mint);color:#1B3145}
+  .sf-mini{border:0;border-radius:999px;padding:8px 15px;font:inherit;font-weight:700;font-size:13px;background:var(--w-card);color:var(--w-ink);box-shadow:inset 0 0 0 1.5px var(--w-rule);white-space:nowrap;cursor:pointer;display:inline-flex;gap:7px;align-items:center;transition:all .2s var(--w-ease)}
+  .sf-mini:disabled{opacity:.5;cursor:default}
+  .sf-mini:hover{background:var(--w-blue-t);box-shadow:inset 0 0 0 1.5px var(--w-blue)} .sf-mini.pri{background:var(--w-blue);color:#fff;box-shadow:0 2px 0 rgba(44,72,99,.2)} .sf-mini.pri:hover{background:var(--w-blue-h)}
+  /* footer */
+  .sf-foot{position:relative;z-index:3;display:flex;align-items:center;gap:12px;padding:14px 28px;background:color-mix(in srgb,var(--w-card) 90%,transparent);backdrop-filter:blur(12px);border-top:1px solid var(--w-rule)}
+  .sf-foot .in{max-width:1160px;margin:0 auto;width:100%;display:flex;align-items:center;gap:12px;padding:0 12px}
+  .sf-missing{flex:1;font-size:13.5px;color:var(--w-warn);display:flex;gap:7px;align-items:center}
+  .sf-enter{font-size:12px;color:var(--w-quiet);white-space:nowrap} .sf-enter kbd{font:inherit;font-weight:700;border:1px solid var(--w-rule);border-bottom-width:2px;border-radius:6px;padding:1px 6px;background:var(--w-card);color:var(--w-soft)}
+  /* side card */
+  .sf-side{position:sticky;top:0;background:var(--w-card);border-radius:24px;padding:20px 20px 16px;box-shadow:var(--w-sh)}
+  .sf-side h4{margin:0 0 2px;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--w-blue)}
+  .sf-side .nm{font-size:18px;font-weight:800;margin:0 0 14px;line-height:1.25}
+  .sf-side ul{list-style:none;margin:0;padding:0}
+  .sf-side li{display:grid;grid-template-columns:16px 1fr;gap:9px;padding:7px 0;border-top:1px solid var(--w-rule);font-size:13px;align-items:start;transition:background .3s}
+  .sf-side li>div{display:flex;gap:10px;justify-content:space-between;align-items:baseline;min-width:0}
+  .sf-side li:first-child{border-top:0}
+  .sf-side li i{margin-top:3px;font-size:12px;color:var(--w-rule)} .sf-side li.ok i{color:var(--w-mint-d)}
+  .sf-side li b{font-size:12.5px;font-weight:600;color:var(--w-soft);white-space:nowrap}
+  .sf-side li span{color:var(--w-ink);font-weight:700;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0} .sf-side li span.q{color:var(--w-quiet);font-weight:500}
+  .sf-side li.cur{background:var(--w-blue-t);margin:0 -10px;padding-left:10px;padding-right:10px;border-radius:10px;border-top-color:transparent}
+  .sf-side li.cur+li{border-top-color:transparent}
+  .sf-side li.pop i{animation:sfPop .5s var(--w-ease)} .sf-side li.pop span{animation:sfFlash 1s var(--w-ease)}
+  .sf-side .pct{display:flex;align-items:center;gap:10px;margin:14px 0 0;font-size:12px;color:var(--w-soft);font-weight:700}
+  .sf-side .pct div{flex:1;height:6px;background:var(--w-bg);border-radius:99px;overflow:hidden} .sf-side .pct i{display:block;height:100%;background:var(--w-mint);border-radius:99px;transition:width .6s var(--w-ease)}
+  /* shared bits used by the step bodies */
+  .sf-sum{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin:0 0 18px}
+  .sf-sumc{background:var(--w-card);border:1px solid var(--w-rule);border-radius:16px;padding:14px 16px;transition:transform .2s var(--w-ease),box-shadow .2s}
+  .sf-sumc:hover{transform:translateY(-2px);box-shadow:var(--w-sh-sm)}
+  .sf-sumc h4{margin:0 0 6px;font-size:14px;display:flex;gap:8px;align-items:center}
+  .sf-sumc p{margin:2px 0;font-size:13px;color:var(--w-soft)} .sf-sumc a{font-size:13px;font-weight:700;cursor:pointer;color:var(--w-blue)}
+  .sf-mut{color:var(--w-quiet)} .sf-ok{color:var(--w-mint-d)} .sf-bad{color:var(--w-red)} .sf-wait{color:var(--w-warn)}
   .sf-chk{display:flex;flex-direction:column;gap:10px;margin:0 0 18px}
-  .sf-row{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--s-border);border-radius:14px;padding:12px 14px}
+  .sf-row{display:flex;gap:14px;align-items:flex-start;background:var(--w-card);border:1px solid var(--w-rule);border-radius:16px;padding:14px 16px}
   .sf-row>i{font-size:18px;margin-top:2px;width:20px;text-align:center}
-  .sf-row b{display:block;font-size:14px} .sf-row span{font-size:13px;color:var(--s-mut)}
+  .sf-row b{display:block;font-size:15px} .sf-row span{font-size:13.5px;color:var(--w-soft)}
   .sf-row .sf-act{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
-  .sf-mini{border:0;border-radius:99px;padding:7px 14px;font-weight:700;font-size:12.5px;background:var(--s-sunk);color:var(--s-ink);white-space:nowrap}
-  .sf-mini.pri{background:#629AD0;color:#fff}
-  .sf-note{background:var(--s-sunk);border-radius:14px;padding:12px 14px;margin:0 0 16px;font-size:14px;white-space:pre-wrap}
-  .sf-list{margin:0 0 16px;padding:0;list-style:none;border:1px solid var(--s-border);border-radius:14px;overflow:hidden}
-  .sf-list li{display:flex;gap:10px;padding:9px 14px;border-top:1px solid var(--s-border);font-size:13.5px}
-  .sf-list li:first-child{border-top:0} .sf-list li em{margin-left:auto;font-style:normal;color:var(--s-mut);white-space:nowrap}
-  .sf-q{border-left:3px solid #629AD0;padding:6px 12px;margin:6px 0;font-size:13.5px}
-  .sf-q small{color:var(--s-mut);display:block}
-  #setup-banner .sfb{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--s-card);border:1px solid var(--s-border);border-radius:16px;padding:12px 16px;margin:0 0 14px;box-shadow:var(--shadow-sm)}
+  .sf-note{background:var(--w-blue-t);border-radius:16px;padding:14px 16px;margin:0 0 16px;font-size:14px;white-space:pre-wrap;color:var(--w-ink)}
+  .sf-list{margin:0 0 16px;padding:0;list-style:none;background:var(--w-card);border:1px solid var(--w-rule);border-radius:16px;overflow:hidden}
+  .sf-list li{display:flex;gap:10px;padding:11px 16px;border-top:1px solid var(--w-rule);font-size:14px}
+  .sf-list li:first-child{border-top:0} .sf-list li em{margin-left:auto;font-style:normal;color:var(--w-quiet);white-space:nowrap}
+  .sf-q{border-left:3px solid var(--w-blue);padding:6px 12px;margin:6px 0;font-size:14px}
+  .sf-q small{color:var(--w-quiet);display:block}
+  .sf-res li.sk{color:var(--w-red)}
+  /* screen-share safe: nothing internal on the form */
+  /* screen transitions */
+  .sf-pane.out-fwd{animation:sfOutL .16s var(--w-ease) forwards} .sf-pane.out-back{animation:sfOutR .16s var(--w-ease) forwards}
+  .sf-pane.in-fwd .sf-main2>*,.sf-pane.in-back .sf-main2>*{animation:sfUp .5s var(--w-ease) both}
+  .sf-pane.in-fwd .sf-main2{animation:sfInR .42s var(--w-ease) both} .sf-pane.in-back .sf-main2{animation:sfInL .42s var(--w-ease) both}
+  .sf-pane.in-fwd .sf-main2>*:nth-child(2),.sf-pane.in-back .sf-main2>*:nth-child(2){animation-delay:.04s}
+  .sf-pane.in-fwd .sf-main2>*:nth-child(3),.sf-pane.in-back .sf-main2>*:nth-child(3){animation-delay:.09s}
+  .sf-pane.in-fwd .sf-main2>*:nth-child(4),.sf-pane.in-back .sf-main2>*:nth-child(4){animation-delay:.14s}
+  .sf-pane.in-fwd .sf-main2>*:nth-child(n+5),.sf-pane.in-back .sf-main2>*:nth-child(n+5){animation-delay:.19s}
+  .sf-pane.still .sf-h strong::after{animation:none;transform:skewX(-12deg) scaleX(1)}
+  .sf-pane.in-first .sf-main2>*{animation:sfUp .55s var(--w-ease) both} .sf-pane.in-first .sf-side{animation:sfUp .6s .12s var(--w-ease) both}
+  .sf-pane.in-first .sf-main2>*:nth-child(2){animation-delay:.06s} .sf-pane.in-first .sf-main2>*:nth-child(3){animation-delay:.12s} .sf-pane.in-first .sf-main2>*:nth-child(n+4){animation-delay:.18s}
+  @keyframes sfAppIn{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:none}}
+  @keyframes sfAppOut{to{opacity:0;transform:scale(.985)}}
+  @keyframes sfFade{from{opacity:0}to{opacity:1}}
+  @keyframes sfOutL{to{opacity:0;transform:translateX(-28px)}} @keyframes sfOutR{to{opacity:0;transform:translateX(28px)}}
+  @keyframes sfInR{from{transform:translateX(34px)}to{transform:none}} @keyframes sfInL{from{transform:translateX(-34px)}to{transform:none}}
+  @keyframes sfUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+  @keyframes sfHl{to{transform:skewX(-12deg) scaleX(1)}}
+  @keyframes sfPop{0%{transform:scale(.6)}55%{transform:scale(1.18)}100%{transform:scale(1)}}
+  @keyframes sfFlash{0%{color:var(--w-mint-d)}100%{color:inherit}}
+  @media (prefers-reduced-motion:reduce){.sf-ov *,.sf-ov *::before,.sf-ov *::after{animation:none!important;transition:none!important}.sf-h strong::after{transform:skewX(-12deg)}}
+  @media (max-width:1100px){.sf-pane{grid-template-columns:minmax(0,1fr)}.sf-side{display:none}.sf-dot.on .l{display:none}}
+  @media (max-width:760px){.sf-bar{padding:10px 14px;gap:10px}.sf-brand{flex:1}.sf-brand img{display:none!important}.sf-brand div{border:0;padding:0}.sf-steps{display:none}.sf-save,.sf-tog span{display:none}
+    .sf-pane{padding:24px 16px 32px}.sf-h{font-size:30px}.sf-grid{grid-template-columns:1fr}.sf-kw{grid-template-columns:1fr 1fr 36px}.sf-card-main{padding:18px;border-radius:18px}.sf-foot{padding:10px 14px}.sf-foot .in{padding:0}.sf-enter,.sf-missing{display:none}.sf-foot .in{justify-content:space-between}.sf-btn{padding:12px 20px}}
+  /* the push dialog (small modal) */
+  .sf-box{background:var(--w-card);color:var(--w-ink);width:100%;max-width:640px;border-radius:24px;box-shadow:var(--w-sh-lg);display:flex;flex-direction:column;overflow:hidden;max-height:calc(100vh - 48px);animation:sfUp .35s var(--w-ease)}
+  .sf-box .sf-top{display:flex;align-items:center;gap:12px;padding:18px 22px;border-bottom:1px solid var(--w-rule)}
+  .sf-box .sf-body{padding:18px 22px;overflow:auto}
+  .sf-box .sf-foot{padding:14px 22px;background:var(--w-card)}
+  /* setup banner on the client page (console theme) */
+  #setup-banner .sfb{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--s-card);border:1px solid var(--s-border);border-radius:18px;padding:12px 16px;margin:0 0 14px;box-shadow:var(--shadow-sm);font-family:'Manrope',system-ui,sans-serif}
   #setup-banner .sfb.todo{border-color:#629AD0;background:var(--s-tint-blue)}
   #setup-banner .sfb i.big{font-size:20px;color:#629AD0}
   #setup-banner .sfb b{font-size:14.5px} #setup-banner .sfb span{font-size:13px;color:var(--s-mut)}
   #setup-banner .sfb .sp{flex:1}
-  .sf-res li.sk{color:#C0392B}
-  @media (max-width:760px){.sf-box{grid-template-columns:1fr}.sf-rail{display:none}.sf-grid{grid-template-columns:1fr}.sf-kw{grid-template-columns:1fr 1fr 34px}.sf-ov{padding:0}.sf-box{border-radius:0;max-height:100vh}}
+  #setup-banner .sfkeys{font-size:12px;color:var(--s-mut)} #setup-banner .sfkeys small{opacity:.8}
+  #setup-banner kbd{font:inherit;font-weight:700;font-size:11px;border:1px solid var(--s-border);border-bottom-width:2px;border-radius:5px;padding:0 5px;background:var(--s-card);color:var(--s-ink)}
+  #setup-banner .sf-btn{border:0;border-radius:999px;padding:10px 20px;font:inherit;font-weight:700;font-size:14px;background:#629AD0;color:#fff;display:inline-flex;gap:8px;align-items:center;cursor:pointer;box-shadow:0 2px 0 rgba(44,72,99,.25)}
+  #setup-banner .sf-mini{border:0;border-radius:999px;padding:8px 14px;font:inherit;font-weight:700;font-size:12.5px;background:var(--s-sunk);color:var(--s-ink);cursor:pointer}
   `;
   document.head.appendChild(s);
 }
 function sfClose() {
   if (SF.saveTimer) sfSaveNow();
-  const o = document.getElementById('sf-ov'); if (o) o.remove();
+  const o = document.getElementById('sf-ov');
   SF.mode = null;
   if (SF.coachWin) sfRenderCoach();
   document.removeEventListener('keydown', sfKey);
+  if (o) {
+    const app = o.querySelector('.sf-app');
+    if (app && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) { app.classList.add('closing'); setTimeout(() => o.remove(), 190); }
+    else o.remove();
+  }
   // the Setup tab's Business Facts form reads the same intake: redraw it
   try { if (typeof renderBizFacts === 'function') renderBizFacts(); } catch (_) {}
   sfRenderBanner();
 }
-function sfKey(e) { if (e.key === 'Escape') sfClose(); }
-function sfOpenShell() {
+function sfKey(e) {
+  if (e.key === 'Escape') { sfClose(); return; }
+  // Press C twice (outside a text box) to open the Call coach. No button, so
+  // nothing on a shared screen hints at it.
+  if (SF.mode !== 'intake' || e.ctrlKey || e.metaKey || e.altKey || e.repeat || String(e.key).toLowerCase() !== 'c') return;
+  const t = e.target, typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+  if (typing) { SF.lastC = 0; return; }
+  const now = Date.now();
+  if (SF.lastC && now - SF.lastC < 500) { SF.lastC = 0; e.preventDefault(); sfOpenCoach(); }
+  else SF.lastC = now;
+}
+function sfOpenShell(modal) {
   sfStyles();
   let o = document.getElementById('sf-ov');
   if (!o) {
     o = document.createElement('div'); o.id = 'sf-ov'; o.className = 'sf-ov';
-    o.addEventListener('mousedown', e => { if (e.target === o) sfClose(); });
+    o.addEventListener('mousedown', e => { if (e.target === o && o.classList.contains('sf-modal')) sfClose(); });
     document.body.appendChild(o);
     document.addEventListener('keydown', sfKey);
   }
+  o.classList.toggle('sf-modal', !!modal);
+  if (modal) o.innerHTML = '';
   return o;
+}
+// "*word*" in a heading = the bold word with the mint highlighter (site style)
+const sfHl = t => esc(t).replace(/\*([^*]+)\*/g, '<strong>$1</strong>');
+const sfPlain = t => String(t || '').replace(/\*/g, '');
+const SF_LOGO = 'https://www.44idigital.com/assets/44i-digital-logo.svg', SF_LOGO_REV = 'https://www.44idigital.com/assets/44i-digital-logo-reverse.svg';
+// The app frame (top bar, stepper, progress line, stage, footer) is built
+// once per mode and then updated in place, so the stepper and the progress
+// line animate between screens instead of being redrawn.
+function sfApp(mode, kicker) {
+  const o = sfOpenShell(false), c = activeClient || {};
+  let app = o.querySelector('.sf-app');
+  if (!app || app.dataset.mode !== mode) {
+    o.innerHTML = `<div class="sf-app" data-mode="${mode}" role="dialog" aria-modal="true" aria-label="${esc(kicker)}">
+      <div class="sf-bar">
+        <div class="sf-brand"><img class="pos" src="${SF_LOGO}" alt="44i Digital" onerror="this.remove()"><img class="rev" src="${SF_LOGO_REV}" alt="" onerror="this.remove()">
+          <div><small>${esc(kicker)}</small><b>${esc(c.name || c.url || '')}</b></div></div>
+        <nav class="sf-steps" id="sf-steps" aria-label="Sections"></nav>
+        <div class="sf-tools" id="sf-tools"></div>
+      </div>
+      <div class="sf-progline"><i id="sf-progline"></i></div>
+      <div class="sf-stage" id="sf-stage"><div class="sf-pane" id="sf-pane"></div></div>
+      <div class="sf-foot"><div class="in" id="sf-footin"></div></div>
+    </div>`;
+    app = o.querySelector('.sf-app');
+    SF.firstPaint = true;
+  }
+  return app;
+}
+// steps: [{title, state:'done'|'warn'|'todo'}], cur: index
+function sfPaintSteps(steps, cur) {
+  const nav = document.getElementById('sf-steps'); if (!nav) return;
+  if (nav.children.length !== steps.length * 2 - 1) {
+    nav.innerHTML = steps.map((s, i) => `${i ? `<span class="sf-line"><i></i></span>` : ''}<button type="button" class="sf-dot" data-i="${i}" title="${esc(sfPlain(s.title))}" onclick="sfGo(${i})"><span class="d"></span><span class="l"></span></button>`).join('');
+  }
+  const dots = nav.querySelectorAll('.sf-dot'), lines = nav.querySelectorAll('.sf-line');
+  const ready = nav.dataset.ready === '1';
+  steps.forEach((s, i) => {
+    const d = dots[i]; if (!d) return;
+    const was = d.className;
+    const cls = 'sf-dot' + (i === cur ? ' on' : s.state === 'done' ? ' done' : s.state === 'warn' ? ' warn' : '');
+    if (was !== cls) {
+      d.className = cls;
+      // a section that just got finished pops (not on the first paint)
+      if (ready && / done/.test(cls) && !/ done/.test(was)) { d.classList.add('pop'); setTimeout(() => d.classList.remove('pop'), 600); }
+    }
+    d.querySelector('.d').innerHTML = s.state === 'done' && i !== cur ? '<i class="fa-solid fa-check"></i>' : String(i + 1);
+    d.querySelector('.l').textContent = sfPlain(s.title);
+    if (i && lines[i - 1]) lines[i - 1].classList.toggle('done', steps[i - 1].state === 'done');
+  });
+  nav.dataset.ready = '1';
+}
+// swap the stage content with a slide; after() runs once the new content is in
+function sfPaintPane(html, opts, after) {
+  const pane = document.getElementById('sf-pane'); if (!pane) return;
+  const dir = SF.anim, first = SF.firstPaint;
+  SF.anim = null; SF.firstPaint = false;
+  const put = () => {
+    pane.className = 'sf-pane' + (opts && opts.solo ? ' solo' : '') + (first ? ' in-first' : dir ? ' in-' + dir : ' still');
+    pane.innerHTML = html;
+    const st = document.getElementById('sf-stage'); if (st && (dir || first)) st.scrollTop = 0;
+    if (after) after(pane);
+  };
+  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (dir && pane.innerHTML && !reduce) {
+    pane.classList.add('out-' + dir);
+    clearTimeout(SF.paneT); SF.paneT = setTimeout(put, 150);
+  } else put();
 }
 
 // ════════════════════════════════════════════════════════════
@@ -339,7 +520,7 @@ async function openIntakeWizard(step, sub) {
   try { if (typeof bfFlush === 'function') await bfFlush(); } catch (_) {}
   await sfEnsureIntake();
   const su = sfSetup(), am = su.am || {};
-  SF.mode = 'intake';
+  SF.mode = 'intake'; SF.sideReady = false; SF.sideFilled = {};
   SF.step = Math.max(0, Math.min(SF_AM_STEPS.length - 1, step != null ? step : Number(am.step || 0)));
   SF.sub = Math.max(0, Math.min(SF_AM_STEPS[SF.step].screens.length - 1, sub != null ? sub : (step != null ? 0 : Number(am.sub || 0))));
   if (!am.started_at) sfSaveSetup({ am: { started_at: new Date().toISOString(), started_by: me.id, step: SF.step, sub: SF.sub } });
@@ -347,11 +528,12 @@ async function openIntakeWizard(step, sub) {
 }
 function sfIntakeMove(step, sub) {
   if (SF.saveTimer) sfSaveNow();
+  const from = SF_POS();
   SF.step = Math.max(0, Math.min(SF_AM_STEPS.length - 1, step));
   SF.sub = Math.max(0, Math.min(SF_AM_STEPS[SF.step].screens.length - 1, sub || 0));
   const su = sfSetup(); if (!su.am || !su.am.done_at) sfSaveSetup({ am: { step: SF.step, sub: SF.sub } });
+  const to = SF_POS(); SF.anim = to > from ? 'fwd' : to < from ? 'back' : null;
   sfRenderIntake();
-  const b = document.querySelector('.sf-body'); if (b) b.scrollTop = 0;
 }
 function sfNext() {
   const sec = SF_AM_STEPS[SF.step];
@@ -365,29 +547,12 @@ function sfBack() {
 function sfGo(n) {
   if (SF.mode === 'intake') { sfIntakeMove(n, 0); return; }
   if (SF.saveTimer) sfSaveNow();
+  const from = SF.step;
   SF.step = Math.max(0, Math.min(SF_ST_STEPS.length - 1, n));
+  SF.anim = SF.step > from ? 'fwd' : SF.step < from ? 'back' : null;
   sfSaveSetup({ strat: { step: SF.step } }); sfRenderGuide();
-  const b = document.querySelector('.sf-body'); if (b) b.scrollTop = 0;
 }
 function sfSectionDone(s) { return s.id !== 'handoff' && !sfReqMissing(s).length; }
-function sfRefreshChrome() {
-  // update the rail ticks, the footer and the Next button without re-rendering
-  // the fields (keeps the cursor where it is)
-  if (SF.mode !== 'intake') return;
-  SF_AM_STEPS.forEach((s, i) => {
-    const el = document.getElementById('sf-st-' + i); if (!el) return;
-    const ok = i !== SF.step && sfSectionDone(s);
-    el.classList.toggle('ok', ok);
-    const n = el.querySelector('.sf-n'); if (n) n.innerHTML = ok ? '<i class="fa-solid fa-check"></i>' : String(i + 1);
-  });
-  const scr = SF_AM_STEPS[SF.step].screens[SF.sub];
-  const miss = sfScreenMissing(scr);
-  const m = document.getElementById('sf-missing');
-  if (m) m.innerHTML = miss.length ? `<i class="fa-solid fa-circle-info"></i> Still needed: ${esc(miss.join(', '))}` : '';
-  if (SF.coachWin) { clearTimeout(SF.coachT); SF.coachT = setTimeout(sfRenderCoach, 400); }
-  const nb = document.getElementById('sf-next');
-  if (nb) { nb.classList.toggle('ghost', !!miss.length); nb.innerHTML = miss.length ? 'Skip for now <i class="fa-solid fa-arrow-right"></i>' : 'Next <i class="fa-solid fa-arrow-right"></i>'; }
-}
 function sfScreenMissing(scr) { return sfReqMissing({ req: scr.req || [] }); }
 
 // ── screen bodies ──────────────────────────────────────────────────────────
@@ -400,12 +565,12 @@ function sfScrClient() {
       <div class="sf-sumc"><h4><i class="fa-solid fa-building"></i> Client</h4><p><b>${esc(c.name || '')}</b></p><p>${esc(c.url || '')}</p><p>${esc(c.market || '')}</p></div>
       <div class="sf-sumc"><h4><i class="fa-solid fa-file-signature"></i> Plan and contract</h4><p>${esc(typeof planLabel === 'function' ? planLabel(c.tier) : (c.tier || ''))}</p><p>${esc(contract)}</p>
         ${typeof openEditModal === 'function' ? `<a onclick="sfClose();openEditModal('${esc(c.id)}')">Something wrong? Edit it</a>` : ''}</div>
-    </div><div class="sf-hint">Looks right? Click Next.</div>`;
+    </div><div class="sf-hint">Looks right? Click Next to start.</div>`;
 }
 function sfScrAddress() {
   const sab = sfIv().no_storefront === 'yes';
   return sfGrid(`${sfIn('street', 'Street address', { req: !sab, ph: '769 W State Route 22', wide: true })}
-    <div class="sf-f w"><label style="font-weight:500;display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto" ${sab ? 'checked' : ''} onchange="sfSet('no_storefront',this.checked?'yes':'');sfRenderIntake()"> They go to their customers and don't show an address publicly</label></div>
+    <div class="sf-f w"><label style="font-weight:500;display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto" ${sab ? 'checked' : ''} onchange="sfSet('no_storefront',this.checked?'yes':'');sfRenderIntake()"> You go to your customers and don't show your address publicly</label></div>
     ${sfIn('city', 'City', { req: true })}${sfIn('state', 'State', { req: true, ph: 'SD' })}${sfIn('zip', 'ZIP', { req: true })}`);
 }
 function sfScrDescription() {
@@ -416,28 +581,28 @@ function sfScrDescription() {
 }
 function sfScrKeywords() {
   const ideas = sfKwIdeas();
-  return `<div class="sf-hint" style="margin-bottom:8px">Left: what they'd type. Right: where. Get at least 3. The strategist can refine them later.</div>
+  return `<div class="sf-hint" style="margin-bottom:8px">Left: what someone would type. Right: the town. Three or more is great. We'll add more from our research.</div>
     <div id="sf-kwrows">${sfKwRows()}</div>
     <div><button type="button" class="sf-mini" onclick="sfKwAdd()"><i class="fa-solid fa-plus"></i> Add another</button> <span class="sf-hint">${sfKwCount()} entered</span></div>
-    ${ideas.length ? `<div class="sf-hint" style="margin-top:12px">Ideas from their services. Click to add:</div><div class="sf-chips">${ideas.map(x => `<button type="button" class="sf-chip" data-kw="${esc(x.kw)}" data-loc="${esc(x.loc)}" onclick="sfKwUse(this.dataset.kw,this.dataset.loc)"><i class="fa-solid fa-plus"></i> ${esc(x.kw)}${x.loc ? ' · ' + esc(x.loc) : ''}</button>`).join('')}</div>` : ''}`;
+    ${ideas.length ? `<div class="sf-hint" style="margin-top:12px">Ideas from your services. Click to add:</div><div class="sf-chips">${ideas.map(x => `<button type="button" class="sf-chip" data-kw="${esc(x.kw)}" data-loc="${esc(x.loc)}" onclick="sfKwUse(this.dataset.kw,this.dataset.loc)"><i class="fa-solid fa-plus"></i> ${esc(x.kw)}${x.loc ? ' · ' + esc(x.loc) : ''}</button>`).join('')}</div>` : ''}`;
 }
 function sfScrPlatform() {
   const c = activeClient || {};
   const wp = !!(c.wp && c.wp_api_key);
   const plat = sfVal('site_platform') || (wp ? 'wordpress' : '');
   if (wp && !sfVal('site_platform')) setTimeout(() => sfSet('site_platform', 'wordpress'), 0);
-  return `${wp ? sfRow('ok', 'WordPress, already connected', 'The SEO connector is on this site. Content can be scheduled from the platform with no logins.', '') + '<div style="height:12px"></div>' : ''}
+  return `${wp ? sfRow('ok', 'WordPress, already connected', 'We can publish new content to your site for you. No logins needed.', '') + '<div style="height:12px"></div>' : ''}
     <div class="sf-cards">${SF_PLATFORMS.map(o => `<button type="button" class="sf-card${plat === o[0] ? ' on' : ''}" onclick="sfPick('site_platform','${o[0]}')"><div>${esc(o[1])}</div></button>`).join('')}</div>
-    ${plat && plat !== 'wordpress' && plat !== 'fourge' ? '<div class="sf-hint" style="margin-top:8px">Not WordPress: content is placed by hand. The strategist gets a reminder for each piece.</div>' : ''}
-    ${plat === 'wordpress' && !wp ? '<div class="sf-hint" style="margin-top:8px">WordPress sites on our hosting get the connector automatically through Fortified 44i.</div>' : ''}
-    <div style="margin-top:14px">${sfGrid(sfIn('site_manager', 'Who takes care of the website? (optional)', { wide: true, ph: 'Us, or their web person (name, email)' }))}</div>`;
+    ${plat && plat !== 'wordpress' && plat !== 'fourge' ? '<div class="sf-hint" style="margin-top:8px">We\'ll add new content to your site for you, or send it to whoever manages it.</div>' : ''}
+    ${plat === 'wordpress' && !wp ? '<div class="sf-hint" style="margin-top:8px">If we host your site, we connect it for you automatically.</div>' : ''}
+    <div style="margin-top:14px">${sfGrid(sfIn('site_manager', 'Who takes care of your website? (optional)', { wide: true, ph: 'Us, or your web person (name, email)' }))}</div>`;
 }
 function sfScrGbp() {
   return `${sfCards('access_gbp', SF_ACCESS, false)}
-    <div class="sf-note" style="margin-top:16px"><b>What to tell the client</b>
+    <div class="sf-note" style="margin-top:16px"><b>How to give us access</b>
 Open your Business Profile, then Menu, Business Profile settings, Managers, Add. Enter yourdigitalgroup@gmail.com as a Manager.
 For Search Console and Analytics: add yourdigitalgroup@gmail.com as a user with Full access.
-<button type="button" class="sf-mini" style="margin-top:8px" onclick="sfCopyAccess()"><i class="fa-regular fa-copy"></i> Copy these instructions for your follow-up email</button></div>`;
+<button type="button" class="sf-mini" style="margin-top:8px" onclick="sfCopyAccess()"><i class="fa-regular fa-copy"></i> Copy these steps</button></div>`;
 }
 function sfScrReview() {
   const steps = SF_AM_STEPS.filter(s => s.id !== 'handoff');
@@ -446,7 +611,7 @@ function sfScrReview() {
     return `<div class="sf-sumc"><h4><i class="fa-solid ${miss.length ? 'fa-circle-exclamation sf-wait' : 'fa-circle-check sf-ok'}"></i> ${esc(s.title)}</h4>
       <p>${miss.length ? 'Missing: ' + esc(miss.join(', ')) : 'Complete'}</p><a onclick="sfIntakeMove(${i},0)">${miss.length ? 'Fill it in' : 'Review'}</a></div>`;
   }).join('')}</div>
-  <div class="sf-hint">${steps.reduce((n, s) => n + sfReqMissing(s).length, 0) ? 'You can hand off with gaps. The strategist sees what\'s missing and can ask you.' : 'Everything required is in. Nice work.'}</div>`;
+  <div class="sf-hint">${steps.reduce((n, s) => n + sfReqMissing(s).length, 0) ? 'It\'s fine to leave a few gaps. Your strategist will follow up.' : 'That\'s everything we need. Thank you!'}</div>`;
 }
 function sfScrHandoff() {
   const c = activeClient || {}, su = sfSetup();
@@ -457,55 +622,150 @@ function sfScrHandoff() {
     <div class="sf-grid">
       <div class="sf-f"><label for="sf-strat">Strategist<span class="rq">*</span></label>
         <select id="sf-strat">${(STRATEGISTS || []).map(s => `<option value="${esc(s.id)}"${s.id === cur ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
-        <div class="sf-hint">They get an email with a link to their guided setup.</div></div>
+        <div class="sf-hint">Your strategist reviews everything and builds your plan.</div></div>
       <div></div>
-      <div class="sf-f w"><label for="sf-note">Anything they should know? <small>optional</small></label>
-        <textarea id="sf-note" rows="4" placeholder="e.g. Owner is detail-oriented and wants to see month 1 first. They lost a lot of calls to ABC Heating last winter." oninput="SF.note=this.value">${esc(SF.note != null ? SF.note : ((su.am && su.am.note) || ''))}</textarea></div>
+      <div class="sf-f w"><label for="sf-note">Anything else your strategist should know? <small>optional</small></label>
+        <textarea id="sf-note" rows="4" placeholder="e.g. Our busy season starts in May, so we'd love to see the first posts early." oninput="SF.note=this.value">${esc(SF.note != null ? SF.note : ((su.am && su.am.note) || ''))}</textarea></div>
     </div>`;
 }
 function sfCopyAccess() {
   const t = 'To give 44i access:\n\n1. Google Business Profile: open your profile, then Menu > Business Profile settings > Managers > Add, and enter yourdigitalgroup@gmail.com as a Manager.\n2. Google Search Console and Google Analytics: add yourdigitalgroup@gmail.com as a user with Full access.\n\nThanks!';
   try { navigator.clipboard.writeText(t); showToast('Copied. Paste it into your follow-up email.', false, true); } catch (_) { showToast('Could not copy', true); }
 }
+// ── intake: paint the frame, the screen and the "so far" card ──────────────
+function sfToolsHtml(mode) {
+  return `<span class="sf-save" id="sf-save">${mode === 'intake' ? '<i class="fa-solid fa-check"></i> Saves as you type' : ''}</span>
+    <button class="sf-x" onclick="sfClose()" aria-label="Close" title="Close (progress is kept)"><i class="fa-solid fa-xmark"></i></button>`;
+}
+// The "so far" card: the client's own answers (safe to show on a share),
+// filling in as you go. Rows for the section you're in are tinted.
+const SF_SIDE = [
+  ['start', 'Contact', iv => iv.contact_name ? iv.contact_name + (iv.contact_role ? ', ' + iv.contact_role : '') : ''],
+  ['basics', 'Phone', iv => iv.phone || ''],
+  ['basics', 'Address', iv => iv.no_storefront === 'yes' ? [iv.city, iv.state].filter(Boolean).join(', ') + (iv.city ? ' (service area)' : '') : [iv.street, iv.city, iv.state, iv.zip].filter(Boolean).join(', ')],
+  ['basics', 'Hours', iv => iv.hours || ''],
+  ['business', 'Category', iv => iv.category_primary ? ((typeof GBP_NAMES !== 'undefined' && GBP_NAMES.get(iv.category_primary)) || iv.category_primary) : ''],
+  ['business', 'Services', iv => sfListSummary(iv.services)],
+  ['business', 'Areas', iv => sfListSummary(iv.service_areas)],
+  ['goals', 'Main goal', iv => (SF_GOALS.find(g => g[0] === iv.goal_primary) || [])[1] || ''],
+  ['keywords', 'Searches', iv => { const n = sfKwCountOf(iv); return n ? n + ' search' + (n > 1 ? 'es' : '') + ': ' + (iv.kw1 || '') + (n > 1 ? '…' : '') : ''; }],
+  ['competitors', 'Competitors', iv => sfListSummary(iv.competitors)],
+  ['voice', 'Voice', iv => (SF_VOICES.find(v => v[0] === iv.voice) || [])[1] || ''],
+  ['voice', 'Approves', iv => iv.approver_name || ''],
+  ['access', 'Website', iv => (SF_PLATFORMS.find(p => p[0] === iv.site_platform) || [])[1] || ''],
+  ['access', 'Business Profile', iv => (SF_ACCESS.find(a => a[0] === iv.access_gbp) || [])[1] || ''],
+];
+function sfListSummary(v) {
+  const xs = String(v || '').split(/[,;\n]+/).map(x => x.trim()).filter(x => x && !/^not:/i.test(x));
+  return xs.length ? xs.slice(0, 2).join(', ') + (xs.length > 2 ? ` +${xs.length - 2} more` : '') : '';
+}
+function sfKwCountOf(iv) { let n = 0; for (let i = 1; i <= 40; i++) if (String(iv['kw' + i] || '').trim()) n++; return n; }
+function sfSideHtml() {
+  const c = activeClient || {}, iv = sfIv(), secId = SF_AM_STEPS[SF.step].id;
+  const prev = SF.sideFilled || {}; const now = {};
+  const rows = SF_SIDE.map(([sec, label, fn], i) => {
+    const v = String(fn(iv) || ''); now[i] = !!v;
+    const pop = v && SF.sideReady && !prev[i];
+    return `<li class="${v ? 'ok' : ''}${sec === secId ? ' cur' : ''}${pop ? ' pop' : ''}"><i class="fa-solid ${v ? 'fa-circle-check' : 'fa-circle'}"></i><div><b>${esc(label)}</b><span class="${v ? '' : 'q'}" title="${esc(v)}">${esc(v || '—')}</span></div></li>`;
+  }).join('');
+  SF.sideFilled = now; SF.sideReady = true;
+  const done = Object.values(now).filter(Boolean).length, pct = Math.round(100 * done / SF_SIDE.length);
+  return `<aside class="sf-side" id="sf-side"><h4>So far</h4><div class="nm">${esc(c.name || c.url || '')}</div><ul>${rows}</ul>
+    <div class="pct"><div><i style="width:${pct}%"></i></div>${done} of ${SF_SIDE.length}</div></aside>`;
+}
+function sfRefreshSide() {
+  const el = document.getElementById('sf-side'); if (!el) return;
+  const tmp = document.createElement('div'); tmp.innerHTML = sfSideHtml();
+  el.replaceWith(tmp.firstElementChild);
+}
+function sfIntakeSteps() {
+  return SF_AM_STEPS.map((x, i) => ({ title: x.title, state: x.id !== 'handoff' && !sfReqMissing(x).length ? 'done' : 'todo' }));
+}
+function sfRefreshChrome() {
+  // update the stepper, progress, side card and footer without touching the
+  // fields (keeps the cursor where it is)
+  if (SF.mode !== 'intake') return;
+  sfPaintSteps(sfIntakeSteps(), SF.step);
+  const scr = SF_AM_STEPS[SF.step].screens[SF.sub];
+  const miss = sfScreenMissing(scr);
+  const m = document.getElementById('sf-missing');
+  if (m) m.innerHTML = miss.length ? `<i class="fa-solid fa-circle-info"></i> Still needed: ${esc(miss.join(', '))}` : '';
+  if (SF.coachWin) { clearTimeout(SF.coachT); SF.coachT = setTimeout(sfRenderCoach, 400); }
+  const nb = document.getElementById('sf-next');
+  if (nb) { nb.className = 'sf-btn' + (miss.length ? ' skip' : ''); nb.innerHTML = miss.length ? 'Skip for now <i class="fa-solid fa-arrow-right"></i>' : 'Next <i class="fa-solid fa-arrow-right"></i>'; }
+  clearTimeout(SF.sideT); SF.sideT = setTimeout(sfRefreshSide, 250);
+}
 function sfRenderIntake() {
-  const o = sfOpenShell(), c = activeClient || {};
+  const app = sfApp('intake', 'Client setup');
   const sec = SF_AM_STEPS[SF.step], scr = sec.screens[SF.sub];
-  const lastSec = SF.step === SF_AM_STEPS.length - 1, lastScr = lastSec && SF.sub === sec.screens.length - 1;
+  const lastScr = SF.step === SF_AM_STEPS.length - 1 && SF.sub === sec.screens.length - 1;
   const pos = SF_POS() + 1, total = SF_TOTAL();
-  o.innerHTML = `<div class="sf-box${SF.sharing ? ' sharing' : ''}" role="dialog" aria-modal="true" aria-label="Client setup">
-    <nav class="sf-rail"><h3>Client setup</h3><div class="sf-cl">${esc(c.name || c.url || '')}</div>
-      ${SF_AM_STEPS.map((x, i) => { const ok = i !== SF.step && sfSectionDone(x); return `<button type="button" class="sf-st${i === SF.step ? ' on' : ''}${ok ? ' ok' : ''}" id="sf-st-${i}" onclick="sfGo(${i})">
-        <span class="sf-n">${ok ? '<i class="fa-solid fa-check"></i>' : i + 1}</span>${esc(x.title)}</button>`; }).join('')}
-    </nav>
-    <section class="sf-main">
-      <div class="sf-top"><span style="font-size:13px;font-weight:700;white-space:nowrap">${pos} of ${total}</span><div class="sf-prog"><i style="width:${Math.round(100 * (pos - 1) / (total - 1))}%"></i></div>
-        <span class="sf-save" id="sf-save"><i class="fa-solid fa-check"></i> Saves as you type</span>
-        <button class="sf-tog${SF.sharing ? ' on' : ''}" onclick="sfSetSharing(${SF.sharing ? 'false' : 'true'})" title="Hides every tip and hint on this form, so it's safe to show the client"><i class="fa-solid ${SF.sharing ? 'fa-eye-slash' : 'fa-eye'}"></i> ${SF.sharing ? 'Screen-share safe' : 'Tips showing'}</button>
-        <button class="sf-tog coach${SF.coachWin ? ' on' : ''}" onclick="sfOpenCoach()" title="Open the private tips in their own window. It follows this form screen by screen."><i class="fa-solid fa-user-secret"></i> ${SF.coachWin ? 'Coach open' : 'Call coach'}</button>
-        <button class="sf-x" onclick="sfClose()" aria-label="Close" title="Close (you can come back any time)"><i class="fa-solid fa-xmark"></i></button></div>
-      <div class="sf-body sf-one">
-        <div class="sf-sec"><i class="fa-solid ${sec.icon}"></i> ${esc(sec.title)} <span>· ${SF.sub + 1} of ${sec.screens.length}</span></div>
-        <h2>${esc(scr.q)}</h2>
-        ${scr.why ? `<p class="sf-why">${esc(scr.why)}</p>` : ''}
-        ${scr.ask ? `<div class="sf-ask"><b><i class="fa-solid fa-headset"></i> Say to the client</b><div>${esc(scr.ask)}</div></div>` : ''}
-        ${scr.body()}
-      </div>
-      <div class="sf-foot">
-        ${SF.step > 0 || SF.sub > 0 ? `<button class="sf-btn ghost" onclick="sfBack()"><i class="fa-solid fa-arrow-left"></i> Back</button>` : ''}
-        <span class="sf-missing" id="sf-missing"></span>
-        ${lastScr ? `<button class="sf-btn navy" id="sf-handoff" onclick="sfHandoff()"><i class="fa-solid fa-paper-plane"></i> Hand off to strategist</button>`
-                  : `<button class="sf-btn" id="sf-next" onclick="sfNext()">Next <i class="fa-solid fa-arrow-right"></i></button>`}
-      </div>
-    </section></div>`;
-  const desc = document.getElementById('sf-description');
-  if (desc) desc.addEventListener('input', () => { const n = document.getElementById('sf-desclen'); if (n) n.textContent = desc.value.length; });
-  // Enter in a one-line answer moves on, like a conversation
-  o.querySelectorAll('.sf-body input:not([type=checkbox])').forEach(inp => inp.addEventListener('keydown', e => {
-    if (e.key === 'Enter' && !e.shiftKey && inp.id !== 'sf-catname' && !/^sf-kwl?\d+$/.test(inp.id)) { e.preventDefault(); sfNext(); }
-  }));
-  sfRefreshChrome();
-  if (SF.coachWin) sfRenderCoach();
-  const first = o.querySelector('.sf-body input:not([type=checkbox]),.sf-body textarea'); if (first && !first.value) first.focus();
+  document.getElementById('sf-tools').innerHTML = sfToolsHtml('intake');
+  document.getElementById('sf-progline').style.width = Math.round(100 * pos / total) + '%';
+  sfPaintSteps(sfIntakeSteps(), SF.step);
+  const html = `<div class="sf-main2">
+      <div class="sf-sec"><i class="fa-solid ${sec.icon}"></i> ${esc(sec.title)} <span>· ${SF.sub + 1} of ${sec.screens.length}</span></div>
+      <h2 class="sf-h">${sfHl(scr.q)}</h2>
+      ${scr.why ? `<p class="sf-why">${esc(scr.why)}</p>` : ''}
+      ${scr.ask ? `<div class="sf-ask"><span class="ic"><i class="fa-regular fa-comment"></i></span><div><div>${esc(scr.ask)}</div></div></div>` : ''}
+      <div class="sf-card-main">${scr.body()}</div>
+    </div>${sfSideHtml()}`;
+  document.getElementById('sf-footin').innerHTML = `
+    ${SF.step > 0 || SF.sub > 0 ? `<button class="sf-btn ghost" onclick="sfBack()"><i class="fa-solid fa-arrow-left"></i> Back</button>` : ''}
+    <span class="sf-missing" id="sf-missing"></span>
+    ${lastScr ? `<button class="sf-btn navy" id="sf-handoff" onclick="sfHandoff()"><i class="fa-solid fa-paper-plane"></i> Hand off to strategist</button>`
+              : `${sec.id === 'keywords' && SF.sub === 0 ? '' : '<span class="sf-enter">or press <kbd>Enter</kbd></span>'}<button class="sf-btn" id="sf-next" onclick="sfNext()">Next <i class="fa-solid fa-arrow-right"></i></button>`}`;
+  sfPaintPane(html, null, pane => {
+    const desc = document.getElementById('sf-description');
+    if (desc) desc.addEventListener('input', () => { const n = document.getElementById('sf-desclen'); if (n) n.textContent = desc.value.length; });
+    // Enter in a one-line answer moves on, like a conversation
+    pane.querySelectorAll('.sf-card-main input:not([type=checkbox])').forEach(inp => inp.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey && inp.id !== 'sf-catname' && !/^sf-kwl?\d+$/.test(inp.id)) { e.preventDefault(); sfNext(); }
+    }));
+    sfRefreshChrome();
+    if (SF.coachWin) sfRenderCoach();
+    const first = pane.querySelector('.sf-card-main input:not([type=checkbox]),.sf-card-main textarea');
+    if (first && !first.value) setTimeout(() => first.focus({ preventScroll: true }), 220);
+  });
+}
+// ── guided setup (strategists): same frame, its own steps ──────────────────
+function sfGuideSide() {
+  const c = activeClient || {}, iv = sfIv(), su = sfSetup();
+  const goal = (SF_GOALS.find(g => g[0] === iv.goal_primary) || [])[1] || '';
+  const m1 = SF_MONTH1(), appr = m1.filter(t => t.status === 'approved').length;
+  const lp = SF.lastPush;
+  const row = (ok, label, v) => `<li class="${ok ? 'ok' : ''}"><i class="fa-solid ${ok ? 'fa-circle-check' : 'fa-circle'}"></i><div><b>${esc(label)}</b><span class="${v ? '' : 'q'}">${esc(v || 'Not yet')}</span></div></li>`;
+  return `<aside class="sf-side" id="sf-side"><h4>At a glance</h4><div class="nm">${esc(c.name || c.url || '')}</div><ul>
+    ${row(!!(su.am && su.am.done_at), 'Handed off', su.am && su.am.done_at ? `${su.am.done_by_name || ''}, ${sfFmtLong(su.am.done_at)}` : '')}
+    ${row(!!goal, 'Main goal', goal)}
+    ${row(sfKwCountOf(iv) >= 3, 'Searches to win', sfKwCountOf(iv) ? String(sfKwCountOf(iv)) : '')}
+    ${row(!!(SF.wp && SF.wp.connected), 'Website', SF.wpChecking ? 'Checking…' : SF.wp && SF.wp.connected ? 'Connected' : (iv.site_platform && iv.site_platform !== 'wordpress' ? 'Placed by hand' : 'Not connected'))}
+    ${row(!!c.gsc, 'Search Console', c.gsc ? 'Connected' : '')}
+    ${row(!!PK.audit, 'Plan built', PK.audit ? sfFmtLong(PK.audit.run_at) : '')}
+    ${row(m1.length && appr === m1.length, 'Month 1 approved', m1.length ? `${appr} of ${m1.length}` : '')}
+    ${row(!!(lp && lp.ok), 'On the site', lp && lp.ok ? `${lp.scheduled} scheduled, ${sfFmtLong(lp.pushed_at)}` : '')}
+  </ul></aside>`;
+}
+function sfRenderGuide() {
+  sfApp('guide', 'Guided setup');
+  const s = SF_ST_STEPS[SF.step];
+  const states = SF_ST_STEPS.map(x => sfStepState(x.id));
+  const pct = Math.round(100 * states.filter(x => x === 'ok').length / SF_ST_STEPS.length);
+  const ae = document.activeElement && document.activeElement.id === 'sf-ask' ? document.getElementById('sf-ask').value : null;
+  document.getElementById('sf-tools').innerHTML = `<span class="sf-save">${pct}% done</span>` + sfToolsHtml('guide');
+  document.getElementById('sf-progline').style.width = pct + '%';
+  sfPaintSteps(SF_ST_STEPS.map((x, i) => ({ title: x.title, state: states[i] === 'ok' ? 'done' : states[i] === 'warn' ? 'warn' : 'todo' })), SF.step);
+  document.getElementById('sf-footin').innerHTML = `
+    ${SF.step > 0 ? `<button class="sf-btn ghost" onclick="sfGo(${SF.step - 1})"><i class="fa-solid fa-arrow-left"></i> Back</button>` : ''}
+    <span class="sf-missing"></span>
+    ${SF.step < SF_ST_STEPS.length - 1 ? `<button class="sf-btn" onclick="sfGo(${SF.step + 1})">Next <i class="fa-solid fa-arrow-right"></i></button>` : ''}`;
+  sfPaintPane(`<div class="sf-main2">
+      <div class="sf-eyebrow"><i class="fa-solid ${s.icon}"></i> Step ${SF.step + 1} <span>of ${SF_ST_STEPS.length}</span></div>
+      <h2 class="sf-h">${sfHl(s.title)}</h2>
+      <div class="sf-gbody">${sfGuideBody(s)}</div>
+    </div>${sfGuideSide()}`, null, () => {
+    if (ae != null) { const a = document.getElementById('sf-ask'); if (a) { a.value = ae; a.focus(); } }
+  });
 }
 
 // field builders (values come from the saved intake, else the site scrape)
@@ -524,7 +784,7 @@ function sfIn(k, label, opt) {
   // a scraped value counts once confirmed: save it the first time the step renders
   if (fromSite) setTimeout(() => { if (!String(sfIv()[k] || '').trim()) sfSet(k, sug[k]); }, 0);
   return `<div class="sf-f${opt.wide ? ' w' : ''}${miss}"><label for="sf-${k}">${esc(label)}${rq}${sm}</label>${ctl}
-    ${fromSite ? '<div class="sf-sugg"><i class="fa-solid fa-globe"></i> Read off their website. Confirm it with the client.</div>' : ''}
+    ${fromSite ? '<div class="sf-sugg"><i class="fa-solid fa-globe"></i> Found on your website. Still right?</div>' : ''}
     ${opt.hint ? `<div class="sf-hint">${opt.hint}</div>` : ''}</div>`;
 }
 function sfCards(k, opts, withIcons) {
@@ -550,7 +810,7 @@ function sfCategoryField() {
   }
   return `<div class="sf-f${id ? '' : ' miss'}"><label for="sf-catname">Primary Google category<span class="rq">*</span><small>exactly as Google lists it</small></label>
     <input id="sf-catname" list="sf-cats" value="${esc(name)}" placeholder="Start typing, e.g. Roofing contractor" onchange="sfCatPick(this.value)">
-    <div class="sf-hint">Ask: "What category is your Google Business Profile listed under?" If they don't know, pick the closest match to their main service.</div></div>`;
+    <div class="sf-hint">Start typing and pick from the list, so it matches Google exactly.</div></div>`;
 }
 function sfCatPick(name) {
   const hit = (typeof GBP_CATEGORIES !== 'undefined') && GBP_CATEGORIES.find(x => x[1].toLowerCase() === String(name).trim().toLowerCase());
@@ -621,16 +881,11 @@ async function sfHandoff() {
 //  a regular pop-up elsewhere) that follows the intake screen by screen and
 //  can drive it (Back / Next). It isn't part of the console tab or window,
 //  so when the account manager shares the TAB (Meet: Present > A tab) or the
-//  browser WINDOW (Zoom), the client never sees it. Screen-share safe mode
-//  strips every tip and hint from the form itself.
+//  browser WINDOW (Zoom), the client never sees it. Opens with C pressed
+//  twice; the form's own tips are written for the client to read.
 // ════════════════════════════════════════════════════════════
-SF.sharing = (() => { try { return localStorage.getItem('sf-sharing') === '1'; } catch (_) { return false; } })();
+SF.sharing = false;   // V5.59: tips are always on the form (written for the client to read)
 SF.coachWin = null;
-function sfSetSharing(on) {
-  SF.sharing = !!on;
-  try { localStorage.setItem('sf-sharing', on ? '1' : '0'); } catch (_) {}
-  if (SF.mode === 'intake') sfRenderIntake();
-}
 const SF_COACH_CSS = `
   *{box-sizing:border-box} body{margin:0;font-family:'Manrope',system-ui,sans-serif;background:#F4F6F9;color:#1F2933;font-size:14px;line-height:1.5}
   .h{background:#2C4863;color:#fff;padding:12px 16px 14px;position:sticky;top:0;z-index:2}
@@ -651,7 +906,16 @@ const SF_COACH_CSS = `
   .f button{flex:1;border:0;border-radius:99px;padding:10px 12px;font:inherit;font-weight:700;font-size:14px;cursor:pointer;background:#629AD0;color:#fff;display:inline-flex;gap:8px;align-items:center;justify-content:center}
   .f button.g{background:#EEF1F4;color:#1F2933;flex:0 0 auto}
   .f button:disabled{opacity:.45;cursor:default}
-  .closed{padding:40px 20px;text-align:center;color:#6B7280}`;
+  .closed{padding:40px 20px;text-align:center;color:#6B7280}
+  .keys{position:fixed;left:0;right:0;bottom:58px;padding:7px 14px;font-size:11.5px;color:#51708D;background:#F4F6F9;border-top:1px solid #E3E6EA;line-height:1.5}
+  .keys kbd{font:inherit;font-weight:700;border:1px solid #D8DDE3;border-bottom-width:2px;border-radius:5px;padding:0 5px;background:#fff}
+  .b{padding-bottom:140px}
+  .note{background:#FFFBEB;border-color:#F6E3A8} .note h2{color:#A16207}
+  .note textarea{width:100%;border:1px solid #F1DE9F;border-radius:10px;background:#fff;font:inherit;font-size:14px;padding:8px 10px;resize:vertical;color:#1F2933;min-height:44px}
+  .note textarea:focus{outline:none;border-color:#E0B93B;box-shadow:0 0 0 3px rgba(224,185,59,.25)}
+  .note.has{background:#FEF3C7;border-color:#F2CF6B} .note.has textarea{font-weight:600;background:#FFFDF5}
+  .nst{font-size:11.5px;color:#8A6D1A;margin-top:4px;min-height:14px}
+  .nn{color:#A16207;font-weight:700}`;
 async function sfOpenCoach() {
   if (SF.coachWin && !SF.coachWin.closed) { try { SF.coachWin.focus(); } catch (_) {} return; }
   let w = null;
@@ -669,48 +933,97 @@ async function sfOpenCoach() {
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"><style>${SF_COACH_CSS}</style>`;
   w.addEventListener('pagehide', () => { if (SF.coachWin === w) { SF.coachWin = null; if (SF.mode === 'intake') sfRenderIntake(); } });
-  if (!SF.sharing) sfSetSharing(true);
+  await sfLoadNotes();
   sfRenderCoach();
   if (SF.mode === 'intake') sfRenderIntake();
-  showToast('Call coach is open. On the call, share the TAB (Meet: Present > A tab) or the browser WINDOW (Zoom), not your whole screen.', false, true);
+  // no toast: it would show on a shared screen. The coach itself says how to share.
 }
 function sfCoachClose() { if (SF.coachWin && !SF.coachWin.closed) { try { SF.coachWin.close(); } catch (_) {} } SF.coachWin = null; }
+// ── your own notes, one per screen (coach_notes), shown every time ─────────
+SF.notes = {}; SF.notesFor = null;
+const sfScreenKey = (step, sub) => SF_AM_STEPS[step].id + '.' + sub;
+async function sfLoadNotes() {
+  if (OFFLINE || !me || !me.id) return;
+  if (SF.notesFor === me.id) return;
+  try {
+    const { data, error } = await sb.from('coach_notes').select('screen_key, note');
+    if (error) throw error;
+    SF.notes = {}; (data || []).forEach(r => { if (r.note) SF.notes[r.screen_key] = r.note; });
+    SF.notesFor = me.id;
+  } catch (e) { console.warn('coach notes', e); }
+}
+function sfSaveNote(key, text) {
+  SF.notes[key] = text;
+  clearTimeout(SF.noteT);
+  const st = SF.coachWin && !SF.coachWin.closed && SF.coachWin.document.getElementById('cc-nst');
+  if (st) st.textContent = 'Saving…';
+  SF.noteT = setTimeout(async () => {
+    let error = null;
+    if (String(text).trim()) ({ error } = await sb.from('coach_notes').upsert({ user_id: me.id, screen_key: key, note: text, updated_at: new Date().toISOString() }));
+    else { delete SF.notes[key]; ({ error } = await sb.from('coach_notes').delete().eq('user_id', me.id).eq('screen_key', key)); }
+    const s2 = SF.coachWin && !SF.coachWin.closed && SF.coachWin.document.getElementById('cc-nst');
+    if (s2) s2.textContent = error ? 'Not saved: ' + error.message : (String(text).trim() ? 'Saved. Shows here every time.' : '');
+    const nb = SF.coachWin && !SF.coachWin.closed && SF.coachWin.document.getElementById('cc-note');
+    if (nb) nb.classList.toggle('has', !!String(text).trim());
+  }, 600);
+}
+// The coach is a fixed frame: the tips re-draw as the form changes, but the
+// note box is only rebuilt when you move to another screen, so typing in it
+// is never interrupted.
 function sfRenderCoach() {
   const w = SF.coachWin; if (!w || w.closed) { SF.coachWin = null; return; }
   const d = w.document, c = activeClient || {};
   if (SF.mode !== 'intake') {
+    SF.coachKey = null;
     d.body.innerHTML = `<div class="h"><span class="tag"><i class="fa-solid fa-headset"></i> Call coach · only you see this</span><div class="cl">${esc(c.name || '')}</div></div>
       <div class="closed">The setup form is closed.<br>Open it again and this window picks up where you are.</div>`;
     return;
   }
-  const sec = SF_AM_STEPS[SF.step], scr = sec.screens[SF.sub];
+  if (!d.getElementById('cc-c')) {
+    SF.coachKey = null;
+    d.body.innerHTML = `<div class="h" id="cc-h"></div><div class="b"><div id="cc-miss"></div><div class="card note" id="cc-note"></div><div id="cc-c"></div></div>
+      <div class="keys">Share the <b>tab</b> (Meet) or the browser <b>window</b> (Zoom), not your whole screen, and this window stays private. Closed it? Press <kbd>C</kbd> <kbd>C</kbd> on the form.</div>
+      <div class="f"><button class="g" id="cb"><i class="fa-solid fa-arrow-left"></i></button><button id="cn"></button></div>`;
+    // handlers run in the console window (inline onclick would look in this one)
+    d.getElementById('cb').addEventListener('click', () => sfBack());
+    d.getElementById('cn').addEventListener('click', () => sfNext());
+  }
+  const sec = SF_AM_STEPS[SF.step], scr = sec.screens[SF.sub], key = sfScreenKey(SF.step, SF.sub);
   const co = (typeof SF_COACH !== 'undefined' && SF_COACH[SF.step] && SF_COACH[SF.step].screens[SF.sub]) || {};
   const list = (arr, cls, icon, title) => arr && arr.length ? `<div class="card ${cls}"><h2><i class="fa-solid ${icon}"></i> ${title}</h2>${cls === 'say' ? arr.map(x => `<p>${esc(x)}</p>`).join('') : `<ul>${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`}</div>` : '';
   const miss = sfScreenMissing(scr);
   // what comes next (so you can bridge to it naturally)
-  let nx = null;
-  if (SF.sub < sec.screens.length - 1) nx = sec.screens[SF.sub + 1].q;
-  else if (SF.step < SF_AM_STEPS.length - 1) nx = SF_AM_STEPS[SF.step + 1].title + ': ' + SF_AM_STEPS[SF.step + 1].screens[0].q;
+  let nx = null, nxKey = null;
+  if (SF.sub < sec.screens.length - 1) { nx = sfPlain(sec.screens[SF.sub + 1].q); nxKey = sfScreenKey(SF.step, SF.sub + 1); }
+  else if (SF.step < SF_AM_STEPS.length - 1) { nx = SF_AM_STEPS[SF.step + 1].title + ': ' + sfPlain(SF_AM_STEPS[SF.step + 1].screens[0].q); nxKey = sfScreenKey(SF.step + 1, 0); }
   const first = SF.step === 0 && SF.sub === 0, last = SF.step === SF_AM_STEPS.length - 1 && SF.sub === sec.screens.length - 1;
-  d.body.innerHTML = `<div class="h"><span class="tag"><i class="fa-solid fa-user-secret"></i> Call coach · only you see this</span><div class="cl">${esc(c.name || '')} · ${SF_POS() + 1} of ${SF_TOTAL()}</div>
-      <div class="sec">${esc(sec.title)} · ${SF.sub + 1} of ${sec.screens.length}</div><h1>${esc(scr.q)}</h1></div>
-    <div class="b">
-      ${miss.length ? `<div class="miss"><i class="fa-solid fa-circle-info"></i> Still needed: ${esc(miss.join(', '))}</div>` : ''}
+  d.getElementById('cc-h').innerHTML = `<span class="tag"><i class="fa-solid fa-user-secret"></i> Call coach · only you see this</span><div class="cl">${esc(c.name || '')} · ${SF_POS() + 1} of ${SF_TOTAL()}</div>
+      <div class="sec">${esc(sec.title)} · ${SF.sub + 1} of ${sec.screens.length}</div><h1>${esc(sfPlain(scr.q))}</h1>`;
+  d.getElementById('cc-miss').innerHTML = miss.length ? `<div class="miss"><i class="fa-solid fa-circle-info"></i> Still needed: ${esc(miss.join(', '))}</div>` : '';
+  d.getElementById('cc-c').innerHTML = `
       ${list(co.say || (scr.ask ? [scr.ask] : []), 'say', 'fa-comment-dots', 'Say')}
       ${list(co.listen, 'listen', 'fa-ear-listen', 'Listen for')}
       ${list(co.probe, 'probe', 'fa-magnifying-glass', 'If the answer is vague')}
       ${co.ifs && co.ifs.length ? `<div class="card ifs"><h2><i class="fa-solid fa-signs-post"></i> If…</h2>${co.ifs.map(x => `<div class="if"><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join('')}</div>` : ''}
       ${list(co.avoid, 'avoid', 'fa-triangle-exclamation', 'Watch out')}
       ${co.why ? `<div class="card why"><h2><i class="fa-solid fa-lightbulb"></i> Why it matters</h2><p>${esc(co.why)}</p></div>` : ''}
-      ${nx ? `<div class="next"><i class="fa-solid fa-arrow-turn-down"></i> Up next: ${esc(nx)}</div>` : ''}
-    </div>
-    <div class="f"><button class="g" id="cb" ${first ? 'disabled' : ''}><i class="fa-solid fa-arrow-left"></i></button>
-      <button id="cn" ${last ? 'disabled' : ''}>${last ? 'Last screen' : (miss.length ? 'Skip for now' : 'Next')} <i class="fa-solid fa-arrow-right"></i></button></div>`;
-  // handlers run in the console window (inline onclick would look in this one)
+      ${nx ? `<div class="next"><i class="fa-solid fa-arrow-turn-down"></i> Up next: ${esc(nx)}${nxKey && SF.notes[nxKey] ? ' <b class="nn"><i class="fa-solid fa-note-sticky"></i> you have a note there</b>' : ''}</div>` : ''}`;
   const cb = d.getElementById('cb'), cn = d.getElementById('cn');
-  if (cb) cb.addEventListener('click', () => sfBack());
-  if (cn) cn.addEventListener('click', () => sfNext());
-  try { w.scrollTo(0, 0); } catch (_) {}
+  cb.disabled = first; cn.disabled = last;
+  cn.innerHTML = `${last ? 'Last screen' : (miss.length ? 'Skip for now' : 'Next')} <i class="fa-solid fa-arrow-right"></i>`;
+  // the note box: rebuilt only when the screen changes
+  if (SF.coachKey !== key) {
+    SF.coachKey = key;
+    const v = SF.notes[key] || '';
+    const nb = d.getElementById('cc-note');
+    nb.className = 'card note' + (v ? ' has' : '');
+    nb.innerHTML = `<h2><i class="fa-solid fa-note-sticky"></i> My note for this screen</h2>
+      <textarea id="cc-nt" rows="${v ? Math.min(6, Math.max(2, v.split('\n').length + 1)) : 2}" placeholder="Jot a reminder, like &quot;Remember to ask about financing.&quot; It shows here every time you reach this screen, for every client.">${esc(v)}</textarea>
+      <div class="nst" id="cc-nst"></div>`;
+    const ta = d.getElementById('cc-nt');
+    ta.addEventListener('input', () => sfSaveNote(key, ta.value));
+    try { w.scrollTo(0, 0); } catch (_) {}
+  }
 }
 
 // ════════════════════════════════════════════════════════════
@@ -909,34 +1222,11 @@ function sfGuideBody(s) {
   }
   if (s.id === 'done') {
     const left = SF_ST_STEPS.filter(x => x.id !== 'done' && sfStepState(x.id) !== 'ok');
-    return `${left.length ? `<div class="sf-hint" style="margin-bottom:12px">Not done yet: ${left.map(x => `<a style="cursor:pointer;color:var(--s-blue-text)" onclick="sfGo(${SF_ST_STEPS.indexOf(x)})">${esc(x.title)}</a>`).join(', ')}</div>` : ''}
+    return `${left.length ? `<div class="sf-hint" style="margin-bottom:12px">Not done yet: ${left.map(x => `<a style="cursor:pointer;color:var(--s-blue-text)" onclick="sfGo(${SF_ST_STEPS.indexOf(x)})">${esc(sfPlain(x.title))}</a>`).join(', ')}</div>` : ''}
       <p class="sf-why">From here, the platform runs the month: posts publish themselves, you get a Monday email with the week's manual work, and a reminder an hour before anything is due.</p>
       ${su.strat && su.strat.done_at ? sfRow('ok', `Setup finished ${esc(sfFmtLong(su.strat.done_at))}`, '', '') : `<button class="sf-btn mint" onclick="sfFinish()"><i class="fa-solid fa-flag-checkered"></i> Finish setup</button>`}`;
   }
   return '';
-}
-function sfRenderGuide() {
-  const o = sfOpenShell(), c = activeClient || {};
-  const s = SF_ST_STEPS[SF.step];
-  const states = SF_ST_STEPS.map(x => sfStepState(x.id));
-  const pct = Math.round(100 * states.filter(x => x === 'ok').length / SF_ST_STEPS.length);
-  const ae = document.activeElement && document.activeElement.id === 'sf-ask' ? document.getElementById('sf-ask').value : null;
-  o.innerHTML = `<div class="sf-box" role="dialog" aria-modal="true" aria-label="Guided setup">
-    <nav class="sf-rail"><h3>Guided setup</h3><div class="sf-cl">${esc(c.name || c.url || '')}</div>
-      ${SF_ST_STEPS.map((x, i) => `<button type="button" class="sf-st${i === SF.step ? ' on' : ''}${states[i] === 'ok' ? ' ok' : states[i] === 'warn' ? ' warn' : ''}" onclick="sfGo(${i})">
-        <span class="sf-n">${states[i] === 'ok' ? '<i class="fa-solid fa-check"></i>' : i + 1}</span>${esc(x.title)}</button>`).join('')}
-    </nav>
-    <section class="sf-main">
-      <div class="sf-top"><span style="font-size:13px;font-weight:700">Step ${SF.step + 1} of ${SF_ST_STEPS.length}</span><div class="sf-prog"><i style="width:${pct}%"></i></div>
-        <span class="sf-save">${pct}% done</span><button class="sf-x" onclick="sfClose()" aria-label="Close" title="Close (progress is kept)"><i class="fa-solid fa-xmark"></i></button></div>
-      <div class="sf-body"><h2><i class="fa-solid ${s.icon}" style="color:#629AD0;margin-right:8px"></i>${esc(s.title)}</h2>${sfGuideBody(s)}</div>
-      <div class="sf-foot">
-        ${SF.step > 0 ? `<button class="sf-btn ghost" onclick="sfGo(${SF.step - 1})"><i class="fa-solid fa-arrow-left"></i> Back</button>` : ''}
-        <span class="sf-missing"></span>
-        ${SF.step < SF_ST_STEPS.length - 1 ? `<button class="sf-btn" onclick="sfGo(${SF.step + 1})">Next <i class="fa-solid fa-arrow-right"></i></button>` : ''}
-      </div>
-    </section></div>`;
-  if (ae != null) { const a = document.getElementById('sf-ask'); if (a) { a.value = ae; a.focus(); } }
 }
 async function sfAsk() {
   const ta = document.getElementById('sf-ask'), text = ta ? ta.value.trim() : '';
@@ -983,10 +1273,10 @@ async function schedulePostsOnSite() {
   const fixes = (pkg.seo_meta || []).length + (pkg.schema || []).length + (pkg.og_tags || []).length;
   if (!content.length && !fixes) { showToast('Nothing approved to send yet. Approve content on the Content tab first.', true); return; }
   sfStyles();
-  const o = sfOpenShell(); SF.mode = 'push';
+  const o = sfOpenShell(true); SF.mode = 'push';
   const site = String(c.url || '').replace(/^https?:\/\//, '');
-  o.innerHTML = `<div class="sf-box" style="grid-template-columns:1fr;max-width:640px;height:auto;align-self:center" role="dialog" aria-modal="true" aria-label="Schedule posts">
-    <section class="sf-main"><div class="sf-top"><b style="flex:1;font-size:15px"><i class="fa-solid fa-paper-plane" style="color:#629AD0"></i> Schedule posts on ${esc(site)}</b><button class="sf-x" onclick="sfClose()" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>
+  o.innerHTML = `<div class="sf-box" role="dialog" aria-modal="true" aria-label="Schedule posts">
+    <section style="display:flex;flex-direction:column;min-height:0"><div class="sf-top"><b style="flex:1;font-size:15px"><i class="fa-solid fa-paper-plane" style="color:#629AD0"></i> Schedule posts on ${esc(site)}</b><button class="sf-x" onclick="sfClose()" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="sf-body" id="sf-push-body">
       <ul class="sf-list">
         ${later.slice(0, 10).map(x => `<li><i class="fa-regular fa-calendar" style="color:#629AD0;margin-top:3px"></i>${esc(x.title)}<em>${esc(sfFmtLong(x.schedule))}</em></li>`).join('')}
@@ -1044,7 +1334,7 @@ function sfRenderBanner() {
     const si = Math.min(SF_AM_STEPS.length - 1, Number(am.step || 0));
     const done = SF_AM_STEPS.filter(x => sfSectionDone(x)).length;
     html = `<div class="sfb todo"><i class="fa-solid fa-headset big"></i><div><b>Client intake: ${am.started_at ? `on "${esc(SF_AM_STEPS[si].title)}", ${done} of ${SF_AM_STEPS.length - 1} sections done` : 'not started'}</b><br><span>${am.started_at ? 'Started ' + esc(sfFmtLong(am.started_at)) + (sfUserName(am.started_by) ? ' by ' + esc(sfUserName(am.started_by)) : '') : 'Not started'}. The account manager fills this in on the client call, then hands off.</span></div><div class="sp"></div>
-      ${sfIsAM() ? `<button class="sf-btn" onclick="openIntakeWizard()">${am.started_at ? 'Continue' : 'Start'} the intake <i class="fa-solid fa-arrow-right"></i></button>` : `<button class="sf-mini" onclick="openIntakeWizard()">View the intake</button><button class="sf-mini" onclick="openGuide()">Guided setup</button>`}</div>`;
+      ${sfIsAM() ? `<span class="sfkeys" title="Inside the intake, click outside a text box first. Nothing on the form shows this, so the client never sees the coach.">On a call: press <kbd>C</kbd> twice for the Call coach</span><button class="sf-btn" onclick="openIntakeWizard()">${am.started_at ? 'Continue' : 'Start'} the intake <i class="fa-solid fa-arrow-right"></i></button>` : `<button class="sf-mini" onclick="openIntakeWizard()">View the intake</button><button class="sf-mini" onclick="openGuide()">Guided setup</button>`}</div>`;
   } else if (!st.done_at) {
     const n = (st.step != null ? Number(st.step) : 0) + 1;
     html = `<div class="sfb todo"><i class="fa-solid fa-handshake big"></i><div><b>Handed off by ${esc(am.done_by_name || 'the account manager')} ${esc(sfFmtLong(am.done_at))}${su.handoff && su.handoff.to_name ? ' to ' + esc(su.handoff.to_name) : ''}</b><br><span>${st.opened_at ? `Guided setup: step ${n} of ${SF_ST_STEPS.length}` : 'The strategist hasn\'t opened the guided setup yet.'}</span></div><div class="sp"></div>

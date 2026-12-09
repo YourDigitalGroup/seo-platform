@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Your Digital Group SEO Connector
  * Description: Securely receives SEO metadata, JSON-LD schema, and content from your agency's SEO platform — one item at a time via REST, or everything at once via a deploy-package file (Settings → SEO Platform → Import package). SEO-focused — it never changes your theme, layout, menus or visual settings; its only visible additions are optional (footer business address, an About box under platform-written posts) and switchable under Settings → SEO Platform. Unapproved content arrives as drafts; approved content publishes on its schedule.
- * Version: 1.18.0
+ * Version: 1.19.0
  * Author: Your Digital Group
  * License: GPL-2.0+
  * Requires at least: 5.0
@@ -38,7 +38,7 @@ if (!defined('WP_HTTP_BLOCK_EXTERNAL')) define('WP_HTTP_BLOCK_EXTERNAL', false);
 
 define('SEOP_NS', 'seo-platform/v1');
 define('SEOP_KEY_OPT', 'seoplatform_api_key');
-define('SEOP_VERSION', '1.18.0');
+define('SEOP_VERSION', '1.19.0');
 // v1.2: built-in AI auto-fix (fills MISSING SEO titles/descriptions and image
 // alts site-wide using the Anthropic API; never overwrites existing values).
 define('SEOP_OPT_AI_KEY',    'seoplatform_anthropic_key');
@@ -143,6 +143,9 @@ add_action('rest_api_init', function () {
     register_rest_route(SEOP_NS, '/schema',   ['methods' => 'POST', 'permission_callback' => $auth, 'callback' => 'seop_schema']);
     // v1.1: the whole deploy package in one call (same JSON as the file upload).
     register_rest_route(SEOP_NS, '/package',  ['methods' => 'POST', 'permission_callback' => $auth, 'callback' => 'seop_package_rest']);
+    // v1.19: move an already-scheduled piece to a new date and nothing else
+    // (the platform's campaign calendar: drag a card, the site follows).
+    register_rest_route(SEOP_NS, '/reschedule', ['methods' => 'POST', 'permission_callback' => $auth, 'callback' => 'seop_reschedule_rest']);
     // v1.15: Search Console ownership — the platform asks Google for a META
     // verification token and places it here before asking Google to verify.
     register_rest_route(SEOP_NS, '/verification', ['methods' => 'POST', 'permission_callback' => $auth, 'callback' => function ($request) {
@@ -1222,6 +1225,34 @@ function seop_apply_package($pkg) {
     update_option(SEOP_OPT_LAST_IMPORT, $r);
     return $r;
 }
+/* ── v1.19: reschedule ────────────────────────────────────────────────────────
+ * Change ONLY the publish date of a piece the platform scheduled (found by its
+ * external id). Never touches the copy, and never moves a live page: a
+ * published post answers "live" and stays as it is. A draft has no date on the
+ * site yet, so there is nothing to move ("not_scheduled"). WordPress re-arms
+ * its own publish timer for the new date. */
+function seop_reschedule_rest($request) {
+    $p = (array) $request->get_json_params();
+    $ext = isset($p['external_id']) ? sanitize_text_field((string) $p['external_id']) : '';
+    $when = isset($p['schedule']) ? strtotime((string) $p['schedule']) : 0;
+    if ($ext === '' || !$when) return new WP_Error('seop_bad_request', 'external_id and schedule required', ['status' => 400]);
+    $id = seop_find_by_external($ext);
+    if (!$id) return ['ok' => true, 'result' => 'not_on_site'];
+    $st = get_post_status($id);
+    if ($st === 'publish') {
+        return ['ok' => true, 'result' => 'live', 'post_id' => $id, 'live_since' => get_post_time('Y-m-d H:i', true, $id), 'view_url' => get_permalink($id)];
+    }
+    if ($st !== 'future') return ['ok' => true, 'result' => 'not_scheduled', 'status' => $st, 'post_id' => $id];
+    $prev = get_post_field('post_date_gmt', $id);
+    if ($when <= time()) $when = time() + 300;   // a date in the past: 5 minutes from now
+    $gmt = gmdate('Y-m-d H:i:s', $when);
+    if ($gmt === $prev) return ['ok' => true, 'result' => 'moved', 'from' => $prev, 'to' => $gmt, 'post_id' => $id];
+    $r = wp_update_post(['ID' => $id, 'post_date_gmt' => $gmt, 'post_date' => get_date_from_gmt($gmt), 'edit_date' => true], true);
+    if (is_wp_error($r)) return $r;
+    return ['ok' => true, 'result' => 'moved', 'from' => $prev, 'to' => $gmt, 'post_id' => $id,
+        'scheduled_for' => get_post_time('Y-m-d H:i', false, $id)];
+}
+
 function seop_package_rest($request) {
     return seop_apply_package($request->get_json_params());
 }

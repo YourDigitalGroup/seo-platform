@@ -1288,6 +1288,15 @@ async function schedulePostsOnSite() {
     <div class="sf-foot"><button class="sf-btn ghost" onclick="sfClose()">Cancel</button><span class="sf-missing"></span><button class="sf-btn" id="sf-push-go" onclick="sfPushGo()"><i class="fa-solid fa-paper-plane"></i> Send to the site</button></div></section></div>`;
   SF.pushPkg = pkg;
 }
+// Re-send the open client's posts without the dialog (the calendar's fallback
+// for sites on a connector older than 1.19: a full send also moves dates).
+async function sfPushQuiet() {
+  const c = activeClient;
+  if (!c || !c.wp_api_key) return { ok: false, error: 'the site isn\'t connected' };
+  if (typeof assembleQA === 'function') { const q = assembleQA(); if (q.blocking.length) return { ok: false, error: `${q.blocking.length} QA failure(s) block sending` }; }
+  try { const r = await sfInvoke('publish-wp', { client_id: c.id, package: buildDeployPackage() }); sfLoadLastPush(); return { ok: !!r.ok, scheduled: r.scheduled }; }
+  catch (e) { return { ok: false, error: e.message }; }
+}
 async function sfPushGo() {
   const c = activeClient, pkg = SF.pushPkg; if (!c || !pkg || SF.busy) return;
   SF.busy = true;
