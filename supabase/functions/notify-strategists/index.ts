@@ -1,38 +1,28 @@
 // ============================================================================
-//  notify-strategists: one email per strategist, every weekday morning,
-//  listing the MANUAL work on their clients, with step-by-step instructions
-//  and a link that opens the exact item in the console.
+//  notify-strategists 2.0: strategist emails for the MANUAL work on their
+//  clients, with step-by-step instructions and links that open the exact item.
 // ----------------------------------------------------------------------------
-//  What counts as manual work:
-//    gbp            Business Profile posts due in the next 7 days (there is
-//                   no posting API: someone posts each one by hand)
-//    place          website pieces due in the next 7 days on sites the
-//                   connector plugin can't reach (not WordPress, or not
-//                   connected): exactly what to paste and where
-//    not_live       pieces on connected WordPress sites that should be live
-//                   by now and aren't
-//    approve        drafts waiting for approval that are due this month
-//    contract       contracts ending within 21 days (or already ended)
-//    setup          (Mondays) Search Console, reputation, website
-//                   connection, Google Analytics, no strategist assigned
-//  Dates use the same rules as the console (contract-month windows, posts
-//  spread evenly, 2+ days apart, never in the past), so the email and the
-//  screen agree. A piece marked "posted" in the console (deliverables.
-//  delivered_at) drops off.
+//  weekly  (Mondays 7:20am Central) one email per strategist with the week:
+//          Business Profile posts and hand-placed website pieces due each day,
+//          anything overdue, drafts to approve, contracts ending, setup gaps,
+//          and what goes live on connected sites by itself.
+//  hourly  (every hour at :05) reminders for tasks due within about two
+//          hours, grouped per strategist, each task once; plus "check it"
+//          emails when a piece just went live on a connected WordPress site.
+//  A manual task's date is LOCKED the first time it is scheduled
+//  (deliverables.due_at, weekends move to Monday), so it can actually come
+//  due; the console shows the same locked date. Marking a piece posted in the
+//  console (delivered_at) takes it off every email.
+//  Every email carries an open pixel and tracked links (email-track), logged
+//  in notification_log / notification_events (view: notification_stats).
 //
-//  Actions (POST):
-//    { action: "preview", to?: email }      digests as JSON (+ html for one)
-//    { action: "send" }                     the daily run (pg_cron); does
-//                                           nothing while notify_settings.
-//                                           enabled is false; once a day
-//    { action: "test", to, as?: email }     send one strategist's digest
-//                                           (as) to one address (to)
-//  Callers: the service role (pg_cron) or a Super Admin.
-//  Email goes through Resend (RESEND_API_KEY, Team & access → API keys).
+//  Actions (POST): preview {mode?: weekly|hourly, to?} · weekly · hourly ·
+//  test {to, as?, mode?}. weekly/hourly do nothing while notify_settings.
+//  enabled is false. Callers: the service role (pg_cron) or a Super Admin.
 // ============================================================================
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const VERSION = "1.0.0";
+const VERSION = "2.0.0";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -166,7 +156,8 @@ const KIND_LABEL: Record<string, string> = { blog: "blog post", pillar: "pillar 
 type Item = { key: string; client_id: string; client: string; kind: string; title: string; due?: number; html: string; link: string; cta: string; sort: number };
 
 // ── build every digest ──────────────────────────────────────────────────
-async function buildDigests(now: number, includeSetup: boolean) {
+async function buildDigests(now: number, mode: "weekly" | "hourly") {
+  const includeSetup = mode === "weekly";
   const a = admin();
   const { data: st } = await a.from("notify_settings").select("*").eq("id", 1).maybeSingle();
   const settings = st || { enabled: false, fallback_email: "scott@44interactive.com", console_url: "https://seo.yourdigitalgroupresources.com/", from_address: "44i SEO Platform <noreply@mail.yourdigitalgroupresources.com>" };
@@ -189,7 +180,7 @@ async function buildDigests(now: number, includeSetup: boolean) {
     return out;
   };
   const [delivs, pkgs, health, live] = await Promise.all([
-    all("deliverables", "id,client_id,topic_id,month_offset,state,delivered_at", "client_id", ids),
+    all("deliverables", "id,client_id,topic_id,month_offset,state,delivered_at,due_at", "client_id", ids),
     all("packages", "id,client_id", "client_id", ids),
     all("gsc_pull_health", "client_id,last_status,error_code", "client_id", ids),
     all("wp_publish_events", "topic_id,client_id,url", "client_id", ids),
@@ -198,6 +189,16 @@ async function buildDigests(now: number, includeSetup: boolean) {
   const topicsRaw = await all("content_topics", "id,package_id,title,target_keyword,kind,status,link_target", "package_id", pkgs.map((p: any) => p.id));
   const liveSet = new Set(live.filter((e: any) => e.topic_id).map((e: any) => e.topic_id));
   const healthOf = new Map(health.map((h: any) => [h.client_id, h]));
+  // Locked dates: a manual task keeps the first date it was scheduled for.
+  const dueOf = new Map<string, number>();
+  delivs.forEach((d: any) => { if (d.topic_id && d.due_at) dueOf.set(d.topic_id, Date.parse(d.due_at)); });
+  const freeze: { topic_id: string; due_at: string }[] = [];
+  const lock = (topicId: string, when: number) => {
+    const have = dueOf.get(topicId); if (have) return have;
+    const wd = new Date(when).toLocaleDateString("en-US", { weekday: "short", timeZone: "America/Chicago" });
+    const t = when + (wd === "Sat" ? 2 : wd === "Sun" ? 1 : 0) * DAY;   // weekends move to Monday
+    dueOf.set(topicId, t); freeze.push({ topic_id: topicId, due_at: new Date(t).toISOString() }); return t;
+  };
 
   const items: Item[] = [];
   const draftsNeeded = new Set<string>();
@@ -213,24 +214,34 @@ async function buildDigests(now: number, includeSetup: boolean) {
     const gs = gbpSchedule(c, open, monthOfT, now);
     const cs = contentSchedule(c, open.filter((t) => t.status === "approved"), monthOfT, now);
     perClient.push({ c, topics: open, monthOfT, delivered, skipped, gs, cs });
-    const horizon = now + 7 * DAY;
+    // lock every manual task's date (GBP posts; approved pieces on sites the
+    // plugin can't reach) the first time it is scheduled
     open.forEach((t) => {
-      if (t.kind === "gbp_post" && gs[t.id] && gs[t.id].when <= horizon) draftsNeeded.add(t.id);
-      if (t.kind !== "gbp_post" && t.status === "approved" && cs[t.id] !== undefined && cs[t.id] <= horizon && !c.wp_connected) draftsNeeded.add(t.id);
+      if (t.kind === "gbp_post" && gs[t.id]) gs[t.id].when = lock(t.id, gs[t.id].when);
+      if (t.kind !== "gbp_post" && t.status === "approved" && cs[t.id] !== undefined && !c.wp_connected) cs[t.id] = lock(t.id, cs[t.id]);
     });
+    const horizonD = mode === "weekly" ? now + 7 * DAY : now + 2.25 * 3600e3;
+    open.forEach((t) => {
+      if (t.kind === "gbp_post" && gs[t.id] && gs[t.id].when <= horizonD) draftsNeeded.add(t.id);
+      if (t.kind !== "gbp_post" && t.status === "approved" && cs[t.id] !== undefined && cs[t.id] <= horizonD && !c.wp_connected) draftsNeeded.add(t.id);
+    });
+  }
+  for (let i = 0; i < freeze.length; i += 25) {
+    await Promise.all(freeze.slice(i, i + 25).map((f) => a.from("deliverables").update({ due_at: f.due_at }).eq("topic_id", f.topic_id).is("due_at", null)));
   }
   const drafts = await all("content_drafts", "topic_id,body,revision,image_url,image_alt", "topic_id", [...draftsNeeded]);
   const draftOf = new Map<string, any>();
   drafts.forEach((d: any) => { const p = draftOf.get(d.topic_id); if (!p || (d.revision || 1) > (p.revision || 1)) draftOf.set(d.topic_id, d); });
 
-  const horizon = now + 7 * DAY;
-  const monday = new Date(now).toLocaleDateString("en-US", { weekday: "short", timeZone: "America/Chicago" }) === "Mon";
+  // weekly: everything due in the next 7 days plus anything overdue;
+  // hourly: only tasks due within ~2 hours (the reminder)
+  const inWindow = (when: number) => mode === "weekly" ? when <= now + 7 * DAY : (when > now && when <= now + 2.25 * 3600e3);
   for (const { c, topics, monthOfT, gs, cs } of perClient) {
     const cname = c.name || c.url;
     const url = siteUrl(c.url);
     const cyc = cycleOf(c, now);
     // Business Profile posts
-    topics.filter((t) => t.kind === "gbp_post" && gs[t.id] && gs[t.id].when <= horizon).forEach((t) => {
+    topics.filter((t) => t.kind === "gbp_post" && gs[t.id] && inWindow(gs[t.id].when)).forEach((t) => {
       const s = gs[t.id], d = draftOf.get(t.id); const text = d ? mdToPlain(splitHeader(d.body).body) : "";
       const approved = t.status === "approved";
       const steps = [
@@ -243,14 +254,14 @@ async function buildDigests(now: number, includeSetup: boolean) {
       ].filter(Boolean);
       items.push({ key: `gbp:${t.id}`, client_id: c.id, client: cname, kind: "gbp", title: t.title, due: s.when, sort: s.when,
         link: deep(c.id, "plan", t.id), cta: approved ? "Open the post" : "Open & approve",
-        html: `<p style="margin:0 0 6px"><b>Post on ${fmtDay(s.when)}</b>${s.catchup ? ` <span style="color:#B45309">(catch-up from an earlier month)</span>` : ""}${approved ? "" : ` · <span style="color:#B91C1C">not approved yet</span>`}</p>
+        html: `<p style="margin:0 0 6px"><b>${s.when < now ? `Overdue — was due ${fmtDay(s.when)}` : `Post on ${fmtDay(s.when)}`}</b>${s.catchup ? ` <span style="color:#B45309">(catch-up from an earlier month)</span>` : ""}${approved ? "" : ` · <span style="color:#B91C1C">not approved yet</span>`}</p>
           <ol style="margin:6px 0 8px 18px;padding:0">${steps.map((x) => `<li style="margin:2px 0">${x}</li>`).join("")}</ol>
           ${text ? `<div style="background:#F6F7F9;border:1px solid #E3E6EA;border-radius:6px;padding:10px 12px;white-space:pre-wrap;font-size:13px;color:#1F2933">${esc(text.slice(0, 1500))}</div>` : `<p style="color:#B91C1C;margin:6px 0">No text written yet — open it and click Redraft.</p>`}
           ${d?.image_url ? `<p style="margin:6px 0 0;font-size:13px">Photo: <a href="${esc(d.image_url)}">${esc(d.image_alt || "download the photo")}</a></p>` : ""}` });
     });
     // Website pieces to place by hand (site not reachable by the plugin)
     if (!c.wp_connected) {
-      topics.filter((t) => t.kind !== "gbp_post" && t.status === "approved" && cs[t.id] !== undefined && cs[t.id] <= horizon).forEach((t) => {
+      topics.filter((t) => t.kind !== "gbp_post" && t.status === "approved" && cs[t.id] !== undefined && inWindow(cs[t.id])).forEach((t) => {
         const d = draftOf.get(t.id); const hdr = d ? splitHeader(d.body) : { meta: {} as Record<string, string>, body: "" };
         const slug = (hdr.meta["SLUG"] || "").replace(/^\/+|\/+$/g, "");
         const isPost = t.kind === "blog";
@@ -267,11 +278,18 @@ async function buildDigests(now: number, includeSetup: boolean) {
         ].filter(Boolean);
         items.push({ key: `place:${t.id}`, client_id: c.id, client: cname, kind: "place", title: t.title, due: cs[t.id], sort: cs[t.id],
           link: deep(c.id, "plan", t.id), cta: "Open the piece",
-          html: `<p style="margin:0 0 6px"><b>Publish on ${fmtDay(cs[t.id])}</b> · ${esc(KIND_LABEL[t.kind] || t.kind)} · placed by hand (the site isn't connected to the platform)</p>
+          html: `<p style="margin:0 0 6px"><b>${cs[t.id] < now ? `Overdue — was due ${fmtDay(cs[t.id])}` : `Publish on ${fmtDay(cs[t.id])}`}</b> · ${esc(KIND_LABEL[t.kind] || t.kind)} · placed by hand (the site isn't connected to the platform)</p>
             <ol style="margin:6px 0 0 18px;padding:0">${steps.map((x) => `<li style="margin:2px 0">${x}</li>`).join("")}</ol>` });
       });
-    } else {
-      // Connected WordPress site: anything that should be live by now and isn't
+    } else if (mode === "weekly") {
+      // Connected WordPress site: what goes live by itself this week (they'll
+      // get a "check it" email when it does) ...
+      const auto = topics.filter((t) => t.kind !== "gbp_post" && t.status === "approved" && !liveSet.has(t.id) && cs[t.id] !== undefined && cs[t.id] >= now - 2 * DAY && cs[t.id] <= now + 7 * DAY);
+      if (auto.length) items.push({ key: `auto:${c.id}:${chicagoDay(now)}`, client_id: c.id, client: cname, kind: "auto", title: `${auto.length} piece${auto.length === 1 ? "" : "s"} going live on the site by itself`, sort: now + 7.5 * DAY,
+        link: deep(c.id, "plan"), cta: "Open the plan",
+        html: `<p style="margin:0 0 6px">Nothing to do now. Each one publishes on its date through the plugin, and you'll get an email with the live link to check it looks right.</p>
+          <ul style="margin:0 0 0 18px;padding:0">${auto.map((t) => `<li style="margin:2px 0">${esc(t.title)} <span style="color:#6B7280">· ${fmtDay(cs[t.id])}</span></li>`).join("")}</ul>` });
+      // ... and anything that should be live by now and isn't
       topics.filter((t) => t.kind !== "gbp_post" && t.status === "approved" && !liveSet.has(t.id) && cs[t.id] !== undefined && cs[t.id] < now - 2 * DAY).forEach((t) => {
         items.push({ key: `notlive:${t.id}`, client_id: c.id, client: cname, kind: "not_live", title: t.title, due: cs[t.id], sort: cs[t.id],
           link: deep(c.id, "plan", t.id), cta: "Open the piece",
@@ -279,7 +297,7 @@ async function buildDigests(now: number, includeSetup: boolean) {
       });
     }
     // Drafts waiting for approval, due this contract month or earlier
-    const waiting = topics.filter((t) => t.status !== "approved" && t.status !== "queued" && t.status !== "drafting" && (monthOfT[t.id] || 0) > 0 && (monthOfT[t.id] || 0) <= cyc && !(t.kind === "gbp_post" && gs[t.id] && gs[t.id].when <= horizon));
+    const waiting = mode !== "weekly" ? [] : topics.filter((t) => t.status !== "approved" && t.status !== "queued" && t.status !== "drafting" && (monthOfT[t.id] || 0) > 0 && (monthOfT[t.id] || 0) <= cyc && !(t.kind === "gbp_post" && gs[t.id] && gs[t.id].when <= now + 7 * DAY));
     if (waiting.length) {
       const list = waiting.slice(0, 12);
       items.push({ key: `approve:${c.id}:${waiting.length}`, client_id: c.id, client: cname, kind: "approve", title: `${waiting.length} draft${waiting.length === 1 ? "" : "s"} to review and approve`, sort: now + 8 * DAY,
@@ -289,7 +307,7 @@ async function buildDigests(now: number, includeSetup: boolean) {
           ${waiting.length > list.length ? `<p style="margin:6px 0 0;color:#6B7280">…and ${waiting.length - list.length} more.</p>` : ""}` });
     }
     // Contract ending
-    if (c.contract_end_date) {
+    if (mode === "weekly" && c.contract_end_date) {
       const end = Date.parse(c.contract_end_date + "T15:00:00Z"); const days = Math.round((end - now) / DAY);
       if (days <= 21) items.push({ key: `contract:${c.id}:${c.contract_end_date}`, client_id: c.id, client: cname, kind: "contract",
         title: days < 0 ? `Contract ended ${fmtDay(end)}` : `Contract ends ${fmtDay(end)}`, sort: now - DAY,
@@ -297,7 +315,7 @@ async function buildDigests(now: number, includeSetup: boolean) {
         html: `<p style="margin:0">${days < 0 ? `The contract ended ${-days} day${days === -1 ? "" : "s"} ago and the client is still active.` : `${days} day${days === 1 ? "" : "s"} left.`} Ask ${esc(grp.get(c.partner_group_id) || "the partner")} whether it renews. If it does, open the client, click <b>Edit</b> and set the new contract length (the plan extends to the new end date). If not, tell Scott so the client can be paused.</p>` });
     }
     // Setup blockers (Mondays, or on request)
-    if (includeSetup || monday) {
+    if (includeSetup) {
       const h: any = healthOf.get(c.id);
       if (!h || h.last_status !== "success") {
         const notAdded = h && /not_added|403/.test(String(h.error_code || ""));
@@ -323,6 +341,26 @@ async function buildDigests(now: number, includeSetup: boolean) {
     }
   }
 
+  // Hourly: "check it" for pieces that just went live on a connected site.
+  if (mode === "hourly") {
+    const since = new Date(now - 3 * 3600e3).toISOString();
+    const { data: fresh } = await a.from("wp_publish_events").select("id,client_id,topic_id,title,url,published_at").in("client_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]).gte("published_at", since);
+    const byId = new Map(cl.map((c) => [c.id, c]));
+    (fresh || []).forEach((e: any) => {
+      const c = byId.get(e.client_id); if (!c || !e.url) return;
+      const cname = c.name || c.url;
+      items.push({ key: `golive:${e.id}`, client_id: c.id, client: cname, kind: "golive", title: e.title || "New page", due: Date.parse(e.published_at), sort: Date.parse(e.published_at),
+        link: e.url, cta: "Open the live page",
+        html: `<p style="margin:0 0 6px">It just went live on the site by itself. Give it a two-minute check:</p>
+          <ol style="margin:0 0 0 18px;padding:0">
+            <li style="margin:2px 0">Open it: <a href="${esc(e.url)}">${esc(e.url)}</a></li>
+            <li style="margin:2px 0">The title, headings and photo look right, and nothing is cut off or doubled.</li>
+            <li style="margin:2px 0">Links work, and the phone number and business name are correct.</li>
+            <li style="margin:2px 0">Something off? Fix it in WordPress, or open the piece in the platform${e.topic_id ? ` (<a href="${esc(deep(c.id, "plan", e.topic_id))}">here</a>)` : ""} and tell Scott.</li>
+          </ol>` });
+    });
+  }
+
   // Route to strategists; clients with none go to the fallback address.
   const byTo = new Map<string, { to: string; name: string; strategist_id: string | null; items: Item[]; unassigned: string[] }>();
   const clientOwner = new Map(cl.map((c) => [c.id, c.strategist_id && prof.get(c.strategist_id)?.email ? c.strategist_id : null]));
@@ -334,25 +372,35 @@ async function buildDigests(now: number, includeSetup: boolean) {
     byTo.get(to)!.items.push(it);
   }
   const unassigned = cl.filter((c) => !clientOwner.get(c.id)).map((c) => c.name || c.url);
-  if (unassigned.length && (includeSetup || monday)) {
+  if (unassigned.length && includeSetup) {
     const fb = settings.fallback_email.toLowerCase();
     if (!byTo.has(fb)) byTo.set(fb, { to: fb, name: "there", strategist_id: null, items: [], unassigned: [] });
     byTo.get(fb)!.unassigned = unassigned;
   }
-  const digests = [...byTo.values()].map((d) => ({ ...d, subject: subjectFor(d.items, now), html: renderEmail(d, now, base) }));
+  const digests = [...byTo.values()].map((d) => ({ ...d, subject: subjectFor(d.items, now, mode), html: renderEmail(d, now, base, mode) }));
   return { settings, digests };
 }
 
-function subjectFor(items: Item[], now: number) {
-  const today = chicagoDay(now);
-  const dueToday = items.filter((i) => i.due && chicagoDay(i.due) <= today && (i.kind === "gbp" || i.kind === "place")).length;
+function subjectFor(items: Item[], now: number, mode: "weekly" | "hourly") {
   const n = items.length;
-  return dueToday ? `${dueToday} to post today · ${n} item${n === 1 ? "" : "s"} on your SEO list` : `Your SEO to-do list: ${n} item${n === 1 ? "" : "s"}`;
+  if (mode === "weekly") {
+    const over = items.filter((i) => i.due && i.due < now && (i.kind === "gbp" || i.kind === "place")).length;
+    return `Your SEO week: ${n} item${n === 1 ? "" : "s"}${over ? ` (${over} overdue)` : ""}`;
+  }
+  const due = items.filter((i) => i.kind === "gbp" || i.kind === "place");
+  const live = items.filter((i) => i.kind === "golive");
+  const parts: string[] = [];
+  if (due.length) {
+    const at = new Date(Math.min(...due.map((i) => i.due || now))).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" });
+    parts.push(due.length === 1 ? `Due at ${at}: ${due[0].title} (${due[0].client})` : `Due at ${at}: ${due.length} tasks`);
+  }
+  if (live.length) parts.push(live.length === 1 ? `Now live, check it: ${live[0].title}` : `${live.length} pieces just went live, check them`);
+  return parts.join(" · ");
 }
 
-function renderEmail(d: { name: string; items: Item[]; unassigned: string[] }, now: number, base: string) {
-  const SECTION: Record<string, string> = { gbp: "Post to Google Business Profile", place: "Put on the website (by hand)", not_live: "Should be live, isn't", approve: "Review and approve", contract: "Contracts ending", setup: "Setup to finish" };
-  const order = ["contract", "gbp", "place", "not_live", "approve", "setup"];
+function renderEmail(d: { name: string; items: Item[]; unassigned: string[] }, now: number, base: string, mode: "weekly" | "hourly") {
+  const SECTION: Record<string, string> = { gbp: "Post to Google Business Profile", place: "Put on the website (by hand)", golive: "Just went live — check it", not_live: "Should be live, isn't", approve: "Review and approve", contract: "Contracts ending", setup: "Setup to finish", auto: "Goes live by itself" };
+  const order = ["golive", "contract", "gbp", "place", "not_live", "approve", "setup", "auto"];
   const byClient = new Map<string, Item[]>();
   d.items.slice().sort((a, b) => a.sort - b.sort).forEach((i) => { if (!byClient.has(i.client)) byClient.set(i.client, []); byClient.get(i.client)!.push(i); });
   const clientsHtml = [...byClient.entries()].map(([client, its]) => {
@@ -361,24 +409,53 @@ function renderEmail(d: { name: string; items: Item[]; unassigned: string[] }, n
         <div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#6B7280;margin-bottom:2px">${esc(SECTION[i.kind] || i.kind)}</div>
         <div style="font-size:15px;font-weight:600;color:#0F172A;margin-bottom:6px">${esc(i.title)}</div>
         <div style="font-size:14px;color:#1F2933;line-height:1.5">${i.html}</div>
-        <div style="margin-top:10px"><a href="${esc(i.link)}" style="display:inline-block;background:#0F3D5E;color:#FFFFFF;text-decoration:none;font-size:13px;font-weight:600;padding:8px 14px;border-radius:6px">${esc(i.cta)} →</a></div>
+        <div style="margin-top:10px"><a href="${esc(i.link)}" style="display:inline-block;background:#2C4863;color:#FFFFFF;text-decoration:none;font-size:13px;font-weight:600;padding:8px 14px;border-radius:999px">${esc(i.cta)} →</a></div>
       </td></tr>`)).join("");
-    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFFFFF;border:1px solid #E3E6EA;border-radius:10px;margin:0 0 16px;border-collapse:separate">
-      <tr><td style="padding:12px 16px;background:#F6F7F9;border-radius:10px 10px 0 0;font-size:16px;font-weight:700;color:#0F172A">${esc(client)} <span style="font-weight:400;color:#6B7280;font-size:13px">· ${its.length} item${its.length === 1 ? "" : "s"}</span></td></tr>${blocks}</table>`;
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFFFFF;border:1px solid #E3E6EA;border-radius:12px;margin:0 0 16px;border-collapse:separate">
+      <tr><td style="padding:12px 16px;background:#F6F6F8;border-radius:12px 12px 0 0;font-size:16px;font-weight:700;color:#2C4863">${esc(client)} <span style="font-weight:400;color:#6B7280;font-size:13px">· ${its.length} item${its.length === 1 ? "" : "s"}</span></td></tr>${blocks}</table>`;
   }).join("");
-  const unassigned = d.unassigned.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFF7ED;border:1px solid #FED7AA;border-radius:10px;margin:0 0 16px"><tr><td style="padding:12px 16px;font-size:14px;color:#7C2D12">
+  const unassigned = d.unassigned.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFF7ED;border:1px solid #FED7AA;border-radius:12px;margin:0 0 16px"><tr><td style="padding:12px 16px;font-size:14px;color:#7C2D12">
       <b>${d.unassigned.length} active client${d.unassigned.length === 1 ? " has" : "s have"} no strategist</b>, so their items come to you: ${d.unassigned.map(esc).join(", ")}. Assign one in the console (client → Edit → Strategist).</td></tr></table>` : "";
+  const first = esc(d.name.split(" ")[0]);
+  const intro = mode === "weekly"
+    ? `<div style="font-size:22px;font-weight:700;color:#2C4863;margin-top:2px">Good morning ${first}, here's your week.</div>
+       <div style="font-size:14px;color:#374151;margin-top:6px">Everything below needs your hands this week, in date order per client. You'll also get a short reminder about two hours before each task is due. When you've done one, click <b>Mark as posted</b> (or Approve) in the platform and it comes off your list.</div>`
+    : `<div style="font-size:20px;font-weight:700;color:#2C4863;margin-top:2px">${d.items.some((i) => i.kind !== "golive") ? `Coming up in about two hours, ${first}` : `Quick check, ${first}`}</div>
+       <div style="font-size:14px;color:#374151;margin-top:6px">${d.items.some((i) => i.kind !== "golive") ? `Here's exactly what to do. When it's done, click <b>Mark as posted</b> in the platform.` : `This just went live on its own. Take two minutes to make sure it looks right.`}</div>`;
   return `<!doctype html><html><body style="margin:0;padding:0;background:#EEF1F4">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EEF1F4"><tr><td align="center" style="padding:24px 12px">
-  <table role="presentation" width="640" cellpadding="0" cellspacing="0" style="max-width:640px;width:100%;font-family:Arial,Helvetica,sans-serif">
+  <table role="presentation" width="640" cellpadding="0" cellspacing="0" style="max-width:640px;width:100%;font-family:Manrope,Arial,Helvetica,sans-serif">
     <tr><td style="padding:0 0 16px">
       <div style="font-size:13px;color:#6B7280">${esc(fmtDay(now))}</div>
-      <div style="font-size:22px;font-weight:700;color:#0F172A;margin-top:2px">Good morning ${esc(d.name.split(" ")[0])} — here's what needs your hands today.</div>
-      <div style="font-size:14px;color:#374151;margin-top:6px">Everything below is work the platform can't do by itself. Each item says what to do, where it goes, and has a button that opens it. When you've done one, click <b>Mark as posted</b> (or Approve) in the platform and it drops off tomorrow's list.</div>
+      ${intro}
     </td></tr>
-    <tr><td>${unassigned}${clientsHtml || `<p style="font-size:14px;color:#374151">Nothing needs you today.</p>`}</td></tr>
+    <tr><td>${unassigned}${clientsHtml || `<p style="font-size:14px;color:#374151">Nothing needs you this week.</p>`}</td></tr>
     <tr><td style="padding:8px 0 0;font-size:12px;color:#6B7280">Sent by the 44i SEO Platform · <a href="${esc(base)}" style="color:#6B7280">open the platform</a> · Questions: reply to Scott.</td></tr>
-  </table></td></tr></table></body></html>`;
+  </table></td></tr></table>{{PIXEL}}</body></html>`;
+}
+
+// ── open / click tracking (email-track verifies the same signature) ────────
+let _tk: CryptoKey | null = null;
+async function sig(msg: string): Promise<string> {
+  if (!_tk) _tk = await crypto.subtle.importKey("raw", new TextEncoder().encode(SVC + "|email-track"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const b = await crypto.subtle.sign("HMAC", _tk, new TextEncoder().encode(msg));
+  return [...new Uint8Array(b)].slice(0, 16).map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+async function track(html: string, mid: string): Promise<string> {
+  const T = `${SB_URL}/functions/v1/email-track`;
+  const hrefs: string[] = [];
+  html.replace(/href="(https?:\/\/[^"]+)"/g, (_m, u) => { hrefs.push(u); return ""; });
+  const map = new Map<string, string>();
+  let i = 0;
+  for (const raw of hrefs) {
+    if (map.has(raw)) continue;
+    const u = raw.replace(/&amp;/g, "&");
+    const n = i++;
+    map.set(raw, `${T}?m=${mid}&i=${n}&u=${encodeURIComponent(u)}&s=${await sig(`${mid}|${n}|${u}`)}`);
+  }
+  let out = html.replace(/href="(https?:\/\/[^"]+)"/g, (_m, u) => `href="${esc(map.get(u) || u)}"`);
+  out = out.replace("{{PIXEL}}", `<img src="${T}?m=${mid}&o=1&s=${await sig(`${mid}|open`)}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0">`);
+  return out;
 }
 
 async function sendEmail(from: string, to: string, subject: string, html: string): Promise<{ ok: boolean; error?: string }> {
@@ -391,6 +468,12 @@ async function sendEmail(from: string, to: string, subject: string, html: string
   if (r.ok) return { ok: true };
   return { ok: false, error: `Resend ${r.status}: ${(await r.text()).slice(0, 300)}` };
 }
+async function sendTracked(from: string, to: string, subject: string, html: string, log: { strategist_id: string | null; kind: string; keys: string[] }) {
+  const mid = crypto.randomUUID();
+  const r = await sendEmail(from, to, subject, await track(html, mid));
+  await admin().from("notification_log").insert({ recipient: to, strategist_id: log.strategist_id, kind: log.kind, item_count: log.keys.length, item_keys: log.keys, ok: r.ok, error: r.error || null, message_id: mid, subject });
+  return r;
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -399,37 +482,49 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || "preview");
     const now = Date.now();
-    const { settings, digests } = await buildDigests(now, !!body.include_setup || action === "test");
+    const mode: "weekly" | "hourly" = action === "hourly" || body.mode === "hourly" ? "hourly" : "weekly";
+    const { settings, digests } = await buildDigests(now, mode);
+    const a = admin();
     if (action === "preview") {
       const one = body.to ? digests.find((d) => d.to === String(body.to).toLowerCase()) : digests[0];
-      return json({ ok: true, version: VERSION, enabled: settings.enabled,
+      return json({ ok: true, version: VERSION, mode, enabled: settings.enabled,
         digests: digests.map((d) => ({ to: d.to, name: d.name, subject: d.subject, items: d.items.length,
           by_kind: d.items.reduce((m: Record<string, number>, i) => { m[i.kind] = (m[i.kind] || 0) + 1; return m; }, {}), unassigned: d.unassigned.length })),
-        html: one ? one.html : null, html_for: one ? one.to : null });
+        html: one ? one.html.replace("{{PIXEL}}", "") : null, html_for: one ? one.to : null });
     }
-    const a = admin();
     if (action === "test") {
       const to = String(body.to || "").trim(); if (!/@/.test(to)) return json({ error: "to (an email address) is required" }, 400);
-      const d = body.as ? digests.find((x) => x.to === String(body.as).toLowerCase()) : digests.sort((x, y) => y.items.length - x.items.length)[0];
-      if (!d) return json({ error: "no digest for that strategist today" }, 404);
-      const r = await sendEmail(settings.from_address, to, `[TEST for ${d.to}] ${d.subject}`, d.html);
-      await a.from("notification_log").insert({ recipient: to, strategist_id: d.strategist_id, kind: "test", item_count: d.items.length, item_keys: d.items.map((i) => i.key), ok: r.ok, error: r.error || null });
-      return json({ ok: r.ok, error: r.error, sent_to: to, digest_of: d.to, items: d.items.length });
+      const d = body.as ? digests.find((x) => x.to === String(body.as).toLowerCase()) : digests.slice().sort((x, y) => y.items.length - x.items.length)[0];
+      if (!d) return json({ error: `no ${mode} email for that strategist right now` }, 404);
+      const r = await sendTracked(settings.from_address, to, `[TEST for ${d.to}] ${d.subject}`, d.html, { strategist_id: d.strategist_id, kind: "test", keys: d.items.map((i) => i.key) });
+      return json({ ok: r.ok, error: r.error, sent_to: to, digest_of: d.to, mode, items: d.items.length });
     }
-    if (action === "send") {
-      if (!settings.enabled && !body.force) return json({ ok: true, skipped: "disabled — turn on notify_settings.enabled after reviewing a preview", would_send: digests.length });
-      const since = new Date(now - 20 * 3600e3).toISOString();
-      const { data: sent } = await a.from("notification_log").select("recipient").eq("kind", "daily_digest").eq("ok", true).gte("sent_at", since);
-      const done = new Set((sent || []).map((s: any) => s.recipient));
+    if (action === "weekly" || action === "hourly") {
+      if (!settings.enabled && !body.force) return json({ ok: true, skipped: "disabled — turn on notify_settings.enabled", would_send: digests.filter((d) => d.items.length).length });
+      const kind = action === "weekly" ? "weekly_digest" : "reminder";
       const results: any[] = [];
-      for (const d of digests) {
+      // hourly: each task is reminded once (keys already sent are dropped)
+      let sentKeys = new Set<string>();
+      if (action === "hourly") {
+        const keys = digests.flatMap((d) => d.items.map((i) => i.key));
+        if (keys.length) {
+          const { data: prev } = await a.from("notification_log").select("item_keys").eq("kind", "reminder").eq("ok", true).overlaps("item_keys", keys);
+          sentKeys = new Set((prev || []).flatMap((p: any) => p.item_keys || []));
+        }
+      } else {
+        const { data: sent } = await a.from("notification_log").select("recipient").eq("kind", "weekly_digest").eq("ok", true).gte("sent_at", new Date(now - 20 * 3600e3).toISOString());
+        (sent || []).forEach((s: any) => sentKeys.add("to:" + s.recipient));
+      }
+      for (const d0 of digests) {
+        const d = action === "hourly" ? { ...d0, items: d0.items.filter((i) => !sentKeys.has(i.key)) } : d0;
         if (!d.items.length && !d.unassigned.length) continue;
-        if (done.has(d.to)) { results.push({ to: d.to, skipped: "already sent today" }); continue; }
-        const r = await sendEmail(settings.from_address, d.to, d.subject, d.html);
-        await a.from("notification_log").insert({ recipient: d.to, strategist_id: d.strategist_id, kind: "daily_digest", item_count: d.items.length, item_keys: d.items.map((i) => i.key), ok: r.ok, error: r.error || null });
+        if (action === "weekly" && sentKeys.has("to:" + d.to)) { results.push({ to: d.to, skipped: "already sent today" }); continue; }
+        const subject = action === "hourly" ? subjectFor(d.items, now, "hourly") : d.subject;
+        const html = action === "hourly" ? renderEmail(d, now, String(settings.console_url || "").replace(/\/?$/, "/"), "hourly") : d.html;
+        const r = await sendTracked(settings.from_address, d.to, subject, html, { strategist_id: d.strategist_id, kind, keys: d.items.map((i) => i.key) });
         results.push({ to: d.to, items: d.items.length, ok: r.ok, error: r.error });
       }
-      return json({ ok: true, version: VERSION, sent: results });
+      return json({ ok: true, version: VERSION, action, sent: results });
     }
     return json({ error: "unknown action" }, 400);
   } catch (e) {
