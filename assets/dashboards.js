@@ -321,6 +321,10 @@ function dashNext(r) {
   if (!r.gsc) blockers.push(['fa-google', 'Search Console not connected', 'Connect', 'access']);
   if (r.push && r.push.ok === false) blockers.push(['fa-paper-plane', 'Last send to the site failed', 'Try again', 'content']);
   if (r.health && r.health.status && r.health.status !== 'success') blockers.push(['fa-triangle-exclamation', 'Search Console data not coming in', 'Check it', 'access']);
+  // requests the client hasn't acted on for more than 14 days (Setup → Connections)
+  const conn = su.conn || {}, still = { gsc: !r.gsc, gbp: !r.rep_on, ga4: !r.ga4, site: !(r.wp && r.wp_key) };
+  Object.entries(conn).forEach(([k, v]) => { const d = v && v.requested_at ? Math.floor((Date.now() - Date.parse(v.requested_at)) / 864e5) : 0;
+    if (d > 14 && still[k]) blockers.push(['fa-hourglass-end', `Waiting on the client ${d} days: ${{ gsc: 'Search Console', gbp: 'Business Profile', ga4: 'Analytics', site: 'website connector' }[k] || k}`, 'Chase it', 'access']); });
   const endDays = r.end && !r.evergreen ? Math.round((Date.parse(r.end) - Date.now()) / 864e5) : null;
   let next;
   if (blockers.length) next = { lane: 'blocked', text: blockers[0][1], btn: blockers[0][2], go: blockers[0][3], score: 100 };

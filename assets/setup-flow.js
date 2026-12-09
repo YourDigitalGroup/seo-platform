@@ -1110,7 +1110,7 @@ async function sfLoadLastPush() {
 function sfToTab(n, target) {
   sfClose();
   if (typeof showPTab === 'function') showPTab(n);
-  if (target) setTimeout(() => { const el = document.getElementById(target); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 250);
+  if (target) setTimeout(() => { const el = document.getElementById(target); if (el) { const det = el.closest('details'); if (det) det.open = true; el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 250);
 }
 function sfRow(state, title, sub, actions) {
   const ic = state === 'ok' ? 'fa-circle-check sf-ok' : state === 'bad' ? 'fa-circle-xmark sf-bad' : state === 'wait' ? 'fa-circle-notch fa-spin sf-wait' : state === 'warn' ? 'fa-circle-exclamation sf-wait' : 'fa-circle sf-mut';
