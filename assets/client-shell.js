@@ -29,6 +29,8 @@ const CS_TABS = [
   { n: 5, verb: 'Report', rest: 'and renew', icon: 'fa-chart-column' },
 ];
 const csVer = v => String(v || '0').split('.').map(n => parseInt(n, 10) || 0);
+// a WordPress connector older than the latest (Fourge has its own versions)
+const csStale = wp => !!(wp && wp.platform !== 'fourge' && csOlder(wp.version, CS_LATEST_CONNECTOR));
 const csOlder = (a, b) => { const x = csVer(a), y = csVer(b); for (let i = 0; i < 3; i++) { if ((x[i] || 0) < (y[i] || 0)) return true; if ((x[i] || 0) > (y[i] || 0)) return false; } return false; };
 const csDays = iso => iso ? Math.floor((Date.now() - Date.parse(iso)) / 864e5) : null;
 const csDate = iso => iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Chicago' }) : '';
@@ -86,8 +88,9 @@ function csItems(c) {
   items.push({ key: 'basics', label: 'Basics', icon: 'fa-file-signature', counted: true, required: true, state: basicsOk ? 'ok' : 'bad', text: basicsOk ? 'Website, market, plan and contract are set.' : 'Add the website, market, plan and start date.', owner: 'us' });
   // 2 website connection
   let site;
-  if (wp && wp.connected) site = csOlder(wp.version, CS_LATEST_CONNECTOR) ? { state: 'wait', text: `Connected, but the connector is out of date (${wp.version || 'unknown'}).`, owner: 'Fortified 44i' } : { state: 'ok', text: 'Connected. We can publish, schedule and apply fixes.', owner: 'us' };
-  else if (plat && plat !== 'wordpress') site = { state: 'ok', text: `Built on ${csPlatName(plat)}: manual hand-off.`, owner: 'us' };
+  if (wp && wp.connected) site = csStale(wp) ? { state: 'wait', text: `Connected, but the connector is out of date (${wp.version || 'unknown'}).`, owner: 'Fortified 44i' } : { state: 'ok', text: 'Connected. We can publish, schedule and apply fixes.', owner: 'us' };
+  else if (plat === 'fourge' && !c.wp_api_key) site = { state: 'bad', text: 'Fourge site: save its SEO package key to publish from here.', owner: 'us' };
+  else if (plat && plat !== 'wordpress' && plat !== 'fourge') site = { state: 'ok', text: `Built on ${csPlatName(plat)}: manual hand-off.`, owner: 'us' };
   else if (wp === undefined && c.wp_api_key) site = { state: 'todo', text: 'Checking the site…', owner: 'us' };
   else site = Object.assign({ state: 'bad', text: 'Not connected yet.', owner: 'us' }, waiting('site', 'their web person') || {});
   items.push(Object.assign({ key: 'site', label: 'Website connection', icon: 'fa-globe', counted: true, required: true, decided: site.state === 'ok' || site.state === 'wait' }, site));
@@ -305,8 +308,8 @@ function csPaint() {
   const monthCls = endDays != null && endDays < 0 ? 'bad' : endDays != null && endDays <= 45 ? 'warn' : '';
   const owner = (typeof userById === 'function' && userById(c.strategist_id)) || null;
   let sitePill;
-  if (wp && wp.connected) sitePill = csOlder(wp.version, CS_LATEST_CONNECTOR) ? `<span class="cs-chip warn click" onclick="showPTab(1);csScrollTo('su2-site')"><span class="dot"></span>Connector out of date</span>` : `<span class="cs-chip ok click" onclick="showPTab(1);csScrollTo('su2-site')"><span class="dot"></span>Website connected</span>`;
-  else if (plat && plat !== 'wordpress') sitePill = `<span class="cs-chip blue click" onclick="showPTab(1);csScrollTo('su2-site')"><span class="dot"></span>Manual hand-off (${esc(csPlatName(plat))})</span>`;
+  if (wp && wp.connected) sitePill = csStale(wp) ? `<span class="cs-chip warn click" onclick="showPTab(1);csScrollTo('su2-site')"><span class="dot"></span>Connector out of date</span>` : `<span class="cs-chip ok click" onclick="showPTab(1);csScrollTo('su2-site')"><span class="dot"></span>Website connected</span>`;
+  else if (plat && plat !== 'wordpress' && plat !== 'fourge') sitePill = `<span class="cs-chip blue click" onclick="showPTab(1);csScrollTo('su2-site')"><span class="dot"></span>Manual hand-off (${esc(csPlatName(plat))})</span>`;
   else if (!wp && c.wp_api_key) sitePill = `<span class="cs-chip"><i class="fa-solid fa-circle-notch fa-spin"></i> Checking the site</span>`;
   else sitePill = `<span class="cs-chip click" onclick="showPTab(1);csScrollTo('su2-site')"><span class="dot"></span>Website not connected</span>`;
   head.innerHTML = `<div class="cs-head"><div class="t"><div style="font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#629AD0;margin-bottom:6px">${esc(g.name || '')}</div>
@@ -421,11 +424,12 @@ function csPaintSetup(s) {
 }
 function csSiteCard(c) {
   const wp = CS.wp[c.id], iv = csIv(c), plat = iv.site_platform || '', conn = csConn(c), host = String(c.url || '').replace(/^https?:\/\//, '');
-  const facts = wp && wp.connected ? `<div class="su2-facts"><span>Platform <b>WordPress</b></span><span>Connector <b>${esc(wp.version || '?')}</b></span>${wp.seo_plugin ? `<span>SEO plugin <b>${esc(wp.seo_plugin)}</b></span>` : ''}<span>Checked <b>${esc(csDate(wp.at))}</b></span></div>` : plat ? `<div class="su2-facts"><span>Platform <b>${esc(csPlatName(plat))}</b> (from the intake)</span></div>` : '';
+  const facts = wp && wp.connected ? `<div class="su2-facts"><span>Platform <b>${wp.platform === 'fourge' ? 'Fourge' : 'WordPress'}</b></span><span>${wp.platform === 'fourge' ? 'Fourge' : 'Connector'} <b>${esc(wp.version || '?')}</b></span>${wp.seo_plugin ? `<span>SEO plugin <b>${esc(wp.seo_plugin)}</b></span>` : ''}<span>Checked <b>${esc(csDate(wp.at))}</b></span></div>` : plat ? `<div class="su2-facts"><span>Platform <b>${esc(csPlatName(plat))}</b> (from the intake)</span></div>` : '';
   const platSel = `<select class="su2-btn ghost sm" style="appearance:auto" onchange="csSetPlatform(this.value)"><option value="">${plat ? 'Change platform…' : 'What is it built on?'}</option>${['wordpress', 'squarespace', 'wix', 'shopify', 'fourge', 'other'].map(p => `<option value="${p}">${csPlatName(p)}</option>`).join('')}</select>`;
   if (!wp && c.wp_api_key) return `<div class="su2-site todo"><span class="big"><i class="fa-solid fa-circle-notch fa-spin"></i></span><div><h4>Checking ${esc(host)}…</h4><p>Asking the site's connector if it's there and up to date.</p></div></div>`;
-  if (wp && wp.connected && !csOlder(wp.version, CS_LATEST_CONNECTOR)) return `<div class="su2-site ok"><span class="big"><i class="fa-solid fa-circle-check"></i></span><div style="flex:1"><h4>Connected</h4><p>We can publish, schedule and apply fixes on ${esc(host)}. Moving dates on the calendar updates the site too.</p><a href="#" class="su2-link" onclick="event.preventDefault();csRecheck()"><i class="fa-solid fa-rotate"></i> Test the connection again</a>${facts}</div></div>`;
+  if (wp && wp.connected && !csStale(wp)) return `<div class="su2-site ok"><span class="big"><i class="fa-solid fa-circle-check"></i></span><div style="flex:1"><h4>Connected</h4><p>We can publish, schedule and apply fixes on ${esc(host)}. Moving dates on the calendar updates the site too.</p><a href="#" class="su2-link" onclick="event.preventDefault();csRecheck()"><i class="fa-solid fa-rotate"></i> Test the connection again</a>${facts}</div></div>`;
   if (wp && wp.connected) return `<div class="su2-site wait"><span class="big"><i class="fa-solid fa-arrows-rotate"></i></span><div style="flex:1"><h4>Connector is out of date (${esc(wp.version || '?')})</h4><p>Publishing still works. On our servers it updates itself through Fortified 44i (latest is ${CS_LATEST_CONNECTOR}). If it's still old tomorrow, tell Scott.</p><button class="su2-btn ghost sm" onclick="csRecheck()"><i class="fa-solid fa-rotate"></i> Check again</button>${facts}</div></div>`;
+  if (plat === 'fourge') return csFourgeCard(c, wp, host, platSel);
   if (plat && plat !== 'wordpress') return `<div class="su2-site manual"><span class="big"><i class="fa-solid fa-hand"></i></span><div style="flex:1"><h4>Built on ${esc(csPlatName(plat))}: manual hand-off</h4><p>You get copy-ready text and a reminder for each piece instead of one-click publishing. Dates on the calendar still move the reminders.</p>${platSel}${facts}</div></div>`;
   const r = conn.site && conn.site.requested_at ? conn.site : null;
   const age = r ? csDays(r.requested_at) : null;
@@ -453,6 +457,32 @@ function csRow(c, i) {
 }
 async function csRecheck() { const c = activeClient; if (!c) return; CS.wp[c.id] = undefined; CS.extra[c.id] = null; csPaint(); await Promise.all([csCheckWp(c, true), csLoadExtra(c, true)]); csPaint(); }
 function csMark(key) { csSetConn(key, { requested_at: new Date().toISOString(), by: me.name }); }
+// Fourge sites connect with the SEO package key generated in the site's own
+// Fourge admin (never shown again there; we only ever show its last 4).
+function csFourgeCard(c, wp, host, platSel) {
+  const failed = wp && !wp.connected && c.wp_api_key ? `<p style="color:#C0392B;font-weight:700">${esc(wp.reason || 'The site did not accept the key.')}</p>` : '';
+  const have = c.wp_api_key ? `<p class="cs-fk-have"><i class="fa-solid fa-key"></i> Key on file ····${esc(String(c.wp_api_key).slice(-4))}</p>` : '';
+  return `<div class="su2-site ${failed ? 'wait' : 'bad'}"><span class="big"><i class="fa-solid fa-plug"></i></span><div style="flex:1"><h4>${c.wp_api_key ? 'Fourge site: key not working' : 'Fourge site: add its key'}</h4>
+    <p>Fourge sites take everything from here (posts, schedules, SEO fixes) once the site's SEO package key is saved. In the site's Fourge admin, go to <b>SEO Platform: Import package</b>, then <b>Automated delivery</b>, and press <b>Generate / rotate key</b> (super admins only). Paste it below. It's shown once there, so paste it straight in.</p>
+    ${failed}${have}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="cs-fk" type="password" autocomplete="off" placeholder="Paste the SEO package key" style="flex:1;min-width:220px;padding:9px 12px;border:1px solid var(--s-border);border-radius:999px;background:var(--s-card);color:var(--s-ink)" onkeydown="if(event.key==='Enter')csSaveSiteKey()">
+      <button class="su2-btn" onclick="csSaveSiteKey()"><i class="fa-solid fa-key"></i> ${c.wp_api_key ? 'Replace key' : 'Save key'}</button></div>
+    <div style="margin-top:10px">${platSel}</div></div></div>`;
+}
+async function csSaveSiteKey() {
+  const c = activeClient; if (!c) return;
+  const el = document.getElementById('cs-fk'), key = (el && el.value || '').trim();
+  if (!key) { showToast('Paste the key first', true); return; }
+  if (!/^[A-Za-z0-9_-]{24,200}$/.test(key)) { showToast('That doesn\'t look like a Fourge key (letters and numbers, 48 long).', true); return; }
+  const { error } = await sb.from('clients').update({ wp_api_key: key }).eq('id', c.id);
+  if (el) el.value = '';
+  if (error) { showToast('Could not save: ' + error.message, true); return; }
+  c.wp_api_key = key; const gc = (typeof groupClients !== 'undefined' ? groupClients : []).find(x => x.id === c.id); if (gc) gc.wp_api_key = key;
+  showToast('Key saved. Checking the site…', false, true);
+  await csRecheck();
+  const w = CS.wp[c.id]; showToast(w && w.connected ? `Connected to ${host0(c)}. Publishing works from here now.` : `Saved, but the site didn't accept it: ${(w && w.reason) || 'unknown problem'}`, !(w && w.connected), !!(w && w.connected));
+}
+const host0 = c => String((c && c.url) || '').replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
 async function csSetPlatform(p) {
   if (!p) return;
   const c = activeClient; if (!c) return;

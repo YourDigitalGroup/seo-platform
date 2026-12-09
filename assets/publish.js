@@ -40,7 +40,7 @@ function pbFixText(f) {
 // Plain-words instructions for a fix someone applies by hand: where it goes
 // and what to do with the text.
 function pbWhere(f, mode, plat) {
-  const pg = pbPage(f.target), home = !f.target || f.target === '/', wp = mode === 'wp' || mode === 'checking' || mode === 'down' || plat === 'wordpress';
+  const pg = pbPage(f.target), home = !f.target || f.target === '/', wp = plat !== 'fourge' && (mode === 'wp' || mode === 'checking' || mode === 'down' || plat === 'wordpress');
   const seoBox = wp ? 'the Yoast or Rank Math box under the editor' : 'the page\'s SEO settings';
   const archive = PB_ARCHIVE(f.target);
   const archEdit = /\/tag\//i.test(f.target) ? 'Posts > Tags' : /\/author\//i.test(f.target) ? 'Users > Profile' : 'Posts > Categories';
