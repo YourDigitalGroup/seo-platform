@@ -67,7 +67,7 @@ body{
   --sb-active:rgba(75,155,215,0.22); --sb-active-fg:#2F6FA8; --sb-border:rgba(43,72,99,0.12);
 }
 body[data-theme="dark"]{
-  /* V5.85.0: one blue family (hue 220): near-black navy page, every surface a lighter step of it */
+  /* V5.86.0: one blue family (hue 220): near-black navy page, every surface a lighter step of it */
   --s-canvas:#060C18; --s-card:#101828; --s-sunk:#0B1221; --s-sunk2:#162034;
   --s-border:#202B41; --s-div:#161F31;
   --s-head:#F0F3F9; --s-ink:#D7DDEA; --s-mut:#919DB6; --s-mut1:#B6C0D2;
@@ -473,6 +473,9 @@ body[data-theme="dark"] .apc.on.ga4{background:rgba(232,113,10,.13);border-color
 .apc-key-btn.save{background:#1A3C5E;border-color:#1A3C5E;color:#fff}
 .reaudit-btn{font-size:11.5px;font-weight:700;padding:5px 12px;border-radius:999px;border:1px solid var(--blue,#4B9BD7);background:none;color:var(--blue,#4B9BD7);cursor:pointer;transition:.12s}
 .reaudit-btn:hover{background:var(--blue,#4B9BD7);color:#fff} .reaudit-btn:disabled{opacity:.55;cursor:default}
+.ah-admin{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);background:var(--mist);border-radius:10px;padding:8px 12px;margin-bottom:10px}
+.ah-admin i{margin-right:4px} .ah-table tr.ah-drop td{opacity:.6}
+.ah-kept{font-size:11px;font-weight:700;color:var(--s-green-text)} .ah-nk{font-size:11px;font-weight:700;color:var(--s-warn-text)}
 .audithist{border:1px solid var(--line);border-radius:var(--r-sm);padding:14px 16px;background:var(--s-card,#fff)}
 .ah-empty{font-size:12px;color:var(--muted);padding:6px 2px}
 .ah-chart{width:100%;height:auto;display:block;margin-bottom:8px}
@@ -1076,7 +1079,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.85.0</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.86.0</div>
   </div>
   </div>
 </div>
@@ -1173,7 +1176,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.85.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.86.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1221,7 +1224,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.85.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.86.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1390,7 +1393,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.85.0 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.86.0 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1408,7 +1411,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.85.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.86.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1483,7 +1486,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.85.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.86.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1823,7 +1826,7 @@ function mapClient(r){
     ? r.packages.slice().sort((a,b)=>(b.created_at||'').localeCompare(a.created_at||''))[0].status
     : 'none';
   const la = Array.isArray(r.audits) && r.audits.length
-    ? r.audits.slice().sort((a,b)=>(b.run_at||'').localeCompare(a.run_at||''))[0]
+    ? (r.audits.filter(a=>!a.superseded).length?r.audits.filter(a=>!a.superseded):r.audits).slice().sort((a,b)=>(b.run_at||'').localeCompare(a.run_at||''))[0]
     : null;
   return { id:r.id, grpId:r.partner_group_id, name:r.name, url:r.url, market:r.market,
     audit_score: la && la.score!=null ? la.score : null,
@@ -1868,7 +1871,7 @@ async function loadRollup(){
 async function loadGroupClients(){
   if(OFFLINE) return;
   // audits(score) feeds the card score bar; fall back without it if the embed fails
-  let {data,error}=await sb.from('clients').select('*, packages(status, created_at), audits(score, run_at)')
+  let {data,error}=await sb.from('clients').select('*, packages(status, created_at), audits(score, run_at, superseded)')
     .eq('partner_group_id', activeGroup.id);
   if(error){
     ({data,error}=await sb.from('clients').select('*, packages(status, created_at)')
@@ -1996,24 +1999,28 @@ function renderTeam(){
   document.getElementById('team-sub').innerHTML=`${TEAM_USERS.length} ${TEAM_USERS.length===1?'person has':'people have'} console access`
     +(me.ui_admin?(IS_CLASSIC?' · <a href="../">Open the current design</a>':' · <a href="classic/" title="The frozen pre-redesign console. Only you can open it unless someone\'s Design is set to Classic.">Peek at the classic design</a>'):'');
   if(!TEAM_USERS.length){ list.innerHTML='<div class="wmeta" style="padding:18px 0">No users yet.</div>'; return; }
-  const fmt=d=>d?new Date(d).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'never';
-  list.innerHTML=`<table class="team-tbl"><thead><tr>
-      <th>Name</th><th>Email</th><th>Role</th><th title="Which home dashboard they land on">Dashboard</th><th>Trello @</th>${me.ui_admin?'<th title="Which console design they get. Only you can change this.">Design</th>':''}<th>Last sign-in</th><th style="text-align:right">Actions</th>
-    </tr></thead><tbody>${TEAM_USERS.map((u,i)=>`<tr>
-      <td><b>${esc(u.name||'—')}</b>${u.id===me.id?' <span class="wmeta">(you)</span>':''}</td>
-      <td>${esc(u.email||'')}</td>
+  // short, readable last sign-in: Today / Yesterday / 3d ago / Oct 17 / Oct 17, 2025
+  const fmt=d=>{ if(!d) return 'Never'; const t=new Date(d), days=Math.floor((Date.now()-t.getTime())/864e5);
+    if(days<1&&t.toDateString()===new Date().toDateString()) return 'Today'; if(days<2) return 'Yesterday'; if(days<7) return days+'d ago';
+    return t.toLocaleDateString(undefined,t.getFullYear()===new Date().getFullYear()?{month:'short',day:'numeric'}:{month:'short',day:'numeric',year:'numeric'}); };
+  const isApi=u=>/^api-[^@]+@mail\.yourdigitalgroupresources\.com$/i.test(u.email||'');
+  const ini=u=>{ const n=String(u.name||u.email||'?').replace(/\(.*?\)/g,'').trim().split(/[\s@.]+/).filter(Boolean); return ((n[0]||'?')[0]+((n[1]||'')[0]||'')).toUpperCase(); };
+  // a revoked API key leaves a sign-in account with no profile: not a person, hide it
+  const rows=TEAM_USERS.map((u,i)=>({u,i})).filter(({u})=>!(isApi(u)&&!u.role));
+  list.innerHTML=`<table class="team-tbl team-people"><thead><tr>
+      <th>Person</th><th>Role</th><th title="Which home dashboard they land on">Dashboard</th><th>Trello</th>${me.ui_admin?'<th title="Which console design they get. Only you can change this.">Design</th>':''}<th>Last sign-in</th><th></th>
+    </tr></thead><tbody>${rows.map(({u,i})=>`<tr>
+      <td><div class="tp-who"><span class="tp-av${isApi(u)?' api':''}">${isApi(u)?'<i class="fa-solid fa-robot"></i>':esc(ini(u))}</span><div class="tp-id"><b>${esc((u.name||'').replace(/\s*\(API\)\s*$/i,'')||'No name')}</b>${u.id===me.id?' <span class="tp-tag">You</span>':''}${isApi(u)?' <span class="tp-tag api">API key</span>':''}<span class="tp-mail" title="${esc(u.email||'')}">${esc(u.email||'')}</span></div></div></td>
       <td><select onchange="teamSetRole(${i},this)">${Object.entries(TEAM_ROLE_LABEL).map(([v,l])=>
         `<option value="${v}"${u.role===v?' selected':''}>${l}</option>`).join('')}
         ${u.role&&!TEAM_ROLE_LABEL[u.role]?`<option value="${esc(u.role)}" selected>${esc(u.role)}</option>`:''}
-        ${!u.role?'<option value="" selected>— no profile —</option>':''}</select></td>
-      <td><select onchange="teamSetDash(${i},this)" title="Which home dashboard they land on"><option value="">From role</option>${Object.entries(typeof DASH_TEAMS!=='undefined'?DASH_TEAMS:{}).map(([k,l])=>`<option value="${k}"${(TEAMS_BY_ID[u.id]||'')===k?' selected':''}>${l}</option>`).join('')}</select></td>
-      <td><input class="team-at" value="${esc(u.trello_username||'')}" placeholder="@username" onchange="teamSetTrello(${i},this)" title="Their Trello username — used to tag them on package cards"></td>
+        ${!u.role?'<option value="" selected>Choose a role</option>':''}</select></td>
+      <td><select onchange="teamSetDash(${i},this)" title="Which home dashboard they land on"><option value="">Same as role</option>${Object.entries(typeof DASH_TEAMS!=='undefined'?DASH_TEAMS:{}).map(([k,l])=>`<option value="${k}"${(TEAMS_BY_ID[u.id]||'')===k?' selected':''}>${l}</option>`).join('')}</select></td>
+      <td>${isApi(u)?'<span class="wmeta">Not needed</span>':`<div class="tp-at"><span>@</span><input class="team-at" value="${esc(String(u.trello_username||'').replace(/^@/,''))}" placeholder="username" onchange="teamSetTrello(${i},this)" title="Their Trello username, used to tag them on package cards"></div>`}</td>
       ${me.ui_admin?`<td><select onchange="teamSetDesign(${i},this)" title="Classic = the pre-redesign console"><option value="current"${(UI_VERSIONS[u.id]||'current')==='current'?' selected':''}>Current</option><option value="classic"${UI_VERSIONS[u.id]==='classic'?' selected':''}>Classic</option></select></td>`:''}
-      <td>${fmt(u.last_sign_in_at)}</td>
-      <td style="text-align:right;white-space:nowrap">
-        <button class="tbtn" onclick="teamSetPw(${i})">Set password</button>
-        ${u.id===me.id?'':`<button class="tbtn danger" onclick="teamDelete(${i})" style="margin-left:6px">Remove</button>`}
-      </td></tr>`).join('')}</tbody></table>`;
+      <td class="tp-when" title="${u.last_sign_in_at?esc(new Date(u.last_sign_in_at).toLocaleString()):''}">${fmt(u.last_sign_in_at)}</td>
+      <td class="tp-acts">${isApi(u)?'':`<button class="tp-ic" onclick="teamSetPw(${i})" title="Set a new password"><i class="fa-solid fa-key"></i></button>`}${u.id===me.id?'':`<button class="tp-ic danger" onclick="teamDelete(${i})" title="${isApi(u)?'Remove (revoke the key under Keys instead)':'Remove from the console'}"><i class="fa-regular fa-trash-can"></i></button>`}</td></tr>`).join('')}</tbody></table>`;
+  const sub=document.getElementById('team-sub'); if(sub) sub.innerHTML=sub.innerHTML.replace(/^\d+ (people have|person has)/, `${rows.length} ${rows.length===1?'person has':'people have'}`);
 }
 async function teamCreate(){
   const name=document.getElementById('tu-name').value.trim();
@@ -2268,7 +2275,7 @@ async function replanCampaign(c){
   const span=horizonOf(c), cur=cycleOf(c);
   // 'skipped' rows normally live in the past (mid-campaign imports); one at or
   // past the current month means the campaign month moved earlier — re-fund it.
-  const replannable=d=>(d.state==='planned'||d.state==='skipped') && !d.topic_id && !d.extra && (d.month_offset||1)>=cur;   // extras (V5.85.0) are never re-planned away
+  const replannable=d=>(d.state==='planned'||d.state==='skipped') && !d.topic_id && !d.extra && (d.month_offset||1)>=cur;   // extras (V5.86.0) are never re-planned away
   const keep=all.filter(d=>!replannable(d)), drop=all.filter(replannable);
   if(drop.length){
     const {error}=await sb.from('deliverables').delete().in('id',drop.map(d=>d.id));
@@ -2757,8 +2764,9 @@ async function loadLiveAudit(){
     .order('month_offset',{ascending:true}).order('engine',{ascending:true});
     if(dl) pk.campaign=dl; }catch(_){}
   await loadAuditHistory();
+  // re-runs: only the best-scoring run of each day counts (audits.superseded)
   const { data: aud } = await sb.from('audits').select('*')
-    .eq('client_id', forClient.id).order('run_at',{ascending:false}).limit(1).maybeSingle();
+    .eq('client_id', forClient.id).eq('superseded', false).order('run_at',{ascending:false}).limit(1).maybeSingle();
   if(!aud) return;  // no audit yet → placeholder state
   pk.audit=aud;
   pk.grades={technical:aud.grade_technical, onpage:aud.grade_onpage, schema:aud.grade_schema, aeo:aud.grade_aeo, eeat:aud.grade_eeat, local:aud.grade_local, performance:aud.grade_performance||null};
@@ -2783,11 +2791,11 @@ async function loadLiveAudit(){
     sb.from('fixes').select('*').eq('audit_id', aud.id),
   ]);
   let fixRows=ff.data||[];
-  if(!fixRows.length&&(pk.history||[]).length>1){
+  if(!fixRows.length&&(pk.historyAll||pk.history||[]).length>1){
     // Self-heal a broken re-audit chain: fixes live on an OLDER audit when a
     // re-run happened against a stale run-audit deployment. Find the newest
     // prior audit that still owns the queue and show that.
-    const priorIds=(pk.history||[]).map(h=>h.id).filter(id=>id!==aud.id).reverse(); // newest first
+    const priorIds=(pk.historyAll||pk.history||[]).map(h=>h.id).filter(id=>id!==aud.id).reverse(); // newest first
     if(priorIds.length){
       const { data: fx2 } = await sb.from('fixes').select('*').in('audit_id', priorIds.slice(0,20));
       if(fx2&&fx2.length){
@@ -4281,6 +4289,9 @@ async function reRunAudit(){
       const pr=data.progress||{};
       const delta=pr.delta==null?'first scored run':(pr.delta>=0?`Δ +${pr.delta}`:`Δ ${pr.delta}`);
       await loadLiveAudit(); renderPackage();
+      const keptRun=(PK.historyAll||[]).find(h=>h.id===data.audit_id);
+      if(keptRun&&!keptRun.kept){ const best=(PK.history||[]).slice(-1)[0];
+        showToast(`Re-run scored ${data.score}/100. Today's earlier run${best&&best.score!=null?` (${best.score}/100)`:''} was better, so that one stays as today's audit.`, false, true); return; }
       showToast(`Audit re-run — score ${data.score}/100 (${delta})`+
         (pr.fixed?` · ${pr.fixed} check${pr.fixed>1?'s':''} fixed ✓`:'')+
         (pr.regressed?` · ${pr.regressed} regressed`:'')+
@@ -4295,19 +4306,23 @@ async function loadAuditHistory(){
   if(OFFLINE||!forClient) return;
   // score lives in audits.score (directive_engine.sql); older rows carry it in raw only
   const {data,error}=await sb.from('audits')
-    .select('id, run_at, score, rawscore:raw->scores->>auditScore, grade_technical, grade_performance, grade_onpage, grade_schema, grade_aeo, grade_eeat, grade_local, domain_rating, org_keywords, org_traffic')
+    .select('id, run_at, score, superseded, rawscore:raw->scores->>auditScore, grade_technical, grade_performance, grade_onpage, grade_schema, grade_aeo, grade_eeat, grade_local, domain_rating, org_keywords, org_traffic')
     .eq('client_id',forClient.id).order('run_at',{ascending:true}).limit(120);
   if(error){ console.error('audit history',error); return; }
-  pk.history=(data||[]).map(a=>({ id:a.id, at:a.run_at,
+  pk.historyAll=(data||[]).map(a=>({ id:a.id, at:a.run_at, kept:!a.superseded,
     score:a.score!=null?Number(a.score):(a.rawscore!=null?Number(a.rawscore):null),
     grades:[a.grade_technical,a.grade_performance,a.grade_onpage,a.grade_schema,a.grade_aeo,a.grade_eeat,a.grade_local].map(g=>g||'·'),
     dr:a.domain_rating, kw:a.org_keywords, traffic:a.org_traffic }));
+  pk.history=pk.historyAll.filter(h=>h.kept);
 }
+const auditAdmin=()=>!!(me&&['admin','super_admin'].includes(me.role));
+let AH_ALL=false;   // admins: show every run, including re-runs that weren't kept
 function renderAuditHistory(){
   const el=document.getElementById('audit-history'); if(!el) return;
   const tag=document.getElementById('hist-tag');
   if(OFFLINE){ el.innerHTML='<div class="ah-empty">Live mode stores every audit run and charts the score here.</div>'; return; }
   const H=(PK.history||[]).filter(h=>h.score!=null&&h.at);
+  const dropped=(PK.historyAll||[]).filter(h=>!h.kept&&h.at);
   if(!H.length){ el.innerHTML='<div class="ah-empty">No scored audits yet — history builds automatically on every run. Deploy the package, then use ↻ Re-run audit to log the movement.</div>'; if(tag)tag.textContent='every run stored · score over time'; return; }
   if(tag) tag.textContent=`${H.length} run${H.length>1?'s':''} stored · latest ${H[H.length-1].score}/100`;
   // ── score trend: single series on a 0–100 scale, dashed line at target 90 ──
@@ -4335,7 +4350,15 @@ function renderAuditHistory(){
       <td class="ah-gr">${h.grades.join(' ')}</td>
       <td>${h.dr??'—'}</td><td>${h.kw==null?'—':Number(h.kw).toLocaleString()}</td><td>${h.traffic==null?'—':Number(h.traffic).toLocaleString()}</td></tr>`;
   }).join('');
-  el.innerHTML=`${chart}
+  const adm=auditAdmin()&&dropped.length;
+  const allRows=adm&&AH_ALL?(PK.historyAll||[]).filter(h=>h.at).slice().reverse().map(h=>`<tr class="${h.kept?'':'ah-drop'}"><td>${new Date(h.at).toLocaleString(undefined,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})}</td>
+      <td><b>${h.score??'—'}</b><span class="ah-sub">/100</span></td><td>${h.kept?'<span class="ah-kept">Kept</span>':'<span class="ah-nk">Not kept</span>'}</td>
+      <td class="ah-gr">${h.grades.join(' ')}</td><td>${h.dr??'—'}</td><td>${h.kw==null?'—':Number(h.kw).toLocaleString()}</td><td>${h.traffic==null?'—':Number(h.traffic).toLocaleString()}</td></tr>`).join(''):'';
+  const adminBar=adm?`<div class="ah-admin"><span><i class="fa-solid fa-flask"></i> ${dropped.length} re-run${dropped.length>1?'s':''} not kept (a better run the same day counts instead). Admins only.</span><button class="reaudit-btn" onclick="AH_ALL=!AH_ALL;renderAuditHistory()">${AH_ALL?'Show kept runs':'Show every run'}</button></div>`:'';
+  if(allRows){ el.innerHTML=`${adminBar}<table class="ah-table"><thead><tr><th>Run</th><th>Score</th><th>Status</th>
+      <th title="Technical · Performance · On-page · Schema · AEO · E-E-A-T · Local">Grades T·P·O·S·A·E·L</th>
+      <th>DR</th><th>Keywords</th><th>Organic traffic</th></tr></thead><tbody>${allRows}</tbody></table>`; return; }
+  el.innerHTML=`${adminBar}${chart}
     <table class="ah-table"><thead><tr><th>Audit date</th><th>Score</th><th>Δ</th>
       <th title="Technical · Performance · On-page · Schema · AEO · E-E-A-T · Local">Grades T·P·O·S·A·E·L</th>
       <th>DR</th><th>Keywords</th><th>Organic traffic</th></tr></thead><tbody>${rows}</tbody></table>`;
@@ -6240,16 +6263,25 @@ let _pageSEO={};
 function serpKey(p){ return 'p_'+String(p||'/').replace(/[^a-z0-9]/gi,'_'); }
 function pxWidth(text,font){ const c=pxWidth._c||(pxWidth._c=document.createElement('canvas')); const x=c.getContext('2d'); x.font=font; return Math.round(x.measureText(String(text||'')).width); }
 function serpBox(path,title,meta){
-  title=String(title||'').trim()||'Untitled page'; meta=String(meta||'').trim();
+  title=String(title||'').trim(); meta=String(meta||'').trim();
+  const known=!!title; if(!known) title=(activeClient&&activeClient.name)||'Page title';
+  const host=String((activeClient&&activeClient.url)||'yoursite.com').replace(/^https?:\/\//i,'').replace(/\/.*$/,'');
   const tpx=pxWidth(title,'18px Arial'), mpx=pxWidth(meta,'13px Arial');
   const meter=(lab,px,max,min)=>{ const cls=px>max?'over':(min&&px<min?'low':'ok'); const note=px>max?'too long — Google truncates':(min&&px<min?'could be longer':'good length'); return `<span class="serp-m ${cls}">${lab}: ${px}px · ${note}</span>`; };
   const crumb=String(path||'/').replace(/^https?:\/\/[^/]+/,'').replace(/^\/|\/+$/g,'').replace(/\//g,' › ');
-  return `<div class="serp"><div class="serp-path">yoursite.com${crumb?' › '+esc(crumb):''}</div>`+
-    `<div class="serp-t">${esc(title)}</div>`+
+  return `<div class="serp"><div class="serp-path">${esc(host)}${crumb?' › '+esc(crumb):''}</div>`+
+    `<div class="serp-t"${known?'':' title="The page\'s current title (no new title in this audit)"'}>${esc(title)}</div>`+
     `<div class="serp-d">${esc(meta||'No meta description — Google will generate one from the page.')}</div>`+
-    `<div class="serp-meters">${meter('Title',tpx,600,285)}${meter('Desc',mpx,920,430)}</div></div>`;
+    `<div class="serp-meters">${known?meter('Title',tpx,600,285):''}${meter('Desc',mpx,920,430)}</div></div>`;
 }
 function serpType(el,field,pid,key){ const d=_pageSEO[key]||{}; const t=field==='t'?el.value:d.title; const m=field==='m'?el.value:d.meta; const box=document.getElementById(pid); if(box) box.innerHTML=serpBox(d.path,t,m); }
+// What the audit found on the page. Real text being replaced is struck
+// through; audit findings ("0 H1 tag(s)", "0 words (thin)") read as findings.
+function fixBefore(f){
+  const b=String(f.before||'').trim(); if(!b) return '';
+  const real=/^(title_tag|meta_description|h1|canonical)$/.test(f.kind) && !/^\d+\s+H1|^none$|^missing|^no\s/i.test(b);
+  return real?`<div class="fixbefore">Now on the page: <s>${esc(b)}</s></div>`:`<div class="fixbefore">The audit found: ${esc(b)}</div>`;
+}
 function renderFixes(){
   if(OFFLINE){ document.getElementById('fix-tag').textContent='generated with the audit';
     document.getElementById('fixes').innerHTML=`<div class="fixrow"><div class="fixtop"><span class="fixtarget">Demo mode — fixes generate live.</span></div></div>`; return; }
@@ -6262,12 +6294,12 @@ function renderFixes(){
   const head = sug ? `<div class="fixbar"><span>${sug} fix${sug>1?'es':''} ready to write</span><button class="fixall" onclick="approveAllFixes()">Approve &amp; write all →</button></div>` : '';
   document.getElementById('fixes').innerHTML = head + F.map(f=>{
     const body = f.status==='suggested'
-      ? `<div class="fixbefore">Current: ${f.before?`<s>${esc(f.before)}</s>`:'<em>none</em>'}</div>
+      ? `${fixBefore(f)||'<div class="fixbefore">Current: <em>none</em></div>'}
          <div class="fixact"><button class="fixgen" onclick="approveFix('${f.id}')">Approve &amp; write →</button></div>`
       : f.status==='generating'
       ? `<div class="fixbefore">Writing the fix…</div>`
-      : `${f.before?`<div class="fixbefore">Current: <s>${esc(f.before)}</s></div>`:''}
-         <textarea class="fixedit" id="fx-${f.id}" rows="${Math.min(14,Math.max(3,Math.ceil((f.after||'').length/64)))}" ${(f.kind==='title_tag'||f.kind==='meta_description')?`oninput="serpType(this,'${f.kind==='title_tag'?'t':'m'}','serp-${f.id}','${serpKey(f.target)}')"`:''}>${esc(f.after)}</textarea>
+      : `${fixBefore(f)}
+         <textarea class="fixedit${/schema|robots|llms|sitemap|redirect|headers|og_tags|favicon|canonical/.test(f.kind)?' code':''}" id="fx-${f.id}" rows="${Math.min(12,Math.max(2,Math.ceil((f.after||'').length/90)+String(f.after||'').split('\n').length-1))}" ${(f.kind==='title_tag'||f.kind==='meta_description')?`oninput="serpType(this,'${f.kind==='title_tag'?'t':'m'}','serp-${f.id}','${serpKey(f.target)}')"`:''}>${esc(f.after)}</textarea>
          <div class="fixact">
            <button class="fixsave" onclick="saveFix('${f.id}')">Save edit</button>
            <button class="fixregen" onclick="regenFix('${f.id}')">Rewrite</button>
@@ -6276,7 +6308,7 @@ function renderFixes(){
     const preview=(f.kind==='title_tag'||f.kind==='meta_description')?`<div class="serp-wrap"><div class="serp-lab"><i class="fa-solid fa-magnifying-glass"></i> Google preview</div><div id="serp-${f.id}">${serpBox(f.target,(_pageSEO[serpKey(f.target)]||{}).title,(_pageSEO[serpKey(f.target)]||{}).meta)}</div></div>`:'';
     return `<div class="fixrow">
       <div class="fixtop"><span class="fixkind k-${f.kind}">${f.label}</span>
-        <span class="fixtarget">${esc(f.target)}</span>
+        <span class="fixtarget">${esc(f.kind==='internal_link'?'Across the site':f.kind==='gbp_post'?'Google Business Profile':(!f.target||f.target==='/')?'Home page':f.target)}</span>
         <span class="fixstat s-${f.status}">${FIX_STATUS[f.status]||f.status}</span></div>
       ${body}${preview}</div>`;
   }).join('');
@@ -6482,7 +6514,7 @@ async function generatePackage(){
       const n=data.counts||{content_topics:(PK&&PK.topics?PK.topics.length:0)};
       const fixIds = Array.isArray(data.fix_ids) ? data.fix_ids : [];
       showToast(`Audit complete — ${n.competitors||0} competitors · ${n.opportunities||0} opportunities · ${n.findings||0} findings · ${fixIds.length} fixes · ${n.content_topics||0} content pieces`, false, true);
-      // Fixes are written automatically; content topics wait for approval (V5.85.0). Kick off the fix
+      // Fixes are written automatically; content topics wait for approval (V5.86.0). Kick off the fix
       // artifacts in parallel so the package opens fully drafted. Then build the
       // client progress report. Each step is non-blocking on the others' results.
       // Auto-fill any contracted content slots the audit couldn't fund from
@@ -6490,7 +6522,7 @@ async function generatePackage(){
       const autoAdded = await autoFillTopics();
       if(activeClient!==c) return;
       const tasks = [];
-      // V5.85.0: new topics wait for a person to approve them (Write content →
+      // V5.86.0: new topics wait for a person to approve them (Write content →
       // Topics to approve); nothing is written until then.
       if((n.content_topics||0)+autoAdded > 0) setTimeout(()=>showToast(`${(n.content_topics||0)+autoAdded} new topic${((n.content_topics||0)+autoAdded)===1?' is':'s are'} waiting for approval on Write content`, false, true), 2500);
       // v1.8.1+: run-audit dispatches fix-writing server-side; we just watch
@@ -8157,19 +8189,19 @@ async function init(){
 init();
 
 </script>
-<script src="assets/setup-coach.js?v=5.85.0"></script>
-<script src="assets/setup-flow.js?v=5.85.0"></script>
-<script src="assets/calendar.js?v=5.85.0"></script>
-<script src="assets/client-shell.js?v=5.85.0"></script>
-<script src="assets/content-studio.js?v=5.85.0"></script>
-<script src="assets/publish.js?v=5.85.0"></script>
-<script src="assets/dashboards.js?v=5.85.0"></script>
-<script src="assets/report-renew.js?v=5.85.0"></script>
-<script src="assets/topbar.js?v=5.85.0"></script>
-<script src="assets/shell.js?v=5.85.0"></script>
-<script src="assets/admin-pages.js?v=5.85.0"></script>
-<script src="assets/forms.js?v=5.85.0"></script>
-<script src="assets/links.js?v=5.85.0"></script>
-<script src="assets/coach-pages.js?v=5.85.0"></script>
+<script src="assets/setup-coach.js?v=5.86.0"></script>
+<script src="assets/setup-flow.js?v=5.86.0"></script>
+<script src="assets/calendar.js?v=5.86.0"></script>
+<script src="assets/client-shell.js?v=5.86.0"></script>
+<script src="assets/content-studio.js?v=5.86.0"></script>
+<script src="assets/publish.js?v=5.86.0"></script>
+<script src="assets/dashboards.js?v=5.86.0"></script>
+<script src="assets/report-renew.js?v=5.86.0"></script>
+<script src="assets/topbar.js?v=5.86.0"></script>
+<script src="assets/shell.js?v=5.86.0"></script>
+<script src="assets/admin-pages.js?v=5.86.0"></script>
+<script src="assets/forms.js?v=5.86.0"></script>
+<script src="assets/links.js?v=5.86.0"></script>
+<script src="assets/coach-pages.js?v=5.86.0"></script>
 </body>
 </html>

@@ -73,6 +73,26 @@ function apStyles() {
   body:not(.sh-off) #v-team select,body:not(.sh-off) #v-team input[type=text],body:not(.sh-off) #v-team input[type=email],body:not(.sh-off) #v-team input[type=number],body:not(.sh-off) #v-team input[type=password]{border:1.5px solid var(--s-border);border-radius:12px;background-color:var(--s-card);color:var(--s-ink);font-family:inherit;font-size:14px;padding:9px 12px;box-sizing:border-box}
   body:not(.sh-off) #v-team select:focus,body:not(.sh-off) #v-team input:focus{outline:none;border-color:#629AD0;box-shadow:0 0 0 3px rgba(98,154,208,.18)}
   body:not(.sh-off) #v-team .team-tbl select{border-radius:999px;padding:7px 12px}
+  body:not(.sh-off) #v-team .team-people{table-layout:auto} body:not(.sh-off) #v-team .team-people th{white-space:nowrap}
+  body:not(.sh-off) #v-team .team-people td{padding:12px 8px;vertical-align:middle} body:not(.sh-off) #v-team #team-list{overflow-x:auto}
+  body:not(.sh-off) #v-team .team-people tbody tr:hover td{background:var(--s-sunk)}
+  body:not(.sh-off) #v-team .team-people select{max-width:150px;font-size:13px}
+  .tp-who{display:flex;align-items:center;gap:12px;min-width:0}
+  .tp-av{flex:0 0 36px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:12.5px;font-weight:800;color:#fff;background:linear-gradient(180deg,#5E82C9,#4067B5)}
+  .tp-av.api{background:var(--s-sunk2);color:var(--s-mut)}
+  .tp-id{min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px}
+  .tp-id b{color:var(--s-head);font-size:14px}
+  .tp-mail{flex-basis:100%;font-size:12.5px;color:var(--s-mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:190px}
+  .tp-tag{font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--s-tint-blue);color:var(--s-blue-text)}
+  .tp-tag.api{background:var(--s-sunk2);color:var(--s-mut)}
+  .tp-at{display:flex;align-items:center;border:1px solid var(--s-border);border-radius:999px;padding:0 4px 0 11px;background:var(--s-card);width:122px}
+  .tp-at span{color:var(--s-mut);font-size:13px} .tp-at .team-at{border:0;background:none;width:100%;padding:7px 6px 7px 2px;font-size:13px;outline:none}
+  .tp-at:focus-within{border-color:var(--s-blue-text);box-shadow:0 0 0 3px var(--s-tint-blue)}
+  .tp-when{white-space:nowrap;color:var(--s-mut);font-size:13px}
+  .tp-acts{white-space:nowrap;text-align:right}
+  .tp-ic{width:34px;height:34px;border-radius:50%;border:1px solid var(--s-border);background:var(--s-card);color:var(--s-mut);cursor:pointer;margin-left:6px}
+  .tp-ic:hover{color:var(--s-blue-text);border-color:var(--s-blue-text)} .tp-ic.danger:hover{color:#D9534F;border-color:#D9534F}
+  @media(max-width:1430px){.tp-mail{max-width:140px} body:not(.sh-off) #v-team .team-people select{max-width:112px} .tp-at{width:96px} body:not(.sh-off) #v-team .team-people td{padding:12px 5px} body:not(.sh-off) #v-team .team-people select{font-size:12.5px;padding:7px 8px}}
   .ap-tabs{display:flex;gap:6px;flex-wrap:wrap;background:var(--s-card);border:1px solid var(--s-border);border-radius:999px;padding:5px;width:max-content;max-width:100%;margin:0 0 14px}
   .ap-tabs button{border:0;background:none;border-radius:999px;padding:10px 18px;font:inherit;font-size:14px;font-weight:700;color:var(--s-mut);cursor:pointer;display:inline-flex;gap:8px;align-items:center}
   .ap-tabs button.on{background:#2C4863;color:#fff} body[data-theme=dark]:not(.sh-off) .ap-tabs button.on,body[data-theme=dark]:not(.sh-off) #v-group .ttab.active,body[data-theme=dark]:not(.sh-off) #v-rep .rep-f.on{background:#629AD0;border-color:#629AD0;color:#fff} .ap-tabs button:hover:not(.on){background:var(--s-sunk);color:var(--s-ink)}
