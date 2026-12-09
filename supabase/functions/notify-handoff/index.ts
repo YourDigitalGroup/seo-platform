@@ -7,13 +7,18 @@
 //    question {client_id, text}  strategist ↔ AM: a question about the intake
 //                                goes to the other side (strategist → the AM
 //                                who handed off; AM → the strategist).
+//    contract {client_id, text, am_email?}  a contract change (renewed,
+//                                made evergreen, set to end) → the account
+//                                manager: the one who handed off, else the
+//                                partner group's AM (must be a staff profile),
+//                                else the fallback address.
 //  Callers: any staff member. These are one-off emails a person triggers, so
 //  they don't wait on notify_settings.enabled. Same look and open/click
 //  tracking as notify-strategists (notification_log kinds handoff/question).
 // ============================================================================
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -170,6 +175,24 @@ Deno.serve(async (req) => {
         <p style="margin:0 0 18px">Answer it in the platform so it stays with the account (or reply to this email).</p>${btn(link, "Open the account")}`;
       const html = shell(`Question about ${name}`, `From ${who.name}`, inner);
       const r = await sendTracked(from, to, `Question about ${name}`, html, { strategist_id: toId, kind: "question", keys: [`question:${client_id}`], replyTo: who.email || undefined });
+      return json({ ok: r.ok, to, error: r.error, version: VERSION });
+    }
+    if (action === "contract") {
+      const text = String(body.text || "").trim().slice(0, 1000);
+      if (!text) return json({ error: "nothing to report" }, 400);
+      let to = "";
+      const amId = setup?.am?.done_by || setup?.am?.started_by || null;
+      if (amId) { const { data: p } = await a.from("profiles").select("email").eq("id", amId).maybeSingle(); to = String(p?.email || ""); }
+      const amEmail = String(body.am_email || "").trim().toLowerCase();
+      if (!to && /@/.test(amEmail)) { const { data: p } = await a.from("profiles").select("email").ilike("email", amEmail).maybeSingle(); to = String(p?.email || ""); }
+      if (!to) to = String(st?.fallback_email || "");
+      if (!/@/.test(to)) return json({ error: "no account manager on file for this client" }, 400);
+      const link = `${base}?client=${encodeURIComponent(client_id)}`;
+      const inner = `<p style="margin:0 0 12px"><b>${esc(who.name)}</b> changed the contract for <b>${esc(name)}</b>:</p>
+        <div style="background:#F6F6F8;border-radius:12px;padding:12px 14px;margin:0 0 18px;white-space:pre-wrap">${esc(text)}</div>
+        <p style="margin:0 0 18px">If this isn't right, it can be undone from the client's Report and renew step.</p>${btn(link, "Open the account")}`;
+      const html = shell(`Contract change: ${name}`, `By ${who.name}`, inner);
+      const r = await sendTracked(from, to, `Contract change: ${name}`, html, { strategist_id: null, kind: "contract", keys: [`contract:${client_id}`], replyTo: who.email || undefined });
       return json({ ok: r.ok, to, error: r.error, version: VERSION });
     }
     return json({ error: "unknown action" }, 400);
