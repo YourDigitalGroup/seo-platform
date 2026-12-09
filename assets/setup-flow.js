@@ -15,7 +15,7 @@
 //  Loaded after the main console script and uses its globals (sb, me, PK,
 //  activeClient, showToast, esc, buildDeployPackage, contentSchedule…).
 // ════════════════════════════════════════════════════════════
-const SF_VERSION = '5.57.0';
+const SF_VERSION = '5.58.0';
 const SF = { mode: null, step: 0, saveTimer: null, wp: null, wpChecking: false, lastPush: null, busy: false };
 
 const SF_GOALS = [
@@ -394,6 +394,8 @@ function sfStyles() {
   #setup-banner .sfb i.big{font-size:20px;color:#629AD0}
   #setup-banner .sfb b{font-size:14.5px} #setup-banner .sfb span{font-size:13px;color:var(--s-mut)}
   #setup-banner .sfb .sp{flex:1}
+  #setup-banner .sfkeys{font-size:12px;color:var(--s-mut)} #setup-banner .sfkeys small{opacity:.8}
+  #setup-banner kbd{font:inherit;font-weight:700;font-size:11px;border:1px solid var(--s-border);border-bottom-width:2px;border-radius:5px;padding:0 5px;background:var(--s-card);color:var(--s-ink)}
   #setup-banner .sf-btn{border:0;border-radius:999px;padding:10px 20px;font:inherit;font-weight:700;font-size:14px;background:#629AD0;color:#fff;display:inline-flex;gap:8px;align-items:center;cursor:pointer;box-shadow:0 2px 0 rgba(44,72,99,.25)}
   #setup-banner .sf-mini{border:0;border-radius:999px;padding:8px 14px;font:inherit;font-weight:700;font-size:12.5px;background:var(--s-sunk);color:var(--s-ink);cursor:pointer}
   `;
@@ -414,7 +416,14 @@ function sfClose() {
   try { if (typeof renderBizFacts === 'function') renderBizFacts(); } catch (_) {}
   sfRenderBanner();
 }
-function sfKey(e) { if (e.key === 'Escape') sfClose(); }
+function sfKey(e) {
+  if (e.key === 'Escape') { sfClose(); return; }
+  // Shortcuts instead of buttons, so nothing on a shared screen hints at the
+  // coach: Alt+C (Option+C on a Mac) opens it, Alt+S hides/shows the tips.
+  if (SF.mode !== 'intake' || !e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.code === 'KeyC') { e.preventDefault(); sfOpenCoach(); }
+  else if (e.code === 'KeyS') { e.preventDefault(); sfSetSharing(!SF.sharing); if (SF.coachWin) sfRenderCoach(); }
+}
 function sfOpenShell(modal) {
   sfStyles();
   let o = document.getElementById('sf-ov');
@@ -623,8 +632,7 @@ function sfCopyAccess() {
 // ── intake: paint the frame, the screen and the "so far" card ──────────────
 function sfToolsHtml(mode) {
   return `<span class="sf-save" id="sf-save">${mode === 'intake' ? '<i class="fa-solid fa-check"></i> Saves as you type' : ''}</span>
-    ${mode === 'intake' ? `<button class="sf-tog${SF.sharing ? ' on' : ''}" onclick="sfSetSharing(${SF.sharing ? 'false' : 'true'})" title="Hides every tip and hint on this form, so it's safe to show the client"><i class="fa-solid ${SF.sharing ? 'fa-eye-slash' : 'fa-eye'}"></i> <span>${SF.sharing ? 'Screen-share safe' : 'Tips showing'}</span></button>
-    <button class="sf-tog coach${SF.coachWin ? ' on' : ''}" onclick="sfOpenCoach()" title="Open the private tips in their own window. It follows this form screen by screen."><i class="fa-solid fa-user-secret"></i> <span>${SF.coachWin ? 'Coach open' : 'Call coach'}</span></button>` : ''}
+    ${mode === 'intake' && !SF.sharing ? `<button class="sf-tog" onclick="sfSetSharing(true)" title="Hide every tip and hint on this form before you share your screen (Alt + S)"><i class="fa-solid fa-eye-slash"></i> <span>Hide tips</span></button>` : ''}
     <button class="sf-x" onclick="sfClose()" aria-label="Close" title="Close (progress is kept)"><i class="fa-solid fa-xmark"></i></button>`;
 }
 // The "so far" card: the client's own answers (safe to show on a share),
@@ -901,7 +909,10 @@ const SF_COACH_CSS = `
   .f button{flex:1;border:0;border-radius:99px;padding:10px 12px;font:inherit;font-weight:700;font-size:14px;cursor:pointer;background:#629AD0;color:#fff;display:inline-flex;gap:8px;align-items:center;justify-content:center}
   .f button.g{background:#EEF1F4;color:#1F2933;flex:0 0 auto}
   .f button:disabled{opacity:.45;cursor:default}
-  .closed{padding:40px 20px;text-align:center;color:#6B7280}`;
+  .closed{padding:40px 20px;text-align:center;color:#6B7280}
+  .keys{position:fixed;left:0;right:0;bottom:58px;padding:7px 14px;font-size:11.5px;color:#51708D;background:#F4F6F9;border-top:1px solid #E3E6EA;line-height:1.5}
+  .keys kbd{font:inherit;font-weight:700;border:1px solid #D8DDE3;border-bottom-width:2px;border-radius:5px;padding:0 5px;background:#fff}
+  .b{padding-bottom:140px}`;
 async function sfOpenCoach() {
   if (SF.coachWin && !SF.coachWin.closed) { try { SF.coachWin.focus(); } catch (_) {} return; }
   let w = null;
@@ -919,10 +930,11 @@ async function sfOpenCoach() {
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"><style>${SF_COACH_CSS}</style>`;
   w.addEventListener('pagehide', () => { if (SF.coachWin === w) { SF.coachWin = null; if (SF.mode === 'intake') sfRenderIntake(); } });
+  d.addEventListener('keydown', e => { if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyS') { e.preventDefault(); sfSetSharing(!SF.sharing); sfRenderCoach(); } });
   if (!SF.sharing) sfSetSharing(true);
   sfRenderCoach();
   if (SF.mode === 'intake') sfRenderIntake();
-  showToast('Call coach is open. On the call, share the TAB (Meet: Present > A tab) or the browser WINDOW (Zoom), not your whole screen.', false, true);
+  // no toast: it would show on a shared screen. The coach itself says how to share.
 }
 function sfCoachClose() { if (SF.coachWin && !SF.coachWin.closed) { try { SF.coachWin.close(); } catch (_) {} } SF.coachWin = null; }
 function sfRenderCoach() {
@@ -954,6 +966,7 @@ function sfRenderCoach() {
       ${co.why ? `<div class="card why"><h2><i class="fa-solid fa-lightbulb"></i> Why it matters</h2><p>${esc(co.why)}</p></div>` : ''}
       ${nx ? `<div class="next"><i class="fa-solid fa-arrow-turn-down"></i> Up next: ${esc(nx)}</div>` : ''}
     </div>
+    <div class="keys">Tips on the form: <b>${SF.sharing ? 'hidden' : 'SHOWING'}</b> · <kbd>Alt</kbd>+<kbd>S</kbd> to ${SF.sharing ? 'show' : 'hide'}<br>Share the <b>tab</b> (Meet) or the browser <b>window</b> (Zoom), not your whole screen.</div>
     <div class="f"><button class="g" id="cb" ${first ? 'disabled' : ''}><i class="fa-solid fa-arrow-left"></i></button>
       <button id="cn" ${last ? 'disabled' : ''}>${last ? 'Last screen' : (miss.length ? 'Skip for now' : 'Next')} <i class="fa-solid fa-arrow-right"></i></button></div>`;
   // handlers run in the console window (inline onclick would look in this one)
@@ -1271,7 +1284,7 @@ function sfRenderBanner() {
     const si = Math.min(SF_AM_STEPS.length - 1, Number(am.step || 0));
     const done = SF_AM_STEPS.filter(x => sfSectionDone(x)).length;
     html = `<div class="sfb todo"><i class="fa-solid fa-headset big"></i><div><b>Client intake: ${am.started_at ? `on "${esc(SF_AM_STEPS[si].title)}", ${done} of ${SF_AM_STEPS.length - 1} sections done` : 'not started'}</b><br><span>${am.started_at ? 'Started ' + esc(sfFmtLong(am.started_at)) + (sfUserName(am.started_by) ? ' by ' + esc(sfUserName(am.started_by)) : '') : 'Not started'}. The account manager fills this in on the client call, then hands off.</span></div><div class="sp"></div>
-      ${sfIsAM() ? `<button class="sf-btn" onclick="openIntakeWizard()">${am.started_at ? 'Continue' : 'Start'} the intake <i class="fa-solid fa-arrow-right"></i></button>` : `<button class="sf-mini" onclick="openIntakeWizard()">View the intake</button><button class="sf-mini" onclick="openGuide()">Guided setup</button>`}</div>`;
+      ${sfIsAM() ? `<span class="sfkeys" title="Shortcuts inside the intake. Nothing on the form shows them, so the client never sees the coach.">On a call: <kbd>Alt</kbd>+<kbd>C</kbd> opens the Call coach, <kbd>Alt</kbd>+<kbd>S</kbd> hides tips <small>(Option on a Mac)</small></span><button class="sf-btn" onclick="openIntakeWizard()">${am.started_at ? 'Continue' : 'Start'} the intake <i class="fa-solid fa-arrow-right"></i></button>` : `<button class="sf-mini" onclick="openIntakeWizard()">View the intake</button><button class="sf-mini" onclick="openGuide()">Guided setup</button>`}</div>`;
   } else if (!st.done_at) {
     const n = (st.step != null ? Number(st.step) : 0) + 1;
     html = `<div class="sfb todo"><i class="fa-solid fa-handshake big"></i><div><b>Handed off by ${esc(am.done_by_name || 'the account manager')} ${esc(sfFmtLong(am.done_at))}${su.handoff && su.handoff.to_name ? ' to ' + esc(su.handoff.to_name) : ''}</b><br><span>${st.opened_at ? `Guided setup: step ${n} of ${SF_ST_STEPS.length}` : 'The strategist hasn\'t opened the guided setup yet.'}</span></div><div class="sp"></div>
