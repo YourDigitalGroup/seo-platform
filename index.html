@@ -1062,7 +1062,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.78.1</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.79.0</div>
   </div>
   </div>
 </div>
@@ -1159,7 +1159,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.78.1</span>
+        <span>44i, Inc. · Internal Ops Console · V5.79.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1207,7 +1207,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.78.1</span>
+        <span>44i, Inc. · Internal Ops Console · V5.79.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1376,7 +1376,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.78.1 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.79.0 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1394,7 +1394,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.78.1</span>
+      <span>44i, Inc. · Internal Ops Console · V5.79.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1429,9 +1429,15 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
     <div class="widget" style="margin-top:18px">
       <div class="widget-h"><div><h2>API keys</h2>
-        <div class="wmeta">Every outside service the platform calls. Values are never shown — paste a new one here when a key is rotated and it takes effect within a minute. A key entered here overrides the Supabase function secret of the same name.</div></div>
+        <div class="wmeta">Every outside service the platform calls. Values are never shown. Paste a new one here when a key is rotated and it takes effect within a minute. A key entered here overrides the Supabase function secret of the same name.</div></div>
         <button class="add-btn" style="padding:9px 18px;font-size:13px;background:var(--mist);color:var(--ink);border:1px solid var(--line)" onclick="loadKeys()"><i class="fa-solid fa-rotate"></i> Refresh</button></div>
       <div id="keys-list"><div class="wmeta">Loading…</div></div>
+    </div>
+    <div class="widget" style="margin-top:18px">
+      <div class="widget-h"><div><h2>API access</h2>
+        <div class="wmeta">Keys for outside agents, like Dot. Each key signs in as its own API user with Super Admin access, so it can do anything a Super Admin can in the console. A key is shown once when you create it; only a scrambled copy is kept. Revoke a key and it stops working within the hour.</div></div>
+        <button class="add-btn" style="padding:9px 18px;font-size:13px" onclick="apiKeyNew()"><i class="fa-solid fa-plus"></i> Create key</button></div>
+      <div id="api-access"><div class="wmeta">Loading…</div></div>
     </div>
     <div class="widget" style="margin-top:18px">
       <div class="widget-h"><div><h2>Google Search Console accounts</h2>
@@ -1463,7 +1469,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.78.1</span>
+      <span>44i, Inc. · Internal Ops Console · V5.79.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -2239,7 +2245,7 @@ async function replanCampaign(c){
   const span=horizonOf(c), cur=cycleOf(c);
   // 'skipped' rows normally live in the past (mid-campaign imports); one at or
   // past the current month means the campaign month moved earlier — re-fund it.
-  const replannable=d=>(d.state==='planned'||d.state==='skipped') && !d.topic_id && !d.extra && (d.month_offset||1)>=cur;   // extras (V5.78.1) are never re-planned away
+  const replannable=d=>(d.state==='planned'||d.state==='skipped') && !d.topic_id && !d.extra && (d.month_offset||1)>=cur;   // extras (V5.79.0) are never re-planned away
   const keep=all.filter(d=>!replannable(d)), drop=all.filter(replannable);
   if(drop.length){
     const {error}=await sb.from('deliverables').delete().in('id',drop.map(d=>d.id));
@@ -4913,6 +4919,7 @@ let KEYS=[];
 async function loadKeys(){
   const el=document.getElementById('keys-list'); if(!el) return;
   el.innerHTML='<div class="wmeta">Loading…</div>';
+  loadApiKeys();
   try{ KEYS=(await fnInvoke('platform-keys',{action:'list'})).keys||[]; renderKeys(); }
   catch(e){ el.innerHTML=`<div class="wmeta" style="color:#c0392b">Could not load keys — ${esc(String(e.message||e))}</div>`; }
 }
@@ -4940,6 +4947,61 @@ function renderKeys(){
         ${k.source!=='missing'?`<button class="tbtn" onclick="keyTest(${i})">Test</button>`:''}
         ${k.source==='console'?`<button class="tbtn danger" onclick="keyClear(${i})">Remove</button>`:''}
       </div></div>`).join('')).join('');
+}
+// ── API ACCESS (agent-api Edge Function; Super Admins) ─────────────────────
+// Keys for outside agents. Each key has its own API user (Super Admin). The
+// key is shown once on creation; the server keeps only its hash.
+let API_KEYS=[];
+async function loadApiKeys(){
+  const el=document.getElementById('api-access'); if(!el) return;
+  try{ API_KEYS=(await fnInvoke('agent-api',{action:'list'})).keys||[]; renderApiKeys(); }
+  catch(e){ el.innerHTML=`<div class="wmeta" style="color:var(--dh-bad,#c0392b)">Could not load API keys: ${esc(String(e.message||e))}</div>`; }
+}
+function renderApiKeys(fresh){
+  const el=document.getElementById('api-access'); if(!el) return;
+  const fmt=d=>d?new Date(d).toLocaleString(undefined,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}):'';
+  const add=`<div class="key-edit" id="api-new" style="display:none;margin:0 0 14px">
+      <input id="api-new-name" type="text" placeholder="Who is this key for? e.g. Dot" maxlength="60" onkeydown="if(event.key==='Enter')apiKeyCreate()">
+      <button class="ds-save" id="api-new-btn" onclick="apiKeyCreate()">Create key</button>
+      <button class="tbtn" onclick="document.getElementById('api-new').style.display='none'">Cancel</button></div>`;
+  const shown=fresh?`<div class="api-fresh" style="border:1.5px solid #A2D29C;background:var(--s-tint-green,#EEF7EC);border-radius:16px;padding:16px 18px;margin:0 0 14px">
+      <div style="font-weight:800;margin-bottom:6px"><i class="fa-solid fa-key" style="color:#629AD0"></i> Your new key for ${esc(fresh.name)}</div>
+      <div class="wmeta" style="margin-bottom:10px">Copy it now and give it to ${esc(fresh.name)}. It can't be shown again; if it's lost, revoke it and create a new one.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="api-fresh-val" type="text" readonly value="${esc(fresh.key)}" style="flex:1 1 320px;min-width:0;font-family:ui-monospace,Menlo,monospace;font-size:13px" onclick="this.select()">
+        <button class="ds-save" onclick="apiKeyCopy()"><i class="fa-regular fa-copy"></i> Copy</button>
+        <button class="tbtn" onclick="renderApiKeys()">Done, I copied it</button></div></div>`:'';
+  const rows=API_KEYS.map(k=>`<div class="key-row">
+      <div class="key-main">
+        <div class="key-name"><b>${esc(k.name)}</b> <code>${esc(k.key_prefix)}…</code> ${k.revoked_at?'<span class="key-chip off">Revoked</span>':'<span class="key-chip ok"><i class="fa-solid fa-user-shield"></i> Super Admin</span>'}</div>
+        <div class="wmeta">Created ${fmt(k.created_at)}${((typeof USERS!=='undefined'&&USERS)||[]).find(u=>u.id===k.created_by)?' by '+esc(USERS.find(u=>u.id===k.created_by).name):''} · ${k.last_used_at?`last used ${fmt(k.last_used_at)} (${k.use_count} sign-in${k.use_count===1?'':'s'})`:'not used yet'}${k.revoked_at?` · revoked ${fmt(k.revoked_at)}`:''}</div>
+      </div>
+      <div class="key-acts">${k.revoked_at?'':`<button class="tbtn danger" onclick="apiKeyRevoke('${esc(k.id)}')">Revoke</button>`}</div></div>`).join('');
+  el.innerHTML=add+shown+(rows||'<div class="wmeta">No API keys yet. Create one for each agent that needs access.</div>')
+    +`<div class="wmeta" style="margin-top:12px"><i class="fa-solid fa-book"></i> How an agent uses its key: POST to <code>${esc(SB_URL)}/functions/v1/agent-api</code> with the header <code>x-api-key</code> to get a one-hour token, then call the platform's tables and functions with it. Full steps are in docs/API.md.</div>`;
+  if(fresh){ const f=document.getElementById('api-fresh-val'); if(f){ f.focus(); f.select(); } }
+}
+function apiKeyNew(){ const b=document.getElementById('api-new'); if(!b) return; b.style.display=''; const i=document.getElementById('api-new-name'); i.value=''; i.focus(); }
+async function apiKeyCreate(){
+  const name=(document.getElementById('api-new-name')?.value||'').trim();
+  if(!name){ showToast('Give the key a name, like Dot',true); return; }
+  const btn=document.getElementById('api-new-btn'); if(btn){ btn.disabled=true; btn.textContent='Creating…'; }
+  try{
+    const r=await fnInvoke('agent-api',{action:'create',name});
+    API_KEYS=(await fnInvoke('agent-api',{action:'list'})).keys||[];
+    renderApiKeys({name,key:r.key});
+    showToast(`Key created for ${name}. Copy it now.`);
+  }catch(e){ showToast('Could not create the key: '+String(e.message||e),true); if(btn){ btn.disabled=false; btn.textContent='Create key'; } }
+}
+async function apiKeyCopy(){
+  const f=document.getElementById('api-fresh-val'); if(!f) return;
+  try{ await navigator.clipboard.writeText(f.value); showToast('Key copied'); }
+  catch(_){ f.select(); document.execCommand('copy'); showToast('Key copied'); }
+}
+async function apiKeyRevoke(id){
+  const k=API_KEYS.find(x=>x.id===id); if(!k) return;
+  if(!confirm(`Revoke the key for ${k.name}? It stops working within the hour and can't be turned back on.`)) return;
+  try{ await fnInvoke('agent-api',{action:'revoke',id}); showToast(`Key for ${k.name} revoked`); await loadApiKeys(); }
+  catch(e){ showToast('Could not revoke: '+String(e.message||e),true); }
 }
 function keyEdit(i,on){
   const box=document.getElementById('key-edit-'+i); if(!box) return;
@@ -6366,7 +6428,7 @@ async function generatePackage(){
       const n=data.counts||{content_topics:(PK&&PK.topics?PK.topics.length:0)};
       const fixIds = Array.isArray(data.fix_ids) ? data.fix_ids : [];
       showToast(`Audit complete — ${n.competitors||0} competitors · ${n.opportunities||0} opportunities · ${n.findings||0} findings · ${fixIds.length} fixes · ${n.content_topics||0} content pieces`, false, true);
-      // Fixes are written automatically; content topics wait for approval (V5.78.1). Kick off the fix
+      // Fixes are written automatically; content topics wait for approval (V5.79.0). Kick off the fix
       // artifacts in parallel so the package opens fully drafted. Then build the
       // client progress report. Each step is non-blocking on the others' results.
       // Auto-fill any contracted content slots the audit couldn't fund from
@@ -6374,7 +6436,7 @@ async function generatePackage(){
       const autoAdded = await autoFillTopics();
       if(activeClient!==c) return;
       const tasks = [];
-      // V5.78.1: new topics wait for a person to approve them (Write content →
+      // V5.79.0: new topics wait for a person to approve them (Write content →
       // Topics to approve); nothing is written until then.
       if((n.content_topics||0)+autoAdded > 0) setTimeout(()=>showToast(`${(n.content_topics||0)+autoAdded} new topic${((n.content_topics||0)+autoAdded)===1?' is':'s are'} waiting for approval on Write content`, false, true), 2500);
       // v1.8.1+: run-audit dispatches fix-writing server-side; we just watch
@@ -8041,17 +8103,17 @@ async function init(){
 init();
 
 </script>
-<script src="assets/setup-coach.js?v=5.78.1"></script>
-<script src="assets/setup-flow.js?v=5.78.1"></script>
-<script src="assets/calendar.js?v=5.78.1"></script>
-<script src="assets/client-shell.js?v=5.78.1"></script>
-<script src="assets/content-studio.js?v=5.78.1"></script>
-<script src="assets/publish.js?v=5.78.1"></script>
-<script src="assets/dashboards.js?v=5.78.1"></script>
-<script src="assets/report-renew.js?v=5.78.1"></script>
-<script src="assets/topbar.js?v=5.78.1"></script>
-<script src="assets/shell.js?v=5.78.1"></script>
-<script src="assets/admin-pages.js?v=5.78.1"></script>
-<script src="assets/forms.js?v=5.78.1"></script>
+<script src="assets/setup-coach.js?v=5.79.0"></script>
+<script src="assets/setup-flow.js?v=5.79.0"></script>
+<script src="assets/calendar.js?v=5.79.0"></script>
+<script src="assets/client-shell.js?v=5.79.0"></script>
+<script src="assets/content-studio.js?v=5.79.0"></script>
+<script src="assets/publish.js?v=5.79.0"></script>
+<script src="assets/dashboards.js?v=5.79.0"></script>
+<script src="assets/report-renew.js?v=5.79.0"></script>
+<script src="assets/topbar.js?v=5.79.0"></script>
+<script src="assets/shell.js?v=5.79.0"></script>
+<script src="assets/admin-pages.js?v=5.79.0"></script>
+<script src="assets/forms.js?v=5.79.0"></script>
 </body>
 </html>

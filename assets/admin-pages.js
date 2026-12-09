@@ -17,7 +17,7 @@ const AP_TABS = [
   { k: 'people', label: 'People', icon: 'fa-users', ids: ['team-list', 'social-settings'], lead: 'Who can sign in, their role and team, which design and dashboard they see, and who posts to each partner\'s Business Profiles.' },
   { k: 'connections', label: 'Connections', icon: 'fa-plug', ids: ['gsc-oauth-settings', 'gbp-settings', 'trello-settings', 'ai-tracking-settings'], lead: 'The Google accounts, Trello board and AI tracking the platform works through. Each is connected once.' },
   { k: 'emails', label: 'Emails', icon: 'fa-envelope', ids: ['email-stats'], lead: 'The strategists\' weekly list and task reminders, with opens and clicks.' },
-  { k: 'keys', label: 'Keys', icon: 'fa-key', ids: ['keys-list'], lead: 'Every outside service the platform calls. Values are never shown; paste a new one when a key is rotated.' },
+  { k: 'keys', label: 'Keys', icon: 'fa-key', ids: ['keys-list', 'api-access'], lead: 'Every outside service the platform calls, and the keys outside agents use to get in. Values are never shown; paste a new one when a key is rotated.' },
 ];
 
 function apStyles() {
