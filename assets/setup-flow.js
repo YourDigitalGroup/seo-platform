@@ -897,8 +897,8 @@ const SF_COACH_CSS = `
   .card{background:#fff;border:1px solid #E3E6EA;border-radius:14px;padding:11px 13px;margin:0 0 10px}
   .card h2{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;margin:0 0 6px;display:flex;gap:7px;align-items:center}
   .card p,.card li{margin:4px 0;font-size:14px} .card ul{margin:0;padding-left:18px}
-  .say{background:#E8F1FA;border-color:#C9DDF1} .say h2{color:#2F6FA8} .say p{font-size:15px;font-weight:600;color:#1B3145}
-  .listen h2{color:#3E8E41} .probe h2{color:#629AD0} .avoid h2{color:#C0392B} .ifs h2{color:#B7791F} .why h2{color:#51708D}
+  .need{background:#E8F1FA;border-color:#C9DDF1} .need h2{color:#2F6FA8} .need li{font-size:14.5px;font-weight:600;color:#1B3145}
+  .help h2{color:#3E8E41} .help li{color:#3C4A5C} .good h2{color:#B7791F} .why h2{color:#51708D} .why p{color:#3C4A5C}
   .if b{display:block;font-size:13px} .if span{display:block;font-size:13.5px;color:#3C4A5C;margin-bottom:6px}
   .miss{background:#FFF7E6;border:1px solid #F4C26B;color:#8A5A00;border-radius:12px;padding:8px 12px;font-size:13px;margin:0 0 10px}
   .next{font-size:12.5px;color:#6B7280;margin:4px 2px}
@@ -990,7 +990,7 @@ function sfRenderCoach() {
   }
   const sec = SF_AM_STEPS[SF.step], scr = sec.screens[SF.sub], key = sfScreenKey(SF.step, SF.sub);
   const co = (typeof SF_COACH !== 'undefined' && SF_COACH[SF.step] && SF_COACH[SF.step].screens[SF.sub]) || {};
-  const list = (arr, cls, icon, title) => arr && arr.length ? `<div class="card ${cls}"><h2><i class="fa-solid ${icon}"></i> ${title}</h2>${cls === 'say' ? arr.map(x => `<p>${esc(x)}</p>`).join('') : `<ul>${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`}</div>` : '';
+  const list = (arr, cls, icon, title) => arr && arr.length ? `<div class="card ${cls}"><h2><i class="fa-solid ${icon}"></i> ${title}</h2><ul>${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
   const miss = sfScreenMissing(scr);
   // what comes next (so you can bridge to it naturally)
   let nx = null, nxKey = null;
@@ -1001,12 +1001,10 @@ function sfRenderCoach() {
       <div class="sec">${esc(sec.title)} · ${SF.sub + 1} of ${sec.screens.length}</div><h1>${esc(sfPlain(scr.q))}</h1>`;
   d.getElementById('cc-miss').innerHTML = miss.length ? `<div class="miss"><i class="fa-solid fa-circle-info"></i> Still needed: ${esc(miss.join(', '))}</div>` : '';
   d.getElementById('cc-c').innerHTML = `
-      ${list(co.say || (scr.ask ? [scr.ask] : []), 'say', 'fa-comment-dots', 'Say')}
-      ${list(co.listen, 'listen', 'fa-ear-listen', 'Listen for')}
-      ${list(co.probe, 'probe', 'fa-magnifying-glass', 'If the answer is vague')}
-      ${co.ifs && co.ifs.length ? `<div class="card ifs"><h2><i class="fa-solid fa-signs-post"></i> If…</h2>${co.ifs.map(x => `<div class="if"><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join('')}</div>` : ''}
-      ${list(co.avoid, 'avoid', 'fa-triangle-exclamation', 'Watch out')}
+      ${list(co.need, 'need', 'fa-list-check', 'What we need')}
       ${co.why ? `<div class="card why"><h2><i class="fa-solid fa-lightbulb"></i> Why it matters</h2><p>${esc(co.why)}</p></div>` : ''}
+      ${list(co.help, 'help', 'fa-comments', 'If it\'s hard to pin down')}
+      ${co.good && co.good.length ? `<div class="card good"><h2><i class="fa-solid fa-circle-info"></i> Good to know</h2>${co.good.map(x => Array.isArray(x) ? `<div class="if"><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>` : `<p>${esc(x)}</p>`).join('')}</div>` : ''}
       ${nx ? `<div class="next"><i class="fa-solid fa-arrow-turn-down"></i> Up next: ${esc(nx)}${nxKey && SF.notes[nxKey] ? ' <b class="nn"><i class="fa-solid fa-note-sticky"></i> you have a note there</b>' : ''}</div>` : ''}`;
   const cb = d.getElementById('cb'), cn = d.getElementById('cn');
   cb.disabled = first; cn.disabled = last;
