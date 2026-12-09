@@ -16,8 +16,9 @@
  *   - If the connector is already current and active, it does nothing.
  *   - Respects DISALLOW_FILE_MODS. Never deactivates or deletes anything.
  *
- * Include it from the host plugin's main file:
- *   require_once __DIR__ . '/includes/seop-connector-bootstrap.php';
+ * Shipped inside Fortified 44i (2.5.0+), so it runs on every WordPress site
+ * SiteVitals manages. The connector stays DORMANT (changes nothing on the
+ * site) unless the site belongs to an SEO Platform client (connector 1.18+).
  *
  * Status (for debugging): option "seop_boot_status" holds the last result.
  */
@@ -29,7 +30,12 @@ if (!defined('SEOP_BOOT_MANIFEST')) {
     define('SEOP_BOOT_MANIFEST', 'https://raw.githubusercontent.com/YourDigitalGroup/seo-platform/main/wp-plugin/connector-latest.json');
 }
 
-add_action('seop_boot_check', 'seop_boot_run');
+add_action('seop_boot_check', 'seop_boot_safe_run');
+// Fortified runs on every site: nothing in here may ever take a site down.
+function seop_boot_safe_run() {
+    try { return seop_boot_run(); }
+    catch (\Throwable $e) { return seop_boot_status('error: ' . substr($e->getMessage(), 0, 200)); }
+}
 add_action('init', function () {
     if (!wp_next_scheduled('seop_boot_check')) {
         wp_schedule_event(time() + 5 * MINUTE_IN_SECONDS, 'daily', 'seop_boot_check');
@@ -38,7 +44,7 @@ add_action('init', function () {
 add_action('admin_init', function () {
     if (wp_doing_ajax() || get_transient('seop_boot_throttle')) return;
     set_transient('seop_boot_throttle', 1, 12 * HOUR_IN_SECONDS);
-    seop_boot_run();
+    seop_boot_safe_run();
 });
 
 function seop_boot_status($msg) {

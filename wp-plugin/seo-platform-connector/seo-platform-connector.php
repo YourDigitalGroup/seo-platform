@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Your Digital Group SEO Connector
  * Description: Securely receives SEO metadata, JSON-LD schema, and content from your agency's SEO platform — one item at a time via REST, or everything at once via a deploy-package file (Settings → SEO Platform → Import package). SEO-focused — it never changes your theme, layout, menus or visual settings; its only visible additions are optional (footer business address, an About box under platform-written posts) and switchable under Settings → SEO Platform. Unapproved content arrives as drafts; approved content publishes on its schedule.
- * Version: 1.17.1
+ * Version: 1.18.0
  * Author: Your Digital Group
  * License: GPL-2.0+
  * Requires at least: 5.0
@@ -38,7 +38,7 @@ if (!defined('WP_HTTP_BLOCK_EXTERNAL')) define('WP_HTTP_BLOCK_EXTERNAL', false);
 
 define('SEOP_NS', 'seo-platform/v1');
 define('SEOP_KEY_OPT', 'seoplatform_api_key');
-define('SEOP_VERSION', '1.17.1');
+define('SEOP_VERSION', '1.18.0');
 // v1.2: built-in AI auto-fix (fills MISSING SEO titles/descriptions and image
 // alts site-wide using the Anthropic API; never overwrites existing values).
 define('SEOP_OPT_AI_KEY',    'seoplatform_anthropic_key');
@@ -92,13 +92,40 @@ register_activation_hook(__FILE__, function () {
     }
 });
 
+/* v1.18: DORMANT until this site belongs to an SEO Platform client. The
+ * connector now reaches every WordPress site we host (installed by the
+ * Fortified 44i plugin), most of which are not SEO clients. Until the site
+ * is engaged it changes nothing visitors see or receive: no schema, headers,
+ * footer link, about-page sentence, llms.txt, script delay, gzip, WebP or
+ * share images. It only registers itself, keeps itself current and prints
+ * Google's verification tag the platform asks for. It becomes engaged, for
+ * good, the first time the platform proves it owns the site: a successful
+ * registration (the domain matched a client), an authenticated platform call,
+ * or a deploy-package import. Sites that already had content, business facts
+ * or an import from the platform count as engaged straight away. */
+define('SEOP_OPT_ENGAGED', 'seoplatform_engaged');
+function seop_engaged() {
+    static $on = null;
+    if ($on !== null) return $on;
+    if (defined('SEOP_FORCE_ACTIVE') && SEOP_FORCE_ACTIVE) return $on = true;
+    if (get_option(SEOP_OPT_ENGAGED)) return $on = true;
+    $biz = get_option('seoplatform_business');
+    $on = (bool) get_option('seoplatform_registered') || (bool) get_option('seoplatform_last_import')
+        || (is_array($biz) && !empty($biz['name']));
+    if ($on) update_option(SEOP_OPT_ENGAGED, 1, true);
+    return $on;
+}
+function seop_engage() { if (!get_option(SEOP_OPT_ENGAGED)) update_option(SEOP_OPT_ENGAGED, 1, true); }
+
 /* Auth: constant-time Bearer-token check against this site's key. */
 function seop_authed($request) {
     $key = get_option(SEOP_KEY_OPT);
     if (!$key) return false;
     $hdr = $request->get_header('authorization');
     if (!$hdr || stripos($hdr, 'Bearer ') !== 0) return false;
-    return hash_equals($key, trim(substr($hdr, 7)));
+    $ok = hash_equals($key, trim(substr($hdr, 7)));
+    if ($ok) seop_engage();   // the platform holds this site's key: it is a client site
+    return $ok;
 }
 
 /* Detect the active SEO plugin so we write to the correct meta keys. */
@@ -189,6 +216,7 @@ function seop_register_with_platform() {
     if ($code === 200 && !empty($body['ok'])) {
         update_option(SEOP_OPT_REGISTERED, seop_register_fingerprint(), false);
         delete_option(SEOP_OPT_REGISTER_ERR);
+        seop_engage();
         return true;
     }
     $err = is_array($body) && !empty($body['error']) ? (string) $body['error'] : 'HTTP ' . $code;
@@ -537,6 +565,7 @@ function seop_schema($request) {
 
 /* ── Head output: schema (legacy single + list + site-wide) and OG tags ── */
 add_action('wp_head', function () {
+    if (!seop_engaged()) return;
     if (is_front_page()) {
         foreach ((array) get_option(SEOP_OPT_SITE_SCHEMA, []) as $blob) {
             $safe = seop_jsonld_safe($blob);
@@ -727,7 +756,7 @@ function seop_stored_faq($pid) {
  * engines skip FAQPage markup whose questions visitors can't see. Print the
  * questions the page doesn't already show, word-for-word from the schema. */
 add_filter('the_content', function ($content) {
-    if (!is_singular() || !in_the_loop() || !is_main_query()) return $content;
+    if (!seop_engaged() || !is_singular() || !in_the_loop() || !is_main_query()) return $content;
     $qa = seop_stored_faq(get_queried_object_id());
     if (!$qa) return $content;
     $plain = seop_norm($content);
@@ -777,7 +806,7 @@ function seop_breadcrumb_node($pid) {
 }
 
 add_action('wp_head', function () {
-    if (is_admin() || is_feed() || is_404() || is_search()) return;
+    if (!seop_engaged() || is_admin() || is_feed() || is_404() || is_search()) return;
     $b = seop_business(); $have = seop_head_types();
     $home = home_url('/'); $orgId = $home . '#org'; $siteId = $home . '#website';
     $graph = [];
@@ -914,7 +943,7 @@ add_action('wp_head', function () {
  * paragraphs whose visible text is only quotes/backticks. Skips pages that
  * legitimately use code blocks; touches nothing else. */
 add_filter('the_content', function ($c) {
-    if (strpos($c, '`') === false) return $c;
+    if (!seop_engaged() || strpos($c, '`') === false) return $c;
     if (strpos($c, '<code') !== false || strpos($c, '<pre') !== false) return $c;
     return preg_replace_callback('/<p\b[^>]*>([\s\S]*?)<\/p>\s*/i', function ($m) {
         $txt = trim(html_entity_decode(wp_strip_all_tags($m[1]), ENT_QUOTES | ENT_HTML5));
@@ -943,7 +972,7 @@ function seop_trust_sentence() {
  * filter appends the trust sentence to the RENDERED about page when the
  * rendered output still lacks the language. Idempotent by construction. */
 add_filter('the_content', function ($content) {
-    if (!is_page() || !in_the_loop() || !is_main_query()) return $content;
+    if (!seop_engaged() || !is_page() || !in_the_loop() || !is_main_query()) return $content;
     $slug = get_post_field('post_name', get_queried_object_id());
     if (!in_array($slug, ['about', 'about-us', 'our-team', 'our-story', 'team', 'meet-the-team'], true)) return $content;
     if (preg_match('/certified|licensed|award|years of experience|accredited|board[- ]certified/', strtolower(wp_strip_all_tags($content)))) return $content;
@@ -955,6 +984,7 @@ add_filter('the_content', function ($content) {
  * not just existing. If no nav menu links it, print one discreet footer link.
  * (The one deliberate, minimal visual addition this plugin makes.) */
 add_action('wp_footer', function () {
+    if (!seop_engaged()) return;
     $pid = (int) get_option('wp_page_for_privacy_policy');
     if (!$pid || get_post_status($pid) !== 'publish') return;
     foreach (wp_get_nav_menus() as $menu) {
@@ -975,6 +1005,7 @@ add_filter('robots_txt', function ($output) {
 
 // /llms.txt + 301 redirects
 add_action('template_redirect', function () {
+    if (!seop_engaged()) return;
     $uri = isset($_SERVER['REQUEST_URI']) ? wp_parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) : '';
     if ($uri === '/llms-full.txt') {
         $body = seop_llms_full();
@@ -1019,6 +1050,7 @@ function seop_default_headers() {
     return $h;
 }
 add_action('send_headers', function () {
+    if (!seop_engaged()) return;
     $headers = array_merge(seop_default_headers(), (array) get_option(SEOP_OPT_HEADERS, []));
     foreach ($headers as $name => $value) {
         if (preg_match('/^[A-Za-z0-9-]+$/', $name) && seop_header_allowed($name) && is_string($value) && !headers_sent()) {
@@ -1051,6 +1083,7 @@ function seop_apply_package($pkg) {
     if (!is_array($pkg) || !in_array($pkg['format'] ?? '', ['ydg-deploy-package', '44i-deploy-package'], true)) {
         return new WP_Error('seop_format', 'not a deploy-package file from the SEO platform', ['status' => 400]);
     }
+    seop_engage();
     $r = ['applied' => [], 'skipped' => [], 'manual' => []];
     $ok = function ($what) use (&$r) { $r['applied'][] = $what; };
     $skip = function ($what, $why) use (&$r) { $r['skipped'][] = $what . ' — ' . $why; };
@@ -1583,6 +1616,7 @@ function seop_ping_published($post) {
  * ════════════════════════════════════════════════════════════════════════════ */
 define('SEOP_OPT_FEATURES', 'seoplatform_features');
 function seop_feature($k) {
+    if ($k !== 'brand_color' && !seop_engaged()) return 0;   // v1.18: dormant
     $defaults = ['delay_scripts' => 1, 'gzip' => 1, 'webp' => 1, 'og_images' => 1, 'footer_nap' => 1, 'eeat_box' => 1, 'brand_color' => '#1F2A44'];
     $f = get_option(SEOP_OPT_FEATURES);
     $f = is_array($f) ? array_merge($defaults, $f) : $defaults;
@@ -1874,6 +1908,7 @@ function seop_settings_page() {
     $regOk = get_option(SEOP_OPT_REGISTERED) === seop_register_fingerprint();
     $regErr = (string) get_option(SEOP_OPT_REGISTER_ERR);
     echo '<tr><th>Platform registration</th><td>' . ($regOk ? '<code>connected</code>' : '<em>pending</em>' . ($regErr !== '' ? ' — last attempt: ' . esc_html($regErr) : ' — runs automatically within a few minutes')) . '</td></tr>';
+    echo '<tr><th>Status</th><td>' . (seop_engaged() ? '<code>active</code> — this site is an SEO Platform client' : '<em>dormant</em> — not linked to an SEO Platform client, so the connector changes nothing on this site. It switches on by itself once the platform connects.') . '</td></tr>';
     echo '<tr><th>Active SEO plugin</th><td><code>' . esc_html(seop_seo_plugin()) . '</code></td></tr>';
     echo '<tr><th>Connector version</th><td><code>' . esc_html(SEOP_VERSION) . '</code></td></tr>';
     $biz = seop_business();
