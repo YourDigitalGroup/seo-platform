@@ -1060,7 +1060,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in →</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.53.0</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.54.0</div>
   </div>
   </div>
 </div>
@@ -1148,7 +1148,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.53.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.54.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1196,7 +1196,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.53.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.54.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1216,10 +1216,13 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <span class="pkg-statbig" id="pk-statbig"><i></i><span>—</span></span>
         <button class="deploy-btn file" id="pk-dlcamp" onclick="downloadCampaignDoc()" title="Download the full campaign as one document — plan deliverables, directive, every fix and every piece of content"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg> Campaign doc</button>
         <button class="deploy-btn file" id="pk-dlfile" onclick="downloadDeployPackage()" title="Download the one-file deploy package for the WordPress connector or Fourge CMS"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg> Deploy file (.json)</button>
+        <button class="deploy-btn file" id="pk-schedule" onclick="schedulePostsOnSite()" title="Send the approved content (each piece scheduled on its campaign date) and the SEO fixes straight to the client's WordPress through the SEO connector. No WordPress login."><i class="fa-solid fa-paper-plane"></i> Schedule posts</button>
         <button class="deploy-btn" id="pk-deploy" onclick="deployPackage()">Deploy package →</button>
       </div>
     </div>
 
+    <!-- V5.54.0: account setup progress (intake → handoff → guided setup) -->
+    <div id="setup-banner"></div>
     <!-- ── 5-step workflow: each tab is one job with instructions on top ── -->
     <div class="ptabs" id="ptabs">
       <button class="pt on" data-pt="1" onclick="showPTab(1)">① Setup<span class="ptb" id="ptb-1"></span></button>
@@ -1360,7 +1363,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.53.0 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.54.0 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1378,7 +1381,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.53.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.54.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1447,7 +1450,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.53.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.54.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1709,7 +1712,7 @@ const userById = id => USERS.find(u=>u.id===id);
 // Who gets the hand-off by default: the client's own strategist when they
 // have one, then the partner group's strategist, otherwise the agency's default specialist (Sarah — the account
 // whose Trello column is mapped), otherwise the first strategist.
-const DEFAULT_SPECIALIST_EMAIL='sarahb@44interactive.com';
+const DEFAULT_SPECIALIST_EMAIL='levismith@44interactive.com';
 function defaultSpecialist(c){
   return (c&&STRATEGISTS.find(s=>s.id===c.strategist_id))
     || (c&&groupDefaultStrategist(c.grpId||(activeGroup&&activeGroup.id)))
@@ -1796,6 +1799,7 @@ function mapClient(r){
     contract_length_months: r.contract_length_months || 6,
     contract_is_evergreen: !!r.contract_is_evergreen,
     contract_end_on: r.contract_end_on || null, contract_end_date: r.contract_end_date || null,
+    setup:(r.setup&&typeof r.setup==='object')?r.setup:{},
     report_this_cycle:false, pkg_status:pk,
     created_at: r.created_at ? new Date(r.created_at).getTime() : Date.now() };
 }
@@ -3368,6 +3372,8 @@ async function saveClient(){
   if(ins&&ins.id&&groupClients.find(x=>x.id===ins.id)){
     await openClient(ins.id);
     generatePackage().catch(e=>{ console.error('auto-generate',e); showToast('Auto-generate failed — click Generate package on the Setup tab',true); });
+    // V5.54.0: straight into the client-call intake (the build reads the site meanwhile and prefills what it finds)
+    if((me.role==='am'||me.role==='admin')&&typeof openIntakeWizard==='function') setTimeout(()=>{ if(activeClient&&activeClient.id===ins.id) openIntakeWizard(0); },400);
   }
 }
 // Save from the Edit-campaign modal: update the client row, then re-plan the
@@ -3534,6 +3540,7 @@ function renderPackage(){
   document.getElementById('tiertag').textContent=planLabel(c.tier)+' plan';
 
   renderCampaignControls(); renderClientNotes(); renderKickoffSubmit(); renderAddonRow();
+  if(typeof sfRenderBanner==='function') try{ sfRenderBanner(); }catch(e){ console.warn('setup banner',e); }
   renderAccessPanel(); renderDataSources(); renderClientReputation(); renderBizFacts(); renderTradeArea(); renderScorecard(); renderInsights(); renderAuditHistory(); renderDirective(); renderChecklist(); renderOpportunities(); renderRoadmap(); renderReportBar(); renderMetrics(); renderBars();
   renderCompetitors(); renderCompPages(); renderGaps(); renderQueue();
   renderFixes(); renderDeliverables(); renderEngines(); renderReportWL();
@@ -4959,6 +4966,9 @@ async function openDeep(){
     clean();
     const tab={setup:1,access:1,reputation:1,audit:2,plan:3,content:3,fixes:4,report:5}[d.go]||1;
     showPTab(tab);
+    // V5.54.0: the handoff email opens the guided setup; a question opens the intake
+    if(d.go==='guide'&&typeof openGuide==='function'){ setTimeout(()=>openGuide(),300); return; }
+    if(d.go==='intake'&&typeof openIntakeWizard==='function'){ setTimeout(()=>openIntakeWizard(),300); return; }
     if(d.topic){
       const i=(PK.topics||[]).findIndex(t=>t._id===d.topic);
       if(i<0){ showToast('That piece is no longer in the plan',true); return; }
@@ -7935,5 +7945,6 @@ async function init(){
 init();
 
 </script>
+<script src="assets/setup-flow.js?v=5.54.0"></script>
 </body>
 </html>

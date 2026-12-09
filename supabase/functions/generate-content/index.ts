@@ -143,6 +143,29 @@ function keepPhotos(before: string, after: string): string {
   return out.replace(/\n{3,}/g, "\n\n").trim();
 }
 
+
+// The account manager's client-call intake (console setup wizard, V5.54):
+// voice, what to always mention, what never to say, who the content is for.
+// Facts here were given by the client, so they may be stated; the avoid list
+// is a hard rule.
+const VOICES: Record<string, string> = {
+  friendly: "friendly and local: warm, neighborly, plain words",
+  expert: "expert and technical: confident and precise, explains the why",
+  premium: "premium and polished: refined, calm, quality over price, few exclamation points",
+  plain: "plain and no-nonsense: short sentences, straight answers, no fluff",
+};
+function clientBrief(iv: Record<string, unknown>): string {
+  const g = (k: string) => String(iv[k] ?? "").trim().slice(0, 600);
+  const lines: string[] = [];
+  if (VOICES[g("voice")]) lines.push(`Voice: ${VOICES[g("voice")]}.`);
+  if (g("ideal_customer")) lines.push(`Written for: ${g("ideal_customer")}.`);
+  if (g("priority_services")) lines.push(`Services the business most wants to grow: ${g("priority_services")}.`);
+  if (g("must_mention")) lines.push(`Work these in where they fit naturally (client-confirmed facts): ${g("must_mention")}.`);
+  if (g("avoid")) lines.push(`NEVER say, imply or promise any of the following (client instruction, hard rule): ${g("avoid")}.`);
+  if (g("seasonality")) lines.push(`Seasonality to keep in mind: ${g("seasonality")}.`);
+  return lines.length ? `\n\nCLIENT BRIEF (from the client call):\n- ${lines.join("\n- ")}` : "";
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
@@ -168,7 +191,7 @@ Deno.serve(async (req) => {
     // 1. Load the topic + business context (package -> client)
     const { data: topic, error: tErr } = await supa
       .from("content_topics")
-      .select("id, package_id, title, target_keyword, kind, model, location, packages(client_id, clients(name, url, market))")
+      .select("id, package_id, title, target_keyword, kind, model, location, packages(client_id, clients(name, url, market, intake))")
       .eq("id", topic_id).single();
     if (tErr || !topic) return json({ error: "topic not found", detail: tErr?.message }, 404);
 
@@ -185,6 +208,7 @@ Deno.serve(async (req) => {
 
     // 2. Build the prompt (rewrite-aware)
     let prompt = buildPrompt(topic.kind, topic.title, keyword, biz, market, (topic as any).location || null);
+    prompt += clientBrief(client.intake || {});
     const { data: existing } = await supa
       .from("content_drafts").select("id, revision, body")
       .eq("topic_id", topic_id).order("revision", { ascending: false }).limit(1).maybeSingle();

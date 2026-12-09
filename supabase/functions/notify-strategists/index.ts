@@ -263,7 +263,7 @@ async function buildDigests(now: number, mode: "weekly" | "hourly") {
       // Connected WordPress site: what goes live by itself this week (they'll
       // get a "check it" email when it does) ...
       const auto = topics.filter((t) => t.kind !== "gbp_post" && t.status === "approved" && !liveSet.has(t.id) && cs[t.id] !== undefined && cs[t.id] >= now - 2 * DAY && cs[t.id] <= now + 7 * DAY);
-      if (auto.length) items.push({ key: `auto:${c.id}:${chicagoDay(now)}`, client_id: c.id, client: cname, kind: "auto", title: `${auto.length} piece${auto.length === 1 ? "" : "s"} going live on the site by itself`, sort: now + 7.5 * DAY,
+      if (auto.length) items.push({ key: `auto:${c.id}:${chicagoDay(now)}`, client_id: c.id, client: cname, kind: "auto", title: `${auto.length} piece${auto.length === 1 ? "" : "s"} ${auto.length === 1 ? "going live on the site by itself" : "going live on the site by themselves"}`, sort: now + 7.5 * DAY,
         link: deep(c.id, "plan"), cta: "Open the plan",
         html: "" });
       // ... and anything that should be live by now and isn't
