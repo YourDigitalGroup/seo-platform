@@ -169,6 +169,9 @@ function pbStyles() {
   .pb-where{display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-size:13px;line-height:1.5;color:var(--s-ink);background:var(--s-tint-blue,var(--s-sunk));border-radius:10px;padding:8px 10px}
   .pb-where>i{color:var(--s-blue-text);margin-top:3px} .pb-where a{white-space:nowrap;font-weight:700;color:var(--s-blue-text);text-decoration:none} .pb-where a i{font-size:10px}
   .pb-sheet.rich{font-family:inherit;font-size:13px;white-space:normal;max-height:180px} .pb-sheet.rich h1,.pb-sheet.rich h2,.pb-sheet.rich h3{font-size:14px;margin:8px 0 4px} .pb-sheet.rich p{margin:0 0 6px} .pb-sheet.rich table{border-collapse:collapse;font-size:12px;width:100%} .pb-sheet.rich td,.pb-sheet.rich th{border:1px solid var(--s-border);padding:3px 6px;text-align:left;vertical-align:top}
+  .pb-tlp{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 10px;padding:10px 14px;border-radius:14px;background:var(--s-card);border:1px solid var(--s-border);font-size:13.5px;color:var(--s-ink)}
+  .pb-seg{display:inline-flex;border:1px solid var(--s-border);border-radius:999px;padding:3px;background:var(--s-sunk)} .pb-seg button{border:0;background:none;border-radius:999px;padding:6px 14px;font:inherit;font-size:12.5px;font-weight:700;color:var(--s-mut);cursor:pointer} .pb-seg button.on{background:var(--s-card);color:var(--s-head);box-shadow:0 1px 3px rgba(11,15,20,.12)}
+  .pb-later-bar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:4px 0 10px;padding:10px 14px;border-radius:14px;background:var(--s-tint-blue);font-size:13.5px;color:var(--s-ink)}
   .pb-sheet{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--s-sunk);border-radius:10px;padding:8px 10px;margin-top:6px;white-space:pre-wrap;max-height:120px;overflow:auto;color:var(--s-ink)}
   .pb-prev{border:1.5px solid #629AD0;border-radius:18px;padding:12px 16px;margin:10px 0;background:var(--s-tint-blue)} .pb-prev ul{margin:6px 0 10px;padding-left:18px;max-height:260px;overflow:auto;font-size:12.5px} .pb-prev li{margin:4px 0}
   .pb-done{text-align:center;padding:26px;border-radius:22px;background:linear-gradient(135deg,rgba(162,210,156,.25),rgba(98,154,208,.15));border:1px solid var(--s-border);margin:0 0 18px}
@@ -237,6 +240,14 @@ function pbPaint() {
   const posts = (PK.topics || []).map((t, i) => ({ t, i })).filter(o => o.t.kind === 'gbp_post' && o.t.status === 'approved' && (monthOf(o.t) === nowM || !deliveredAt(o.t) && monthOf(o.t) <= nowM))
     .map(o => { const dl = deliveredAt(o.t), s = gSched[o.t._id || o.t.title]; return Object.assign(o, { dl, at: dl && dl !== '1' ? Date.parse(dl) : s ? s.when.getTime() : null }); })
     .sort((a, b) => (a.at || 9e15) - (b.at || 9e15));
+  const hasTlp = (PK.topics || []).some(t => t.kind === 'landing' && t.status !== 'retired');
+  const tlpMode = (c.setup || {}).tlp_mode === 'drip' ? 'drip' : 'all';
+  posts.forEach(o => { o.sch = typeof gbpSchedOf === 'function' ? gbpSchedOf(o.t) : ''; });
+  // approved posts for later months: schedule them in Google ahead of time
+  const later = (PK.topics || []).map((t, i) => ({ t, i })).filter(o => o.t.kind === 'gbp_post' && o.t.status === 'approved' && monthOf(o.t) > nowM)
+    .map(o => { const dl = deliveredAt(o.t), s = gSched[o.t._id || o.t.title], sch = typeof gbpSchedOf === 'function' ? gbpSchedOf(o.t) : ''; return Object.assign(o, { dl, sch, at: sch ? Date.parse(sch) : s ? s.when.getTime() : null }); })
+    .sort((a, b) => (a.at || 9e15) - (b.at || 9e15));
+  const laterOpen = later.filter(o => !o.dl);
   const fixes = (PK.fixes || []).map(f => ({ f, st: pbFixState(f, mode, x) })).filter(o => o.st);
   const unwritten = fixes.filter(o => o.st.k === 'unwritten');
   const ready = fixes.filter(o => o.st.k === 'ready');
@@ -270,8 +281,11 @@ function pbPaint() {
     const ty = (typeof CAL_TYPES !== 'undefined' && CAL_TYPES[t.kind]) || ['Content'];
     return `<div class="pb-row"><div><div class="t">${esc(t.title)}</div><div class="m"><span class="pb-chip">${esc(ty[0])}</span><span class="pb-chip ${st.cls}">${st.k === 'live' ? '<i class="fa-regular fa-circle-check"></i> ' : ''}${esc(st.label)}</span>${st.k === 'live' && st.at ? `<span>since ${esc(pbShort(Date.parse(st.at)))}</span>` : st.at && st.k !== 'scheduled' ? `<span>due ${esc(pbDay(Date.parse(st.at)))}</span>` : ''}${st.sub ? `<span>${esc(st.sub)}</span>` : ''}</div></div><div class="acts">${acts}</div></div>${open && st.k === 'handoff' ? pbHandoff(o, plat) : ''}`; };
   const pRow = o => { const t = o.t, late = !o.dl && o.at && o.at < Date.now() - 864e5;
+    if (o.sch) return `<div class="pb-row"><div><div class="t">${esc(t.title)}</div><div class="m"><span class="pb-chip ok"><i class="fa-regular fa-calendar-check"></i> Scheduled on GBP for ${esc(pbDay(Date.parse(o.sch)))}</span><span>counts as done that day</span></div></div>
+      <div class="acts"><button class="pb-btn ghost" onclick="pbCopyTopic(${o.i},'text')"><i class="fa-regular fa-copy"></i> Copy text</button><button class="pb-btn ghost" onclick="markScheduled(${o.i},true).then(()=>pbPaint())">Undo</button></div></div>`;
+    const canSched = !o.dl && o.at && o.at > Date.now() + 864e5 && typeof markScheduled === 'function';
     return `<div class="pb-row"><div><div class="t">${esc(t.title)}</div><div class="m">${o.dl ? `<span class="pb-chip ok"><i class="fa-solid fa-check"></i> Posted${o.dl !== '1' ? ' ' + esc(pbShort(Date.parse(o.dl))) : ''}</span>` : late ? `<span class="pb-chip red">Overdue since ${esc(pbShort(o.at))}</span>` : `<span class="pb-chip blue">Due ${o.at ? esc(pbDay(o.at)) : 'this month'}</span>`}</div></div>
-      <div class="acts"><button class="pb-btn ghost" onclick="pbCopyTopic(${o.i},'text')"><i class="fa-regular fa-copy"></i> Copy text</button><button class="pb-btn ${o.dl ? 'ghost' : ''}" onclick="markPosted(${o.i}${o.dl ? ',true' : ''})">${o.dl ? 'Undo posted' : 'Mark posted'}</button></div></div>`; };
+      <div class="acts"><button class="pb-btn ghost" onclick="pbCopyTopic(${o.i},'text')"><i class="fa-regular fa-copy"></i> Copy text</button>${canSched ? `<button class="pb-btn ghost" onclick="markScheduled(${o.i}).then(()=>pbPaint())" title="You scheduled it inside Google Business Profile. It counts as done on its date."><i class="fa-regular fa-calendar-check"></i> Mark scheduled</button>` : ''}<button class="pb-btn ${o.dl ? 'ghost' : ''}" onclick="markPosted(${o.i}${o.dl ? ',true' : ''})">${o.dl ? 'Undo posted' : 'Mark posted'}</button></div></div>`; };
   const fRow = o => { const f = o.f, st = o.st, busy = PB.applying[f.id];
     const diff = (f.kind === 'title_tag' || f.kind === 'meta_description') && f.after ? `<div class="pb-diff">${f.before ? `<s>${esc(f.before)}</s> → ` : ''}<ins>${esc(f.after)}</ins></div>` : '';
     const txt = pbFixText(f), rich = /^(page_copy|internal_link|gbp_post)$/.test(f.kind) && typeof md2html === 'function';
@@ -293,8 +307,13 @@ function pbPaint() {
     ${PB.preview ? pbPreviewHtml(ready) : ''}
     ${allDone ? `<div class="pb-done"><i class="fa-solid fa-circle-check"></i><b>That's it. Everything for Month ${nowM} is live.</b><span style="color:var(--s-mut);font-size:13.5px">Next: check the report.</span></div>` : ''}
     ${nothing ? `<div class="pb-done" style="background:var(--s-card)"><b style="margin-top:0">Nothing to publish yet.</b><span style="color:var(--s-mut);font-size:13.5px">Approve drafts in Write content first.</span><div style="margin-top:12px"><button class="pb-btn" onclick="showPTab(3)">Go to Write content</button></div></div>` : ''}
-    ${content.length ? `<section class="pb-sec"><h3><strong>Content</strong><small>${content.length} approved piece${content.length > 1 ? 's' : ''}</small></h3><div class="pb-card">${content.map(cRow).join('')}</div></section>` : ''}
-    ${posts.length ? `<section class="pb-sec"><h3><strong>Business Profile</strong> posts<small>${duePosts.length} to post · ${posts.length - duePosts.length} posted</small></h3><div class="pb-card">${posts.map(pRow).join('')}</div></section>` : ''}
+    ${content.length || hasTlp ? `<section class="pb-sec"><h3><strong>Content</strong><small>${content.length} approved piece${content.length === 1 ? '' : 's'}</small></h3>
+      ${hasTlp ? `<div class="pb-tlp"><span><b>Landing pages</b> ${tlpMode === 'drip' ? 'go live one by one across their months.' : 'go live together as soon as they reach the site.'}</span><span class="pb-seg"><button class="${tlpMode !== 'drip' ? 'on' : ''}" onclick="pbSetTlp('all')">All at once</button><button class="${tlpMode === 'drip' ? 'on' : ''}" onclick="pbSetTlp('drip')">Drip</button></span></div>` : ''}${content.length ? `<div class="pb-card">${content.map(cRow).join('')}</div>` : ''}</section>` : ''}
+    ${posts.length || later.length ? `<section class="pb-sec"><h3><strong>Business Profile</strong> posts<small>${duePosts.length} to post · ${posts.length - duePosts.length} done</small></h3>
+      ${posts.length ? `<div class="pb-card">${posts.map(pRow).join('')}</div>` : ''}
+      ${later.length ? `<details class="pb-more" id="pb-later"${PB.open.__later ? ' open' : ''} ontoggle="PB.open.__later=this.open"><summary>Upcoming months: ${later.length} approved post${later.length > 1 ? 's' : ''}${laterOpen.length ? `, ${laterOpen.length} not scheduled in Google yet` : ', all scheduled'}</summary>
+        ${laterOpen.length ? `<div class="pb-later-bar"><span>Scheduled these inside Google Business Profile already? Mark them so each one counts as done on its own date.</span><button class="pb-btn" onclick="pbScheduleAll()"><i class="fa-regular fa-calendar-check"></i> Mark all ${laterOpen.length} scheduled</button></div>` : ''}
+        <div class="pb-card">${later.map(pRow).join('')}</div></details>` : ''}</section>` : ''}
     ${fixes.length ? `<section class="pb-sec"><h3><strong>Fixes</strong> and schema<small>${appliedF.length} of ${fixes.length} applied</small></h3>
       ${unwritten.length ? `<div class="pb-how none" style="margin-bottom:10px"><div class="ic"><i class="fa-solid fa-pen"></i></div><div class="tx"><b>${unwritten.length} fix${unwritten.length > 1 ? 'es are' : ' is'} not written yet.</b> They're written for this site before they can go out.</div><button class="pb-btn" onclick="approveAllFixes()">Write ${unwritten.length > 1 ? 'them' : 'it'}</button></div>` : ''}
       ${fixList.length ? `<div class="pb-card">${group(fixList, showAll ? 999 : 12).map(fRow).join('')}${fixList.length > 12 ? `<div class="pb-row"><div class="m">${showAll ? '' : `${fixList.length - 12} more`}</div><div class="acts"><button class="pb-btn ghost" onclick="PB.open.__fixes=!PB.open.__fixes;pbPaint()">${showAll ? 'Show fewer' : 'Show all'}</button></div></div>` : ''}</div>` : ''}</section>` : ''}`;
@@ -341,6 +360,24 @@ function pbCopyTopic(i, what) {
   const p = pbParts(t);
   if (what === 'body') return pbClip(p.html, p.md);
   return pbClip(null, { title: p.title, seo_title: p.seoTitle, seo_desc: p.seoDesc, slug: p.slug }[what] || '');
+}
+async function pbSetTlp(mode) {
+  const c = activeClient; if (!c) return;
+  const su = Object.assign({}, c.setup || {}, { tlp_mode: mode === 'drip' ? 'drip' : 'all' });
+  const { error } = await sb.from('clients').update({ setup: su }).eq('id', c.id);
+  if (error) { showToast('Not saved: ' + error.message, true); return; }
+  c.setup = su; pbPaint();
+  const live = typeof ctWpOn === 'function' && ctWpOn(c) && c.wp_api_key && (!c.status || c.status === 'active');
+  showToast(mode === 'drip' ? 'Landing pages will go live one by one across their months.' + (live ? ' Updating the site…' : '') : 'Landing pages will go live together.' + (live ? ' Updating the site…' : ''), false, true);
+  if (live && typeof ctQueuePush === 'function') ctQueuePush();
+}
+async function pbScheduleAll() {
+  const ids = (PK.topics || []).map((t, i) => ({ t, i })).filter(o => o.t.kind === 'gbp_post' && o.t.status === 'approved' && !deliveredAt(o.t) && typeof gbpPostDate === 'function' && gbpPostDate(o.t) > Date.now() + 864e5);
+  if (!ids.length) return;
+  if (!confirm(`Mark ${ids.length} Business Profile post${ids.length > 1 ? 's' : ''} as scheduled in Google? Each one counts as done on its own date.`)) return;
+  let ok = 0; for (const o of ids) { if (await markScheduled(o.i, false, true)) ok++; }
+  if (typeof renderQueue === 'function') renderQueue();
+  pbPaint(); showToast(`Marked ${ok} post${ok === 1 ? '' : 's'} as scheduled.`, false, true);
 }
 function pbCopyFix(id) { const f = (PK.fixes || []).find(x => x.id === id); if (!f) return; const t = pbFixText(f); if (/^(page_copy|internal_link)$/.test(f.kind) && typeof md2html === 'function') pbClip(md2html(t), typeof mdToPlain === 'function' ? mdToPlain(t) : t); else if (f.kind === 'gbp_post' && typeof mdToPlain === 'function') pbClip(null, mdToPlain(t)); else pbClip(null, t); }
 function pbCopyPack() {

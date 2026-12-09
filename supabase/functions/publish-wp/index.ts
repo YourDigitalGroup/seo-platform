@@ -70,6 +70,40 @@ const SCHEMA_KINDS = new Set(["faq_schema", "local_business_schema", "org_schema
 // content kinds that map to a WordPress page vs a blog post
 const PAGE_KINDS = new Set(["landing", "service", "pillar"]);
 
+// ── Why won't a WordPress site connect? ─────────────────────────────────────
+// Looks at the site without a key: does it answer, does it redirect, is it
+// WordPress, is the REST API open, is our connector there. keyStatus is what
+// the site said to this client's key (401/403 = key rejected), if we have one.
+async function wpProbe(host: string, keyStatus: number | null): Promise<{ code: string; reason: string; fix: string }> {
+  const UA = { "User-Agent": "Mozilla/5.0 (compatible; 44i-seo-platform/1.0)" };
+  const get = async (u: string) => {
+    const r = await fetch(u, { headers: UA, redirect: "manual", signal: AbortSignal.timeout(12000) });
+    const t = await r.text().catch(() => ""); let j: any = null; try { j = JSON.parse(t); } catch { /* html */ }
+    return { status: r.status, loc: r.headers.get("location") || "", j, t };
+  };
+  let home;
+  try { home = await get(`https://${host}/`); }
+  catch (e) { return { code: "unreachable", reason: `${host} didn't answer (${String(e).slice(0, 80)}).`, fix: "Check that the site is up and the client URL is right. If the site is up, its host or firewall may be blocking our server." }; }
+  if (home.status >= 300 && home.status < 400 && home.loc) {
+    let to = home.loc; try { to = new URL(home.loc, `https://${host}/`).host; } catch { /* keep */ }
+    if (to && to.replace(/^www\./, "") !== host.replace(/^www\./, "") || to !== host) {
+      return { code: "redirect", reason: `${host} redirects to ${to}.`, fix: `Change the client URL to ${to} (Setup > Basics), then check again.` };
+    }
+  }
+  const looksWp = /wp-content|wp-includes|wp-json/i.test(home.t || "");
+  let api: any = null;
+  for (const u of [`https://${host}/wp-json/`, `https://${host}/?rest_route=/`]) {
+    try { const r = await get(u); if (r.j && (r.j.namespaces || r.j.routes)) { api = r; break; } if (r.status === 401 || r.status === 403) { api = r; break; } } catch { /* try next */ }
+  }
+  if (!api && !looksWp) return { code: "not_wordpress", reason: `${host} doesn't look like a WordPress site.`, fix: "If it's built on something else, set the platform on this card (Change platform). Fourge sites connect with their SEO package key." };
+  if (!api) return { code: "rest_off", reason: `${host} is WordPress, but its REST API isn't answering.`, fix: "A security plugin (Wordfence, iThemes, Disable REST API) or the host is blocking /wp-json. Allow the seo-platform/v1 routes, or ask the host to." };
+  if (api.status === 401 || api.status === 403) return { code: "rest_blocked", reason: `${host}'s REST API refuses outside requests (HTTP ${api.status}).`, fix: "A security plugin is blocking /wp-json for visitors. Allow the seo-platform/v1 routes in it." };
+  const ns: string[] = Array.isArray(api.j?.namespaces) ? api.j.namespaces : [];
+  if (!ns.includes("seo-platform/v1")) return { code: "no_connector", reason: `The SEO Platform Connector isn't installed or isn't active on ${host}.`, fix: "On our servers it installs itself through Fortified 44i (SiteVitals): make sure the site is in SiteVitals. Otherwise send the request to their web person (Copy request), or upload the plugin zip in WP Admin > Plugins." };
+  if (keyStatus === 401 || keyStatus === 403) return { code: "key_rejected", reason: `The connector is on ${host}, but it doesn't accept the key saved for this client.`, fix: "The key changed on the site (reinstall or another copy). Open WP Admin > Settings > SEO Platform and re-save, which re-registers it, or paste the key shown there into this client." };
+  return { code: "not_registered", reason: `The connector is on ${host}, but it hasn't sent its key to the platform yet.`, fix: "It registers itself the next time someone loads WP Admin on that site. If the site's own address (Settings > General) is a different domain from the client URL here, fix whichever is wrong." };
+}
+
 // ── Fourge (FoundryCMS) sites ───────────────────────────────────────────────
 // Fourge has the importer built in: POST the same deploy package to
 // /api/seo-platform/package with the site's SEO package key (generated in the
@@ -129,6 +163,7 @@ async function fourgeHandle(body: any, client: any, host: string, supa: any, who
   if (body.reschedule) return json({ ok: true, result: "old_connector", platform: "fourge" });
 
   if (body.check) {
+    if (!key) return json({ ok: true, connected: false, platform: "fourge", code: "no_key", reason: "No Fourge SEO package key is saved for this client yet.", fix: "In the site's Fourge admin: SEO Platform: Import package > Automated delivery > Generate / rotate key. Paste it on this card." });
     try {
       const r = await fourgePost(host, key, fmt({}), "preview", 20000);
       if (r.status >= 200 && r.status < 300 && r.j?.ok) {
@@ -137,7 +172,7 @@ async function fourgeHandle(body: any, client: any, host: string, supa: any, who
         if (!client.wp_connected) await supa.from("clients").update({ wp_connected: true }).eq("id", client_id);
         return json({ ok: true, connected: true, platform: "fourge", version, cms_version: version, seo_plugin: null });
       }
-      return json({ ok: true, connected: false, platform: "fourge", reason: why(r) });
+      return json({ ok: true, connected: false, platform: "fourge", reason: why(r), fix: r.status === 401 || r.status === 403 ? "The key was rotated or mistyped. Generate a new one in the site's Fourge admin and paste it here." : "Make sure the site is on a current Fourge version and the client URL is the site's real address." });
     } catch (e) {
       return json({ ok: true, connected: false, platform: "fourge", reason: `couldn't reach the site (${String(e).slice(0, 120)})` });
     }
@@ -217,9 +252,8 @@ Deno.serve(async (req) => {
       .select("id, url, wp_api_key, wp_connected, intake").eq("id", client_id).single();
     if (cErr || !client) return json({ error: "client not found", detail: cErr?.message }, 404);
     const isFourge = String((client as any).intake?.site_platform || "").toLowerCase() === "fourge";
-    if (!client.wp_api_key) {
+    if (!client.wp_api_key && !body.check) {
       if (body.reschedule) return json({ ok: true, result: "not_connected" });
-      if (body.check) return json({ ok: true, connected: false, platform: isFourge ? "fourge" : "wordpress", reason: "no site key saved on the client" });
       return json({ error: isFourge
         ? "Fourge site not connected: in the site's Fourge admin, generate the SEO package key and save it on the client"
         : "WordPress not connected — install the connector plugin on the site and save its API key on the client" }, 400);
@@ -231,6 +265,11 @@ Deno.serve(async (req) => {
       /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.startsWith("[") || host.includes(":");
     if (internal) return json({ error: `client URL "${client.url}" is not a public website hostname` }, 400);
     if (isFourge) return await fourgeHandle(body, client, host, supa, who, client_id);
+    // Check with no key yet: look at the site and say exactly what's missing.
+    if (body.check && !client.wp_api_key) {
+      const d = await wpProbe(host, null);
+      return json({ ok: true, connected: false, platform: "wordpress", reason: d.reason, fix: d.fix, code: d.code });
+    }
     // Two ways to reach the WP REST API: pretty permalinks serve /wp-json/…;
     // sites on "Plain" permalinks 404 there and only answer ?rest_route=….
     // Try pretty first, remember whichever works for the rest of this run.
@@ -345,9 +384,11 @@ Deno.serve(async (req) => {
           if (!client.wp_connected) await supa.from("clients").update({ wp_connected: true }).eq("id", client_id);
           return json({ ok: true, connected: true, version: r.j.connector_version || null, seo_plugin: r.j.seo_plugin || null });
         }
-        return json({ ok: true, connected: false, reason: r.status === 401 || r.status === 403 ? "key not accepted: connector not installed or not registered yet" : `site answered HTTP ${r.status}` });
+        const d = await wpProbe(host, r.status);
+        return json({ ok: true, connected: false, platform: "wordpress", reason: d.reason, fix: d.fix, code: d.code });
       } catch (e) {
-        return json({ ok: true, connected: false, reason: `couldn't reach the site (${String(e).slice(0, 120)})` });
+        const d = await wpProbe(host, null);
+        return json({ ok: true, connected: false, platform: "wordpress", reason: d.reason, fix: d.fix, code: d.code });
       }
     }
 

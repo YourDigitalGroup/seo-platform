@@ -24,7 +24,7 @@
 // ============================================================================
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const VERSION = "2.3.0";
+const VERSION = "2.4.0";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -120,7 +120,9 @@ function contentSchedule(c: Client, approved: T[], monthOfT: Record<string, numb
   const out: Record<string, number> = {};
   const engS = c.engagement_start_date ? new Date(c.engagement_start_date + "T00:00:00Z") : new Date(now);
   const byM: Record<number, T[]> = {};
-  approved.filter((t) => t.kind !== "gbp_post" && t.kind !== "landing").forEach((t) => { const m = monthOfT[t.id] || 0; (byM[m] = byM[m] || []).push(t); });
+  // landing pages: all live at once unless the client drips them (setup.tlp_mode)
+  const drip = String(c.setup?.tlp_mode || "") === "drip";
+  approved.filter((t) => t.kind !== "gbp_post" && (drip || t.kind !== "landing")).forEach((t) => { const m = monthOfT[t.id] || 0; (byM[m] = byM[m] || []).push(t); });
   Object.keys(byM).map(Number).sort((a, b) => a - b).forEach((m) => {
     const list = byM[m];
     let ws: number, we: number;
@@ -129,7 +131,7 @@ function contentSchedule(c: Client, approved: T[], monthOfT: Record<string, numb
     const step = list.length > 1 ? Math.max(2 * DAY, Math.floor((e0 - s0) / (list.length - 1))) : 0;
     list.forEach((t, i) => { out[t.id] = Math.min(s0 + i * step, e0); });
   });
-  approved.filter((t) => t.kind === "landing").forEach((t) => { out[t.id] = now; });   // landing pages go live on import
+  if (!drip) approved.filter((t) => t.kind === "landing").forEach((t) => { out[t.id] = now; });   // landing pages go live on import
   return out;
 }
 
@@ -181,7 +183,7 @@ async function buildDigests(now: number, mode: "weekly" | "hourly") {
   const base = String(settings.console_url || "").replace(/\/?$/, "/");
   const deep = (cid: string, go: string, topic?: string) => `${base}?client=${cid}&go=${go}${topic ? `&topic=${topic}` : ""}`;
 
-  const { data: clients } = await a.from("clients").select("id,name,url,status,strategist_id,engagement_start_date,contract_length_months,contract_is_evergreen,contract_end_date,wp_connected,ga4_connected,gsc_verification_token,local_incite_location_id,partner_group_id").eq("status", "active");
+  const { data: clients } = await a.from("clients").select("id,name,url,status,strategist_id,engagement_start_date,contract_length_months,contract_is_evergreen,contract_end_date,wp_connected,setup,ga4_connected,gsc_verification_token,local_incite_location_id,partner_group_id").eq("status", "active");
   const cl = (clients || []) as Client[];
   const ids = cl.map((c) => c.id);
   const [{ data: profs }, { data: groups }] = await Promise.all([
