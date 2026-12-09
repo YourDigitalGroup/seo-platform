@@ -62,7 +62,14 @@ function calStyles() {
   .cal-sum{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px;font-size:12.5px}
   .cal-meter{border-radius:999px;padding:4px 10px;font-weight:700;background:var(--s-tint-green);color:var(--s-green-text);display:inline-flex;gap:6px;align-items:center}
   .cal-meter.short,.cal-meter.over{background:var(--s-tint-warn);color:var(--s-warn-text)}
-  .cal-months{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 14px;scroll-snap-type:x proximity}
+  .cal-months{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 14px;scroll-snap-type:x proximity;scrollbar-width:none;scroll-behavior:smooth}
+  .cal-months::-webkit-scrollbar{display:none}
+  .cal-mwrap{position:relative}
+  .cal-mwrap .cal-mnav{position:absolute;top:50%;transform:translateY(-50%);z-index:5;width:40px;height:40px;border-radius:999px;border:1px solid var(--s-border);background:var(--s-card);color:var(--s-ink);display:grid;place-items:center;cursor:pointer;box-shadow:0 10px 24px -10px rgba(15,27,40,.45);transition:opacity .2s,transform .2s}
+  .cal-mwrap .cal-mnav:hover{border-color:#629AD0;transform:translateY(-50%) scale(1.06)}
+  .cal-mwrap .cal-mnav.l{left:-14px} .cal-mwrap .cal-mnav.r{right:-14px}
+  .cal-mwrap .cal-mnav[hidden]{display:none}
+  .cal-mwrap::after{content:"";position:absolute;top:0;right:0;bottom:14px;width:48px;pointer-events:none;background:linear-gradient(90deg,transparent,var(--s-canvas));opacity:var(--fade,1);transition:opacity .2s}
   .cal-col{flex:0 0 250px;background:var(--s-sunk);border-radius:20px;padding:10px;scroll-snap-align:start;transition:background .2s,box-shadow .2s;min-height:200px}
   .cal-col.now{background:var(--s-tint-blue);box-shadow:inset 0 0 0 2px #629AD0}
   .cal-col.past{opacity:.92}
@@ -708,11 +715,25 @@ function calPaintClient() {
       ${meters ? `<div class="cal-meters">${meters}</div>` : ''}
       ${calChips(list).join('') || '<div class="cal-empty">Drop a tactic here</div>'}</div>`);
   }
-  el.innerHTML = `<div class="cal">${bar}${calShelfHtml(items, expect, nowM, span)}<div class="cal-months" id="cal-months">${cols.join('')}</div>
+  el.innerHTML = `<div class="cal">${bar}${calShelfHtml(items, expect, nowM, span)}<div class="cal-mwrap" id="cal-mwrap"><button class="cal-mnav l" type="button" aria-label="Earlier months" onclick="calMonthsBy(-1)" hidden><i class="fa-solid fa-chevron-left"></i></button><div class="cal-months" id="cal-months" onscroll="calMonthsNav()">${cols.join('')}</div><button class="cal-mnav r" type="button" aria-label="Later months" onclick="calMonthsBy(1)"><i class="fa-solid fa-chevron-right"></i></button></div>
     <div class="cal-hint" style="font-size:12.5px;color:var(--s-mut)"><i class="fa-regular fa-hand"></i> Drag a card to another month, or use Move to… on the card. Pieces already scheduled on a connected site move there too. Live items are locked.</div></div>`;
   // bring "now" into view
   const nowCol = el.querySelector('.cal-col.now'); const wrap = el.querySelector('#cal-months');
-  if (nowCol && wrap && !CAL.scrolled) { wrap.scrollLeft = Math.max(0, nowCol.offsetLeft - 20); CAL.scrolled = true; }
+  if (nowCol && wrap && !CAL.scrolled) { wrap.style.scrollBehavior = 'auto'; wrap.scrollLeft = Math.max(0, nowCol.offsetLeft - 20); wrap.style.scrollBehavior = ''; CAL.scrolled = true; }
+  calMonthsNav();
+}
+// month strip arrows (the scroll bar itself is hidden)
+function calMonthsBy(dir) {
+  const w = document.getElementById('cal-months'); if (!w) return;
+  const col = w.querySelector('.cal-col'); const step = col ? col.getBoundingClientRect().width + 12 : 300;
+  w.scrollBy({ left: dir * Math.max(step, Math.floor(w.clientWidth / step) * step - step), behavior: 'smooth' });
+}
+function calMonthsNav() {
+  const w = document.getElementById('cal-months'), box = document.getElementById('cal-mwrap'); if (!w || !box) return;
+  const max = w.scrollWidth - w.clientWidth - 2;
+  const l = box.querySelector('.cal-mnav.l'), r = box.querySelector('.cal-mnav.r');
+  if (l) l.hidden = w.scrollLeft <= 2; if (r) r.hidden = w.scrollLeft >= max;
+  box.style.setProperty('--fade', w.scrollLeft >= max ? '0' : '1');
 }
 // month grid by day; multi = items from several clients (client name on chips)
 function calGridHtml(items, multi, nowM) {
