@@ -67,7 +67,7 @@ body{
   --sb-active:rgba(75,155,215,0.22); --sb-active-fg:#2F6FA8; --sb-border:rgba(43,72,99,0.12);
 }
 body[data-theme="dark"]{
-  /* V5.86.0: one blue family (hue 220): near-black navy page, every surface a lighter step of it */
+  /* V5.87.0: one blue family (hue 220): near-black navy page, every surface a lighter step of it */
   --s-canvas:#060C18; --s-card:#101828; --s-sunk:#0B1221; --s-sunk2:#162034;
   --s-border:#202B41; --s-div:#161F31;
   --s-head:#F0F3F9; --s-ink:#D7DDEA; --s-mut:#919DB6; --s-mut1:#B6C0D2;
@@ -1079,7 +1079,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.86.0</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.87.0</div>
   </div>
   </div>
 </div>
@@ -1176,7 +1176,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.86.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.87.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1224,7 +1224,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.86.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.87.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1393,7 +1393,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.86.0 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.87.0 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1411,7 +1411,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.86.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.87.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1486,7 +1486,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.86.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.87.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -2275,7 +2275,7 @@ async function replanCampaign(c){
   const span=horizonOf(c), cur=cycleOf(c);
   // 'skipped' rows normally live in the past (mid-campaign imports); one at or
   // past the current month means the campaign month moved earlier — re-fund it.
-  const replannable=d=>(d.state==='planned'||d.state==='skipped') && !d.topic_id && !d.extra && (d.month_offset||1)>=cur;   // extras (V5.86.0) are never re-planned away
+  const replannable=d=>(d.state==='planned'||d.state==='skipped') && !d.topic_id && !d.extra && (d.month_offset||1)>=cur;   // extras (V5.87.0) are never re-planned away
   const keep=all.filter(d=>!replannable(d)), drop=all.filter(replannable);
   if(drop.length){
     const {error}=await sb.from('deliverables').delete().in('id',drop.map(d=>d.id));
@@ -3968,7 +3968,15 @@ function saveDraft(){
       .then(({error})=>{ if(error) showToast('Save FAILED — '+error.message+' (your text is still in the editor; copy it before closing)',true); },
             e=>showToast('Save FAILED — '+String(e&&e.message||e),true));
   }
-  renderQueue(); showToast('Draft saved — your edits overwrite the generated copy');
+  t._savedAt=new Date().toISOString();
+  renderQueue();
+  // An approved piece on a connected WordPress site: send the edit to the
+  // site (scheduled pieces get the new copy; live pages update in place).
+  const c=activeClient;
+  if(!OFFLINE&&t.status==='approved'&&t.kind!=='gbp_post'&&c&&c.wp_api_key&&(!c.status||c.status==='active')&&typeof ctQueuePush==='function'&&(typeof ctWpOn!=='function'||ctWpOn(c))){
+    showToast('Saved. Sending the update to '+((typeof ctSite==='function'&&ctSite(c))||'the site')+' in a few seconds.', false, true); ctQueuePush(); return;
+  }
+  showToast('Draft saved — your edits overwrite the generated copy');
 }
 // ── QA gate (code, not prompt): a draft cannot be APPROVED while it still
 //    contains unresolved facts or forbidden content. This is what stops
@@ -6339,14 +6347,40 @@ async function waitForFixes(maxTries=15){
 function approveFix(id){ invokeGenFixes([id]); }
 function approveAllFixes(){ const ids=(PK.fixes||[]).filter(f=>f.status==='suggested').map(f=>f.id); if(ids.length) invokeGenFixes(ids); }
 function regenFix(id){ invokeGenFixes([id]); }
+// JSON-LD from a schema fix's edited text: a (script-wrapped) JSON block, or
+// FAQ text as "Q: ... / A: ..." pairs. null = nothing to derive, false = broken JSON.
+function fixJsonFromText(kind, text){
+  const t=String(text||'').trim(); if(!t) return null;
+  const raw=t.replace(/^<script[^>]*>/i,'').replace(/<\/script>\s*$/i,'').trim();
+  if(/^[\[{]/.test(raw)){ try{ const j=JSON.parse(raw); return (j&&typeof j==='object')?j:false; }catch(_){ return false; } }
+  if(kind==='faq_schema'){
+    const qa=[]; let q=null, a=[];
+    const push=()=>{ if(q&&a.length) qa.push({ '@type':'Question', name:q, acceptedAnswer:{ '@type':'Answer', text:a.join(' ').trim() } }); };
+    t.split(/\r?\n/).forEach(line=>{ const l=line.trim(); let m;
+      if((m=l.match(/^(?:\*\*)?Q(?:uestion)?\s*[:.]\s*(.+?)(?:\*\*)?$/i))){ push(); q=m[1].trim(); a=[]; }
+      else if((m=l.match(/^(?:\*\*)?A(?:nswer)?\s*[:.]\s*(.+)$/i))) a.push(m[1].replace(/\*\*/g,'').trim());
+      else if(l&&q) a.push(l); });
+    push();
+    return qa.length?{ '@context':'https://schema.org', '@type':'FAQPage', mainEntity:qa }:null;
+  }
+  return null;
+}
 async function saveFix(id){
   const el=document.getElementById('fx-'+id); if(!el) return;
   const after=el.value;
   const upd={ after_text:after, status:'edited', updated_at:new Date().toISOString() };
   const meId=me?.id; if(meId) upd.edited_by=meId;
+  const f0=(PK.fixes||[]).find(x=>x.id===id);
+  // Schema fixes push their JSON-LD (schema_jsonld): keep it in step with
+  // the edited text, or the site gets the old schema.
+  if(f0&&/schema/.test(f0.kind)){
+    const j=fixJsonFromText(f0.kind, after);
+    if(j===false){ showToast('Not saved: that isn\'t valid JSON-LD. Check the brackets and quotes, or use Rewrite.', true); return; }
+    if(j) upd.schema_jsonld=j;
+  }
   const { error } = await sb.from('fixes').update(upd).eq('id',id);
   if(error){ showToast('Save failed: '+error.message); return; }
-  const f=(PK.fixes||[]).find(x=>x.id===id); if(f){ f.after=after; f.status='edited'; }
+  const f=(PK.fixes||[]).find(x=>x.id===id); if(f){ f.after=after; f.status='edited'; if(upd.schema_jsonld) f.schema=upd.schema_jsonld; }
   showToast('Saved'); renderFixes();
 }
 async function markPushed(id){
@@ -6514,7 +6548,7 @@ async function generatePackage(){
       const n=data.counts||{content_topics:(PK&&PK.topics?PK.topics.length:0)};
       const fixIds = Array.isArray(data.fix_ids) ? data.fix_ids : [];
       showToast(`Audit complete — ${n.competitors||0} competitors · ${n.opportunities||0} opportunities · ${n.findings||0} findings · ${fixIds.length} fixes · ${n.content_topics||0} content pieces`, false, true);
-      // Fixes are written automatically; content topics wait for approval (V5.86.0). Kick off the fix
+      // Fixes are written automatically; content topics wait for approval (V5.87.0). Kick off the fix
       // artifacts in parallel so the package opens fully drafted. Then build the
       // client progress report. Each step is non-blocking on the others' results.
       // Auto-fill any contracted content slots the audit couldn't fund from
@@ -6522,7 +6556,7 @@ async function generatePackage(){
       const autoAdded = await autoFillTopics();
       if(activeClient!==c) return;
       const tasks = [];
-      // V5.86.0: new topics wait for a person to approve them (Write content →
+      // V5.87.0: new topics wait for a person to approve them (Write content →
       // Topics to approve); nothing is written until then.
       if((n.content_topics||0)+autoAdded > 0) setTimeout(()=>showToast(`${(n.content_topics||0)+autoAdded} new topic${((n.content_topics||0)+autoAdded)===1?' is':'s are'} waiting for approval on Write content`, false, true), 2500);
       // v1.8.1+: run-audit dispatches fix-writing server-side; we just watch
@@ -8189,19 +8223,19 @@ async function init(){
 init();
 
 </script>
-<script src="assets/setup-coach.js?v=5.86.0"></script>
-<script src="assets/setup-flow.js?v=5.86.0"></script>
-<script src="assets/calendar.js?v=5.86.0"></script>
-<script src="assets/client-shell.js?v=5.86.0"></script>
-<script src="assets/content-studio.js?v=5.86.0"></script>
-<script src="assets/publish.js?v=5.86.0"></script>
-<script src="assets/dashboards.js?v=5.86.0"></script>
-<script src="assets/report-renew.js?v=5.86.0"></script>
-<script src="assets/topbar.js?v=5.86.0"></script>
-<script src="assets/shell.js?v=5.86.0"></script>
-<script src="assets/admin-pages.js?v=5.86.0"></script>
-<script src="assets/forms.js?v=5.86.0"></script>
-<script src="assets/links.js?v=5.86.0"></script>
-<script src="assets/coach-pages.js?v=5.86.0"></script>
+<script src="assets/setup-coach.js?v=5.87.0"></script>
+<script src="assets/setup-flow.js?v=5.87.0"></script>
+<script src="assets/calendar.js?v=5.87.0"></script>
+<script src="assets/client-shell.js?v=5.87.0"></script>
+<script src="assets/content-studio.js?v=5.87.0"></script>
+<script src="assets/publish.js?v=5.87.0"></script>
+<script src="assets/dashboards.js?v=5.87.0"></script>
+<script src="assets/report-renew.js?v=5.87.0"></script>
+<script src="assets/topbar.js?v=5.87.0"></script>
+<script src="assets/shell.js?v=5.87.0"></script>
+<script src="assets/admin-pages.js?v=5.87.0"></script>
+<script src="assets/forms.js?v=5.87.0"></script>
+<script src="assets/links.js?v=5.87.0"></script>
+<script src="assets/coach-pages.js?v=5.87.0"></script>
 </body>
 </html>

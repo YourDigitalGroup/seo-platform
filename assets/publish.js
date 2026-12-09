@@ -27,6 +27,8 @@ const PB_SCHEMA = k => /schema/.test(k);
 // lists) aren't posts or pages, so the connector can't write SEO fields to
 // them. They go to hand-apply with steps instead of failing on Apply.
 const PB_ARCHIVE = t => /\/(category|tag|author|product-category|product-tag|topics?)\/|\/page\/\d+\/?$|^\/\d{4}\/(\d{2}\/)?$/i.test(String(t || ''));
+// connector 1.20+ writes SEO fields and schema to archive pages itself
+const pbArchiveOk = () => { const c = activeClient, w = c && typeof CS !== 'undefined' && CS.wp[c.id]; return !!(w && w.version && typeof csOlder === 'function' && !csOlder(w.version, '1.20.0')); };
 const pbPage = t => (!t || t === '/') ? 'the home page' : t;
 const pbHost = c => String((c && c.url) || '').replace(/^https?:\/\//i, '').replace(/\/+$/, '');
 const pbPageUrl = (c, t) => { const h = pbHost(c); return h ? 'https://' + h + (t && t !== '/' ? (t.startsWith('/') ? t : '/' + t) : '/') : ''; };
@@ -103,7 +105,7 @@ function pbFixState(f, mode, x) {
   if (f.status === 'pushed') return { k: 'applied', label: 'Applied', sub: 'next audit checks it', cls: 'ok' };
   if (f.status === 'suggested') return { k: 'unwritten', label: 'Not written yet', cls: '' };
   if (f.status === 'generating') return { k: 'writing', label: 'Writing', cls: '' };
-  const auto = (mode === 'wp' || mode === 'checking' || mode === 'down') && (PB_ROW.has(f.kind) || PB_PKG.has(f.kind)) && !(PB_ROW.has(f.kind) && PB_ARCHIVE(f.target));
+  const auto = (mode === 'wp' || mode === 'checking' || mode === 'down') && (PB_ROW.has(f.kind) || PB_PKG.has(f.kind)) && !(PB_ROW.has(f.kind) && PB_ARCHIVE(f.target) && !pbArchiveOk());
   if (auto) {
     const u = x.upd[f.id], ok = x.lastOk;
     if (ok && (!u || Date.parse(ok.pushed_at) >= Date.parse(u))) return { k: 'applied', label: 'On the site', sub: 'sent ' + pbShort(Date.parse(ok.pushed_at)), cls: 'ok', auto: true };
@@ -111,15 +113,26 @@ function pbFixState(f, mode, x) {
   }
   return { k: 'handoff', label: mode === 'wp' ? 'Apply by hand' : 'Waiting for hand-off', cls: 'warn' };
 }
+// when the copy was last changed in the platform (saved edit or approval)
+function pbEditedAt(t, c) {
+  const dr = typeof CT !== 'undefined' && CT.extra[c.id] && CT.extra[c.id].drafts && CT.extra[c.id].drafts[t._id];
+  return Math.max(Date.parse(t._savedAt || 0) || 0, Date.parse((dr && dr.updated_at) || 0) || 0, Date.parse((dr && dr.approved_at) || 0) || 0);
+}
 function pbContentState(t, c, mode, x, sched) {
   const ev = x.live[t._id], dl = typeof deliveredAt === 'function' ? deliveredAt(t) : '';
   const d = typeof ctDeliv === 'function' ? ctDeliv(t) : null;
-  if (dl || (ev && ev.published_at && Date.parse(ev.published_at) <= Date.now())) return { k: 'live', label: 'Live', cls: 'ok', url: (ev && ev.url) || (d && d.asset_url) || '', at: dl && dl !== '1' ? dl : ev && ev.published_at };
+  const wpMode = mode === 'wp' || mode === 'down' || mode === 'checking';
+  // edited in the platform after the last successful send: the site has old copy
+  const stale = wpMode && x.lastOk && pbEditedAt(t, c) > Date.parse(x.lastOk.pushed_at) + 60e3;
+  if (dl || (ev && ev.published_at && Date.parse(ev.published_at) <= Date.now())) {
+    const live = { k: 'live', label: 'Live', cls: 'ok', url: (ev && ev.url) || (d && d.asset_url) || '', at: dl && dl !== '1' ? dl : ev && ev.published_at };
+    return stale ? Object.assign(live, { k: 'unsent', label: 'Live, edits not sent yet', cls: 'warn' }) : live;
+  }
   const when = (typeof dueAtOf === 'function' && dueAtOf(t)) || sched[t._id || t.title] || null;
   if (mode === 'wp' || mode === 'down' || mode === 'checking') {
-    if (ev && ev.published_at) return { k: 'scheduled', label: 'Scheduled on site for ' + pbShort(Date.parse(ev.published_at)), cls: 'blue', url: ev.url, at: ev.published_at };
+    if (ev && ev.published_at && !stale) return { k: 'scheduled', label: 'Scheduled on site for ' + pbShort(Date.parse(ev.published_at)), cls: 'blue', url: ev.url, at: ev.published_at };
     const appr = typeof CT !== 'undefined' && CT.extra[c.id] && CT.extra[c.id].drafts[t._id] && CT.extra[c.id].drafts[t._id].approved_at;
-    if (x.lastOk && (!appr || Date.parse(x.lastOk.pushed_at) >= Date.parse(appr))) return { k: 'scheduled', label: when ? 'Scheduled on site for ' + pbShort(Date.parse(when)) : 'Sent to the site', cls: 'blue', at: when };
+    if (x.lastOk && !stale && (!appr || Date.parse(x.lastOk.pushed_at) >= Date.parse(appr))) return { k: 'scheduled', label: when ? 'Scheduled on site for ' + pbShort(Date.parse(when)) : 'Sent to the site', cls: 'blue', at: when };
     if (mode === 'down') return { k: 'attention', label: 'Needs attention', sub: 'the site isn\'t answering', cls: 'red', at: when };
     return { k: 'unsent', label: 'Not sent yet', cls: 'warn', at: when };
   }

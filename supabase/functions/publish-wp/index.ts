@@ -248,7 +248,13 @@ Deno.serve(async (req) => {
 
       if (f.kind === "title_tag")        return json({ ok: true, kind: f.kind, wp: await call("/seo-meta", { target, seo_title: f.after_text || "" }) });
       if (f.kind === "meta_description") return json({ ok: true, kind: f.kind, wp: await call("/seo-meta", { target, seo_description: f.after_text || "" }) });
-      if (f.kind === "canonical")        return json({ ok: true, kind: f.kind, wp: await call("/seo-meta", { target, canonical: f.after_text || "" }) });
+      if (f.kind === "canonical") {
+        // the fix text is often a whole <link rel="canonical" href="..."> tag: send the URL
+        const raw = String(f.after_text || "").trim();
+        const href = (raw.match(/href\s*=\s*["']([^"']+)["']/i) || [])[1] || raw;
+        if (!/^https?:\/\//i.test(href)) return json({ error: "the canonical fix has no URL in it", manual: true }, 422);
+        return json({ ok: true, kind: f.kind, wp: await call("/seo-meta", { target, canonical: href }) });
+      }
       if (SCHEMA_KINDS.has(f.kind)) {
         const jsonld = f.schema_jsonld || f.after_text;
         if (!jsonld) return json({ error: "no JSON-LD on this fix" }, 400);

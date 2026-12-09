@@ -20,7 +20,7 @@
 //  hidden, so nothing that writes to them breaks.
 // ════════════════════════════════════════════════════════════
 const CS = { extra: {}, wp: {}, wpBusy: {}, menuOpen: false };
-const CS_LATEST_CONNECTOR = '1.19.0';
+const CS_LATEST_CONNECTOR = '1.20.0';
 const CS_TABS = [
   { n: 1, verb: 'Set', rest: 'up', icon: 'fa-sliders' },
   { n: 2, verb: 'Plan', rest: 'the work', icon: 'fa-route' },

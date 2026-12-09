@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Your Digital Group SEO Connector
  * Description: Securely receives SEO metadata, JSON-LD schema, and content from your agency's SEO platform — one item at a time via REST, or everything at once via a deploy-package file (Settings → SEO Platform → Import package). SEO-focused — it never changes your theme, layout, menus or visual settings; its only visible additions are optional (footer business address, an About box under platform-written posts) and switchable under Settings → SEO Platform. Unapproved content arrives as drafts; approved content publishes on its schedule.
- * Version: 1.19.0
+ * Version: 1.20.0
  * Author: Your Digital Group
  * License: GPL-2.0+
  * Requires at least: 5.0
@@ -38,7 +38,7 @@ if (!defined('WP_HTTP_BLOCK_EXTERNAL')) define('WP_HTTP_BLOCK_EXTERNAL', false);
 
 define('SEOP_NS', 'seo-platform/v1');
 define('SEOP_KEY_OPT', 'seoplatform_api_key');
-define('SEOP_VERSION', '1.19.0');
+define('SEOP_VERSION', '1.20.0');
 // v1.2: built-in AI auto-fix (fills MISSING SEO titles/descriptions and image
 // alts site-wide using the Anthropic API; never overwrites existing values).
 define('SEOP_OPT_AI_KEY',    'seoplatform_anthropic_key');
@@ -306,6 +306,85 @@ function seop_resolve_target($target) {
     return 0;
 }
 
+/* v1.20: category / tag / custom-taxonomy archive pages. Returns
+ * ['taxonomy' => ..., 'term_id' => ...] or null. */
+function seop_resolve_term($target) {
+    if (!is_string($target) || $target === '' || is_numeric($target)) return null;
+    $path = trim((string) wp_parse_url($target, PHP_URL_PATH), '/');
+    if ($path === '') return null;
+    $parts = explode('/', $path);
+    // drop a trailing /page/N
+    if (count($parts) >= 2 && $parts[count($parts) - 2] === 'page' && ctype_digit(end($parts))) { array_pop($parts); array_pop($parts); }
+    if (!$parts) return null;
+    $slug = sanitize_title(end($parts));
+    $first = $parts[0];
+    $bases = [
+        'category' => trim((string) get_option('category_base'), '/') ?: 'category',
+        'post_tag' => trim((string) get_option('tag_base'), '/') ?: 'tag',
+    ];
+    foreach (get_taxonomies(['public' => true], 'objects') as $tax) {
+        if (isset($bases[$tax->name])) continue;
+        $rw = is_array($tax->rewrite) && !empty($tax->rewrite['slug']) ? trim($tax->rewrite['slug'], '/') : $tax->name;
+        $bases[$tax->name] = $rw;
+    }
+    foreach ($bases as $taxonomy => $base) {
+        $bp = explode('/', $base);
+        if (array_slice($parts, 0, count($bp)) !== $bp || count($parts) <= count($bp)) continue;
+        $term = get_term_by('slug', $slug, $taxonomy);
+        if ($term && !is_wp_error($term)) return ['taxonomy' => $taxonomy, 'term_id' => (int) $term->term_id];
+    }
+    return null;
+}
+/* the URL from a canonical value: a bare URL, or a pasted <link rel="canonical" href="..."> tag */
+function seop_canonical_href($v) {
+    $v = trim((string) $v);
+    if (preg_match('#href\s*=\s*["\']([^"\']+)["\']#i', $v, $m)) $v = $m[1];
+    return esc_url_raw($v);
+}
+/* SEO title/description/canonical for an archive term (Yoast / Rank Math). */
+function seop_write_term_meta($tx, $title, $desc, $canonical) {
+    $plugin = seop_seo_plugin(); $tid = (int) $tx['term_id']; $tax = $tx['taxonomy'];
+    $title = ($title !== null && $title !== '') ? sanitize_text_field($title) : null;
+    $desc = ($desc !== null && $desc !== '') ? sanitize_text_field($desc) : null;
+    $canonical = ($canonical !== null && $canonical !== '') ? seop_canonical_href($canonical) : null;
+    if ($plugin === 'yoast') {
+        $all = get_option('wpseo_taxonomy_meta', []); $all = is_array($all) ? $all : [];
+        $row = isset($all[$tax][$tid]) && is_array($all[$tax][$tid]) ? $all[$tax][$tid] : [];
+        if ($title) $row['wpseo_title'] = $title;
+        if ($desc) $row['wpseo_desc'] = $desc;
+        if ($canonical) $row['wpseo_canonical'] = $canonical;
+        $all[$tax][$tid] = $row; update_option('wpseo_taxonomy_meta', $all);
+    } elseif ($plugin === 'rankmath') {
+        if ($title) update_term_meta($tid, 'rank_math_title', $title);
+        if ($desc) update_term_meta($tid, 'rank_math_description', $desc);
+        if ($canonical) update_term_meta($tid, 'rank_math_canonical_url', $canonical);
+    }
+    if ($title) update_term_meta($tid, '_seoplatform_seo_title', $title);
+    if ($desc) update_term_meta($tid, '_seoplatform_seo_desc', $desc);
+    if ($canonical) update_term_meta($tid, '_seoplatform_canonical', $canonical);
+}
+// With no SEO plugin, archive pages get the platform's description and title.
+add_filter('document_title_parts', function ($parts) {
+    if (!seop_engaged() || seop_seo_plugin() || !(is_category() || is_tag() || is_tax())) return $parts;
+    $t = get_term_meta(get_queried_object_id(), '_seoplatform_seo_title', true);
+    if ($t) $parts = ['title' => $t];
+    return $parts;
+}, 20);
+add_action('wp_head', function () {
+    if (!seop_engaged() || !(is_category() || is_tag() || is_tax())) return;
+    $tid = get_queried_object_id();
+    if (!seop_seo_plugin()) {
+        $d = get_term_meta($tid, '_seoplatform_seo_desc', true);
+        if ($d) echo "\n<meta name=\"description\" content=\"" . esc_attr($d) . "\">\n";
+        $c = get_term_meta($tid, '_seoplatform_canonical', true);
+        if ($c) echo "<link rel=\"canonical\" href=\"" . esc_url($c) . "\">\n";
+    }
+    foreach ((array) get_term_meta($tid, '_seoplatform_schema_list', true) as $blob) {
+        $safe = seop_jsonld_safe($blob);
+        if ($safe !== '') echo "\n<script type=\"application/ld+json\">" . $safe . "</script>\n";
+    }
+}, 20);
+
 /* Write SEO title/description/canonical to the active SEO plugin's fields. No visible change. */
 function seop_write_meta($post_id, $title, $desc, $canonical) {
     $plugin = seop_seo_plugin();
@@ -322,7 +401,7 @@ function seop_write_meta($post_id, $title, $desc, $canonical) {
         update_post_meta($post_id, '_seoplatform_seo_desc', $desc);
     }
     if ($canonical !== null && $canonical !== '') {
-        $canonical = esc_url_raw($canonical);
+        $canonical = seop_canonical_href($canonical);
         if ($plugin === 'yoast')        update_post_meta($post_id, '_yoast_wpseo_canonical', $canonical);
         elseif ($plugin === 'rankmath') update_post_meta($post_id, 'rank_math_canonical_url', $canonical);
     }
@@ -420,11 +499,18 @@ function seop_upsert_content($p) {
         // re-import whose console copy is still unapproved must not un-publish
         // a live page, and a published page must not be re-queued as future.
         $cur = get_post_status($existing);
+        // v1.20: an APPROVED copy (scheduled or publish) for a page that is
+        // already live updates the live page in place — edits made in the
+        // platform after go-live reach the site. It stays published on its
+        // original date; it is never re-queued as future.
+        if ($cur === 'publish' && $status === 'future') {
+            $status = 'publish';
+            unset($data['post_date'], $data['post_date_gmt']);
+            $data['post_status'] = 'publish';
+        }
         // v1.9.2: an unapproved (draft) copy arriving for a page that is
-        // already live or scheduled must not replace the copy readers see —
-        // status was protected before, but title/body/slug were still
-        // overwritten, putting unreviewed text live. Keep the page as it is;
-        // only the SEO fields below are refreshed.
+        // already live or scheduled must not replace the copy readers see.
+        // Keep the page as it is; only the SEO fields below are refreshed.
         if (($cur === 'publish' && $status !== 'publish') || ($cur === 'future' && $status === 'draft')) {
             $id = $existing;
             $kept_live = true;
@@ -455,17 +541,26 @@ function seop_upsert_content($p) {
         $live = get_post($id); if ($live) seop_ping_published($live);
     }
     if (!empty($p['focus_keyword'])) update_post_meta($id, '_seoplatform_focus_keyword', sanitize_text_field($p['focus_keyword']));
-    // v1.8: featured image picked in the platform (Pexels). Sideloaded once —
-    // a re-import never re-downloads or replaces an existing thumbnail.
-    if (!empty($p['image_url']) && !has_post_thumbnail($id) && filter_var($p['image_url'], FILTER_VALIDATE_URL)) {
+    // v1.8: featured image picked in the platform (Pexels). Sideloaded once
+    // per image. v1.20: when the platform's image CHANGES, the new one
+    // replaces the thumbnail the platform set (a thumbnail someone set by
+    // hand in WordPress is never replaced).
+    $img_src = !empty($p['image_url']) ? esc_url_raw($p['image_url']) : '';
+    $prev_src = (string) get_post_meta($id, '_seoplatform_image_src', true);
+    $swap = $img_src && !$kept_live && has_post_thumbnail($id) && $prev_src !== '' && $prev_src !== $img_src;
+    if ($img_src && (!has_post_thumbnail($id) || $swap) && filter_var($p['image_url'], FILTER_VALIDATE_URL)) {
         require_once ABSPATH . 'wp-admin/includes/media.php';
         require_once ABSPATH . 'wp-admin/includes/file.php';
         require_once ABSPATH . 'wp-admin/includes/image.php';
         $att = media_sideload_image(esc_url_raw($p['image_url']), $id, sanitize_text_field($p['image_alt'] ?? $title), 'id');
         if (!is_wp_error($att)) {
             set_post_thumbnail($id, $att);
+            update_post_meta($id, '_seoplatform_image_src', $img_src);
             if (!empty($p['image_alt'])) update_post_meta($att, '_wp_attachment_image_alt', sanitize_text_field($p['image_alt']));
         }
+    } elseif ($img_src && has_post_thumbnail($id) && $prev_src === '') {
+        // adopt: remember which platform image this thumbnail came from
+        update_post_meta($id, '_seoplatform_image_src', $img_src);
     }
     if (!empty($p['seo_title']) || !empty($p['seo_description'])) {
         seop_write_meta($id, $p['seo_title'] ?? null, $p['seo_description'] ?? null, null);
@@ -514,7 +609,14 @@ function seop_content($request) {
 function seop_seo_meta($request) {
     $p = $request->get_json_params();
     $id = seop_resolve_target($p['target'] ?? '');
-    if ($id <= 0) return new WP_Error('seop_target', 'could not resolve target page', ['status' => 404]);
+    if ($id <= 0) {
+        $tx = seop_resolve_term($p['target'] ?? '');
+        if ($tx) {
+            seop_write_term_meta($tx, $p['seo_title'] ?? null, $p['seo_description'] ?? null, $p['canonical'] ?? null);
+            return ['ok' => true, 'term_id' => $tx['term_id'], 'taxonomy' => $tx['taxonomy'], 'seo_plugin' => seop_seo_plugin()];
+        }
+        return new WP_Error('seop_target', 'could not resolve target page', ['status' => 404]);
+    }
     seop_write_meta($id, $p['seo_title'] ?? null, $p['seo_description'] ?? null, $p['canonical'] ?? null);
     return ['ok' => true, 'post_id' => $id, 'seo_plugin' => seop_seo_plugin()];
 }
@@ -556,6 +658,14 @@ function seop_store_schema($target, $jsonld) {
         $list[md5($jsonld)] = $jsonld;
         update_option(SEOP_OPT_SITE_SCHEMA, $list);
         return ['ok' => true, 'site_wide' => true];
+    }
+    $tx = seop_resolve_term($target);
+    if ($tx) {
+        $list = get_term_meta($tx['term_id'], '_seoplatform_schema_list', true);
+        $list = is_array($list) ? $list : [];
+        $list[md5($jsonld)] = wp_slash($jsonld);
+        update_term_meta($tx['term_id'], '_seoplatform_schema_list', $list);
+        return ['ok' => true, 'term_id' => $tx['term_id'], 'taxonomy' => $tx['taxonomy']];
     }
     return new WP_Error('seop_target', 'could not resolve target page', ['status' => 404]);
 }
@@ -1110,6 +1220,7 @@ function seop_apply_package($pkg) {
     foreach ((array) ($pkg['seo_meta'] ?? []) as $m) {
         $id = seop_resolve_target($m['target'] ?? '');
         if ($id > 0) { seop_write_meta($id, $m['seo_title'] ?? null, $m['seo_description'] ?? null, $m['canonical'] ?? null); $ok('SEO meta → ' . ($m['target'] ?? '')); }
+        elseif ($id === 0 && ($tx = seop_resolve_term($m['target'] ?? ''))) { seop_write_term_meta($tx, $m['seo_title'] ?? null, $m['seo_description'] ?? null, $m['canonical'] ?? null); $ok('SEO meta → ' . ($m['target'] ?? '') . ' (archive page)'); }
         else $skip('SEO meta ' . ($m['target'] ?? ''), $id === -1 ? 'front page has no editable page — set a static front page' : 'target not found');
     }
     foreach ((array) ($pkg['schema'] ?? []) as $s) {
