@@ -40,6 +40,7 @@ const REGISTRY: KeyDef[] = [
   { name: "ADVICE_LOCAL_API_KEY", group: "Listings", label: "Advice Local", purpose: "LLO listing sync, orders and fulfillment status.", used_by: ["advice-local"] },
   { name: "TRELLO_KEY", group: "Workflow", label: "Trello API key", purpose: "Specialist hand-off cards and approval comments (with the Trello token).", used_by: ["trello"] },
   { name: "TRELLO_TOKEN", group: "Workflow", label: "Trello token", purpose: "Authorizes the Trello API key on the 44i board.", used_by: ["trello"] },
+  { name: "RESEND_API_KEY", group: "Email", label: "Resend (email)", purpose: "Sends the strategists' daily to-do emails (manual work, with links to each item) from noreply@mail.yourdigitalgroupresources.com.", used_by: ["notify-strategists"], optional: true },
   { name: "PEXELS_API_KEY", group: "Content", label: "Pexels", purpose: "Stock photo picker in the draft editor (featured images, Business Profile post photos).", used_by: ["image-search"], optional: true },
   { name: "REPORT_FEED_TOKEN", group: "Reporting", label: "Report feed token", purpose: "Lets Looker Studio / TapClicks read the report feed. Any random string of 16+ characters you choose.", used_by: ["report-feed"] },
 ];
@@ -114,6 +115,13 @@ async function testKey(def: KeyDef, value: string, admin: any): Promise<{ ok: bo
       if (!r.ok) return { ok: false, detail: `Trello ${r.status}: ${r.body.slice(0, 160)}` };
       let u = ""; try { u = JSON.parse(r.body).username; } catch { /* ignore */ }
       return { ok: true, detail: `Trello accepted the key and token${u ? ` (signed in as @${u})` : ""}.` };
+    }
+    case "RESEND_API_KEY": {
+      const r = await http("https://api.resend.com/domains", { headers: { Authorization: `Bearer ${value}` } });
+      if (r.ok) { let names = ""; try { names = (JSON.parse(r.body)?.data || []).map((d: any) => `${d.name} (${d.status})`).join(", "); } catch { /* list is a nicety */ }
+        return { ok: true, detail: `Resend accepted the key.${names ? " Domains: " + names + "." : ""}` }; }
+      if (r.status === 401 && /restricted/i.test(r.body)) return { ok: true, detail: "Resend accepted the key (sending-only key: it can't list domains, which is fine)." };
+      return { ok: false, detail: `Resend ${r.status}: ${why(r.body)}` };
     }
     case "PEXELS_API_KEY": {
       const r = await http("https://api.pexels.com/v1/search?query=office&per_page=1", { headers: { Authorization: value } });
