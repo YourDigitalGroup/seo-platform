@@ -25,7 +25,7 @@ function apStyles() {
   const s = document.createElement('style'); s.id = 'ap-css';
   s.textContent = `
   /* ── partner groups ── */
-  body:not(.sh-off) #v-groups>.wrap,body:not(.sh-off) #v-group>.wrap,body:not(.sh-off) #v-team,body:not(.sh-off) #v-rep>.wrap{padding-top:34px;padding-bottom:40px;font-family:'Manrope',system-ui,sans-serif}
+  body:not(.sh-off) #v-groups>.wrap,body:not(.sh-off) #v-group>.wrap,body:not(.sh-off) #v-team,body:not(.sh-off) #v-rep{padding-top:34px;padding-bottom:40px;font-family:'Manrope',system-ui,sans-serif}
   body:not(.sh-off) #v-groups #strip{display:none}
   body:not(.sh-off) #v-groups .widget{background:none;border:0;box-shadow:none;padding:0;margin:0}
   body:not(.sh-off) #v-groups .widget-h{align-items:center;margin:0 0 26px}
@@ -75,6 +75,23 @@ function apStyles() {
   .ap-lead{font-size:15px;color:var(--s-mut);margin:0 0 26px;max-width:760px}
   .ap-panel{display:none} .ap-panel.on{display:block;animation:dhUp .3s both}
   #ap-add-wrap{display:none} #ap-add-wrap.on{display:block}
+  /* ── reputation ── */
+  body:not(.sh-off) #v-rep>.widget{background:none;border:0;box-shadow:none;padding:0;margin:0}
+  body:not(.sh-off) #v-rep>.widget>.widget-h{display:none}
+  body:not(.sh-off) #v-rep .rep-filters{gap:10px;margin:0 0 22px}
+  body:not(.sh-off) #v-rep .rep-f{padding:9px 16px;font-size:13.5px;border-width:1.5px;border-color:var(--s-border)} body:not(.sh-off) #v-rep .rep-f.on{background:#2C4863;border-color:#2C4863}
+  body:not(.sh-off) #rep-list{background:var(--s-card);border:1px solid var(--s-border);border-radius:24px;padding:6px 8px;box-shadow:0 1px 0 rgba(44,72,99,.04),0 10px 30px -18px rgba(44,72,99,.18)}
+  body:not(.sh-off) #rep-list .team-tbl{font-size:14px} body:not(.sh-off) #rep-list .team-tbl th{padding:16px 16px 12px;font-size:11px} body:not(.sh-off) #rep-list .team-tbl td{padding:16px;vertical-align:top}
+  body:not(.sh-off) #rep-list .team-tbl tbody tr{transition:background .15s} body:not(.sh-off) #rep-list .team-tbl tbody tr:hover td{background:var(--s-sunk)}
+  body:not(.sh-off) #rep-list .team-tbl td a{color:var(--s-head);text-decoration:none} body:not(.sh-off) #rep-list .team-tbl td a:hover{color:#629AD0}
+  .ap-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px;margin:0 0 30px}
+  .ap-kpi{background:var(--s-card);border:1px solid var(--s-border);border-radius:22px;padding:20px 22px;cursor:pointer;transition:transform .2s,box-shadow .2s;text-align:left;font:inherit;color:inherit}
+  .ap-kpi:hover{transform:translateY(-2px);box-shadow:0 18px 36px -20px rgba(44,72,99,.35)} .ap-kpi.on{box-shadow:inset 0 0 0 2px #629AD0}
+  .ap-kpi b{display:flex;align-items:baseline;white-space:nowrap;font-size:34px;font-weight:800;line-height:1;color:var(--s-head)} .ap-kpi span{display:block;font-size:13.5px;color:var(--s-mut);margin-top:8px}
+  .ap-kpi.bad b{color:#C0392B} .ap-kpi.good b{color:var(--s-green-text)} .ap-kpi .st{color:#E0A100;font-size:24px;margin-left:4px}
+  .ap-warn{display:flex;gap:10px;align-items:center;background:var(--s-tint-warn);color:var(--s-warn-text);border-radius:16px;padding:12px 16px;font-size:14px;font-weight:600;margin:0 0 22px}
+  .ap-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 16px}
+  @media (max-width:1100px){.ap-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}} @media (max-width:640px){.ap-kpis{grid-template-columns:1fr 1fr}}
   @media (max-width:900px){body:not(.sh-off) #v-group .ghero{flex-wrap:wrap} body:not(.sh-off) #v-group .ghero h1{font-size:30px} .ap-tabs{width:auto}}
   `;
   document.head.appendChild(s);
@@ -138,6 +155,38 @@ function apToggleAdd() {
   if (w.classList.contains('on')) { const n = document.getElementById('tu-name'); if (n) setTimeout(() => n.focus(), 50); }
 }
 
+// ── reputation ─────────────────────────────────────────────────────────────
+function apRepHead() {
+  const v = document.getElementById('v-rep'); if (!v) return;
+  let h = document.getElementById('ap-rep-head');
+  if (!h) {
+    h = document.createElement('div'); h.id = 'ap-rep-head'; h.className = 'sh-page'; h.style.padding = '0'; h.style.maxWidth = 'none';
+    h.innerHTML = `<div class="sh-eyebrow">Admin · Reputation</div><h1 class="sh-h1">Reviews across <b class="sh-hl">every client</b></h1>
+      <p class="sh-lead" style="margin-bottom:24px">Google ratings and every review site linked through Local Incite, checked daily. Click a client to see its reviews and reply status.</p>
+      <div id="ap-rep-warn"></div><div class="ap-kpis" id="ap-rep-kpis"></div>
+      <div class="ap-row"><input class="sh-in q" id="ap-rep-q" placeholder="Search clients by name or website" oninput="REP_FILTER.q=this.value;renderReputation()">
+        <button class="sh-btn" id="ap-rep-all" style="display:none" onclick="repCollectAll()"><i class="fa-solid fa-rotate"></i> Check all now</button>
+        <button class="sh-btn" onclick="loadReputation()"><i class="fa-solid fa-arrows-rotate"></i> Refresh</button></div>`;
+    v.insertBefore(h, v.firstChild);
+  }
+  const ab = document.getElementById('ap-rep-all'); if (ab) ab.style.display = typeof me !== 'undefined' && me.role === 'admin' ? '' : 'none';
+  if (typeof REP === 'undefined' || !REP) return;
+  const all = REP.clients || [];
+  const best = c => (c.li && c.li.latest && c.li.latest.review_count ? c.li.latest : null) || c.latest;
+  const checked = all.filter(c => best(c));
+  const avg = checked.length ? checked.reduce((a, c) => a + (Number(best(c).rating) || 0), 0) / checked.length : null;
+  const bad = c => (!c.latest && !(c.li && c.li.latest)) || (REP.google_key_set && c.last_error) || (c.li && c.li.last_error);
+  const nNew = all.reduce((a, c) => a + (c.new_reviews_7d || 0), 0), nLow = all.filter(c => c.low_reviews_7d > 0).length, nBad = all.filter(bad).length;
+  const missing = [!REP.google_key_set && 'Google Places', !REP.local_incite_key_set && 'Local Incite'].filter(Boolean);
+  document.getElementById('ap-rep-warn').innerHTML = missing.length ? `<div class="ap-warn"><i class="fa-solid fa-triangle-exclamation"></i> No ${missing.join(' or ')} key yet. Add it in Team &amp; access → Keys.</div>` : '';
+  const k = (n, l, f, cls) => `<button class="ap-kpi ${cls || ''}${f && REP_FILTER.only === f ? ' on' : ''}" ${f ? `onclick="REP_FILTER.only=REP_FILTER.only==='${f}'?'all':'${f}';renderReputation()"` : 'style="cursor:default"'}><b>${n}</b><span>${l}</span></button>`;
+  document.getElementById('ap-rep-kpis').innerHTML = k(`${checked.length}<small style="font-size:16px;color:var(--s-mut);font-weight:700"> / ${all.length}</small>`, 'clients tracked', 'all')
+    + k(avg != null ? `${avg.toFixed(2)}<span class="st"><i class="fa-solid fa-star"></i></span>` : '—', 'average rating', '')
+    + k(nNew, 'new reviews this week', 'new', nNew ? 'good' : '')
+    + k(nLow, 'clients with a low review this week', 'low', nLow ? 'bad' : '')
+    + k(nBad, 'need attention', 'problem', nBad ? 'bad' : '');
+}
+
 // ── hooks ──────────────────────────────────────────────────────────────────
 (function apInit() {
   if (window.SEOP_CLASSIC) return;
@@ -146,5 +195,7 @@ function apToggleAdd() {
   if (typeof renderGroups === 'function') { const _apGroups = renderGroups; renderGroups = function () { const r = _apGroups.apply(this, arguments); try { apGroupsHead(); } catch (_) {} return r; }; }
   if (typeof renderGroupHeader === 'function') { const _apGH = renderGroupHeader; renderGroupHeader = function () { const r = _apGH.apply(this, arguments); try { apGroupHead(); } catch (_) {} return r; }; }
   if (typeof teamCreate === 'function') { const _apCreate = teamCreate; teamCreate = async function () { const r = await _apCreate.apply(this, arguments); const w = document.getElementById('ap-add-wrap'); const n = document.getElementById('tu-name'); if (w && n && !n.value) w.classList.remove('on'); return r; }; }
-  if (typeof navigate === 'function') { const _apNav = navigate; navigate = function (view) { const r = _apNav.apply(this, arguments); if (view === 'team') { try { apTeamMount(); } catch (e) { console.warn('team tabs', e); } } return r; }; }
+  if (typeof renderReputation === 'function') { const _apRep = renderReputation; renderReputation = function () { const r = _apRep.apply(this, arguments); try { apRepHead(); } catch (e) { console.warn('rep head', e); } return r; }; }
+  if (typeof loadReputation === 'function') { const _apLoadRep = loadReputation; loadReputation = async function () { try { apRepHead(); } catch (_) {} return _apLoadRep.apply(this, arguments); }; }
+  if (typeof navigate === 'function') { const _apNav = navigate; navigate = function (view) { const r = _apNav.apply(this, arguments); if (view === 'team') { try { apTeamMount(); } catch (e) { console.warn('team tabs', e); } } if (['reputation', 'groups', 'group'].includes(view)) { const sw = document.getElementById('tb-search-wrap'); if (sw) sw.style.display = 'none'; } return r; }; }
 })();
