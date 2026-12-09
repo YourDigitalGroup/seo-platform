@@ -39,7 +39,7 @@
 // ============================================================================
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const REPORT_VERSION = "2.5.1";
+const REPORT_VERSION = "2.5.2";
 const ENGINE_NAMES: Record<string, string> = {
   chatgpt: "ChatGPT", google_ai_overviews: "Google AI Overviews", google_ai_mode: "Google AI Mode",
   gemini: "Gemini", perplexity: "Perplexity", copilot: "Copilot", claude: "Claude", grok: "Grok",
@@ -145,7 +145,9 @@ Deno.serve(async (req) => {
       .select("id, run_at, domain_rating, org_keywords, org_traffic, org_keywords_top3, referring_domains, grade_technical, grade_onpage, grade_schema, grade_aeo, grade_eeat, grade_local, score, raw")
       // Newest 400 up to THIS report's audit (daily audits passed the old
       // oldest-first 200 cap within months, dropping the current audit out).
-      .eq("client_id", client.id).lte("run_at", currentAudit.run_at).order("run_at", { ascending: false }).limit(400);
+      // re-runs: only the best run of each day counts (audits.superseded); the
+      // report's own audit always stays in.
+      .eq("client_id", client.id).lte("run_at", currentAudit.run_at).or(`superseded.eq.false,id.eq.${currentAudit.id}`).order("run_at", { ascending: false }).limit(400);
     const audits = (allAudits || []).slice().reverse();
     let baseline: any = null; let baselineLocked = false;
     if (client.baseline_audit_id) {
