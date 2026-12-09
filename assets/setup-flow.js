@@ -1179,7 +1179,7 @@ function sfGuideBody(s) {
   if (s.id === 'build') {
     const handed = su.am && su.am.done_at;
     const stale = PK.audit && handed && String(PK.audit.run_at || '') < String(handed);
-    return `<p class="sf-why">One button runs the audit, finds competitors and gaps, writes the fixes and drafts the first content, using everything from the intake.</p>
+    return `<p class="sf-why">One button runs the audit, finds competitors and gaps, writes the fixes and suggests the first topics, using everything from the intake. You approve the topics on Write content, then they're written.</p>
       <div class="sf-chk">
         ${PK.audit ? sfRow(stale && !ch.build ? 'warn' : 'ok', `Package built ${esc(sfFmtLong(PK.audit.run_at))}`,
           stale && !ch.build ? 'It was built before the intake was finished. Rebuild so the goals and searches shape the plan.' : 'Audit, plan and drafts are ready.',

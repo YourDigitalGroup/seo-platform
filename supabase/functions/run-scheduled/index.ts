@@ -52,7 +52,7 @@ const json = (b: unknown, s = 200) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 
 const FRESH_HOURS = 20;
-const SCHED_VERSION = "1.7.0";   // echoed in every response so a stale deploy is self-evident
+const SCHED_VERSION = "1.7.1";   // echoed in every response so a stale deploy is self-evident
 const STALE_JOB_MIN = 30;        // a background audit never legitimately runs this long
 const MAX_RATE_RETRIES = 4;
 
@@ -199,13 +199,15 @@ Deno.serve(async (req) => {
 
     if (mode === "draft-backlog") {
       // Topics with no draft, for active clients, oldest campaign month first.
+      // Only topics a person approved (topic_approved_at, console V5.68.0):
+      // a new topic waits on Write content until someone approves it.
       const n = Math.min(Math.max(1, Number(limit) || 4), 12);
       const { data: act } = await supa.from("clients").select("id").eq("status", "active").limit(500);
       const ids = (act || []).map((c: any) => c.id);
       const { data: pks } = ids.length ? await supa.from("packages").select("id, client_id").in("client_id", ids) : { data: [] as any[] };
       const pkIds = (pks || []).map((p: any) => p.id);
       const { data: tops } = pkIds.length ? await supa.from("content_topics").select("id, package_id, created_at")
-        .in("package_id", pkIds).eq("status", "queued").order("created_at", { ascending: true }).limit(1000) : { data: [] as any[] };
+        .in("package_id", pkIds).eq("status", "queued").not("topic_approved_at", "is", null).order("created_at", { ascending: true }).limit(1000) : { data: [] as any[] };
       const tIds = (tops || []).map((t: any) => t.id);
       const have = new Set<string>();
       for (let i = 0; i < tIds.length; i += 200) {

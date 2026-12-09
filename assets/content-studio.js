@@ -40,6 +40,7 @@ const ctWords = s => (String(s || '').replace(/[#*_>`\-\[\]()!]/g, ' ').match(/\
 const ctLong = t => ['blog', 'pillar', 'landing', 'service'].includes(t.kind);
 const ctDeliv = t => ((PK && PK.campaign) || []).find(d => d.topic_id === t._id) || null;
 const ctMonthOf = t => { const d = ctDeliv(t); return d ? (d.month_offset || 1) : 0; };
+const ctInTray = t => { const d = ctDeliv(t); return !!(d && d.state === 'tray'); };
 function ctNowMonth(c) { return c && c.engagement_start_date && typeof calMonthOf === 'function' ? calMonthOf(c.engagement_start_date, Date.now()) : 1; }
 function ctLastMonth(c) {
   const len = typeof contractLengthOf === 'function' ? contractLengthOf(c) : null;
@@ -72,6 +73,7 @@ function ctState(t, c, x) {
   }
   if (t.status === 'drafted') return { col: 'review' };
   if (t.status === 'drafting' || CT.writing[t._id]) return { col: 'writing' };
+  if (t.topicOk) return { col: 'writing', inLine: true };   // approved, waiting for the writer
   return { col: 'topic' };   // not written yet: waits in "Topics to approve"
 }
 
@@ -192,9 +194,9 @@ function ctPaint() {
   const gSched = typeof gbpSchedule === 'function' ? gbpSchedule() : {};
   const whenOf = t => { const d = dueAtOf(t); if (d) return Date.parse(d); const k = t._id || t.title; if (t.kind === 'gbp_post') return gSched[k] ? gSched[k].when.getTime() : null; return sched[k] ? Date.parse(sched[k]) : null; };
   // this month's pieces (website content; GBP posts get their own calendar)
-  const all = (PK.topics || []).map((t, i) => ({ t, i, m: ctMonthOf(t), st: ctState(t, c, x) }));
+  const all = (PK.topics || []).map((t, i) => ({ t, i, m: ctMonthOf(t), st: ctState(t, c, x) })).filter(o => !ctInTray(o.t));
   const inMonth = all.filter(o => o.t.kind !== 'gbp_post' && (o.m === m || (!o.m && m === nowM)));
-  const topics = inMonth.filter(o => o.st.col === 'topic');
+  const topics = all.filter(o => o.st.col === 'topic' && (o.m === m || (!o.m && m === nowM)));   // website pieces and Business Profile posts
   const cols = { writing: [], review: [], approved: [], live: [] };
   inMonth.forEach(o => { if (cols[o.st.col]) cols[o.st.col].push(o); });
   const gbpM = all.filter(o => o.t.kind === 'gbp_post' && (o.m === m || (!o.m && m === nowM)));
@@ -218,8 +220,8 @@ function ctPaint() {
     let score = '';
     if (t.body && o.st.col !== 'writing' && typeof scoreContent === 'function') { try { const sc = scoreContent(t.body, t.keyword, t.title, t.kind || 'blog').score; score = `<span class="ct-score ${sc >= 80 ? 'good' : sc >= 50 ? 'ok' : 'bad'}" title="Content score">${sc}</span>`; } catch (_) {} }
     const flagged = t.body && typeof qaScan === 'function' && qaScan(t.body).blocking.length;
-    const status = o.st.col === 'live' ? (o.st.live ? `<span class="ct-chip ok"><i class="fa-regular fa-circle-check"></i> Live</span>${o.st.url ? ` <a href="${esc(o.st.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">View</a>` : ''}` : `<span class="ct-chip blue"><i class="fa-regular fa-clock"></i> Scheduled on site</span>`) : o.st.col === 'writing' ? '<span class="ct-chip"><i class="fa-solid fa-circle-notch fa-spin"></i> Writing</span>' : '';
-    return `<div class="ct-item${age.includes('red') ? ' old' : ''}" onclick="ctOpen(${o.i})" title="Open the editor">
+    const status = o.st.col === 'live' ? (o.st.live ? `<span class="ct-chip ok"><i class="fa-regular fa-circle-check"></i> Live</span>${o.st.url ? ` <a href="${esc(o.st.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">View</a>` : ''}` : `<span class="ct-chip blue"><i class="fa-regular fa-clock"></i> Scheduled on site</span>`) : o.st.col === 'writing' ? (o.st.inLine ? `<span class="ct-chip">In line to write</span><button class="ct-btn ghost sm" onclick="event.stopPropagation();ctWriteTopic(${o.i})">Write now</button>` : '<span class="ct-chip"><i class="fa-solid fa-circle-notch fa-spin"></i> Writing</span>') : '';
+    return `<div class="ct-item${age.includes('red') ? ' old' : ''}" ${o.st.col === 'writing' ? 'style="cursor:default"' : `onclick="ctOpen(${o.i})" title="Open the editor"`}>
       <div class="ty" style="color:${ty[2]}"><i class="fa-solid ${ty[1]}"></i> ${esc(ty[0])}</div><b>${esc(t.title)}</b>
       <div class="mt">${when ? `<span><i class="fa-regular fa-calendar"></i> ${esc(ctDay(when))}</span>` : ''}${age}${score}${flagged ? '<span class="ct-chip red">Needs a fix</span>' : ''}${status}</div></div>`;
   };
@@ -239,7 +241,7 @@ function ctPaint() {
         <button onclick="ctShift(1)" ${m >= last ? 'disabled' : ''} aria-label="Next month"><i class="fa-solid fa-chevron-right"></i></button></div>
       <div class="ct-sum">${sum || 'Nothing planned this month'}${planned.length ? `<div class="ct-meter"><div><i style="width:${pct}%"></i></div><span>${doneN} of ${planned.length} planned pieces ready</span></div>` : ''}</div>
       <button class="ct-btn ghost sm" onclick="ctSuggest(this)"><i class="fa-regular fa-lightbulb"></i> Suggest topics</button>${primary}</div>
-    ${topics.length ? `<section class="ct-sec"><h3>Topics to <strong>approve</strong></h3><p class="lead">Nothing is written until a topic is approved. Fix the title or search first if it's off.</p><div class="ct-card">${topics.map(topicRow).join('')}</div></section>` : ''}
+    ${topics.length ? `<section class="ct-sec"><h3>Topics to <strong>approve</strong></h3><p class="lead" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="flex:1">Nothing is written until a topic is approved. Fix the title or search first if it's off.</span>${topics.length > 1 && !paused ? `<button class="ct-btn mint sm" onclick="ctApproveAll(${JSON.stringify(topics.map(o => o.t._id)).replace(/"/g, '&quot;')})"><i class="fa-solid fa-check-double"></i> Approve all ${topics.length}</button>` : ''}</p><div class="ct-card">${topics.map(topicRow).join('')}</div></section>` : ''}
     ${nothing ? `<div class="ct-card" style="text-align:center;padding:26px"><b style="color:var(--s-head)">Nothing to write in ${esc(monthName)}.</b>${nextW && m < last ? `<p style="color:var(--s-mut);margin:6px 0 0">Next up: Month ${m + 1} starts ${esc(ctDay(nextW.start))}.</p>` : ''}</div>`
       : `<section class="ct-sec"><h3>This month's <strong>writing</strong></h3><p class="lead">Click a card to read, edit and approve it. Anything waiting more than 14 days turns red.</p>
       <div class="ct-board">${CT_COLS.map(z => col(z.k)).join('')}</div></section>
@@ -295,6 +297,7 @@ async function ctWriteTopic(i) {
   const t = PK.topics[i]; if (!t || !t._id || CT.writing[t._id]) return;
   CT.writing[t._id] = true; t.status = 'drafting'; ctPaint();
   showToast(`Writing "${t.title}". It'll show up under Needs your review.`);
+  if (!t.topicOk) { const at = new Date().toISOString(); const { error: okErr } = await sb.from('content_topics').update({ topic_approved_at: at, topic_approved_by: me.id || null }).eq('id', t._id); if (!okErr) t.topicOk = at; }
   try {
     const { data, error } = await sb.functions.invoke('generate-content', { body: { topic_id: t._id } });
     if (error || (data && data.error)) throw new Error('failed');
@@ -305,8 +308,19 @@ async function ctWriteTopic(i) {
     showToast(`Draft ready: ${t.title}`, false, true);
   } catch (_) {
     t.status = 'queued';
-    showToast(`We couldn't write "${t.title}". Try again.`, true);
+    showToast(`We couldn't write "${t.title}". It's approved and stays in line, so the writer tries again tonight, or press Write now.`, true);
   } finally { delete CT.writing[t._id]; renderQueue(); }
+}
+async function ctApproveAll(ids) {
+  const list = (ids || []).map(id => PK.topics.findIndex(t => t._id === id)).filter(i => i >= 0);
+  if (!list.length) return;
+  const at = new Date().toISOString();
+  const { error } = await sb.from('content_topics').update({ topic_approved_at: at, topic_approved_by: me.id || null }).in('id', list.map(i => PK.topics[i]._id));
+  if (error) { showToast('Not approved: ' + error.message, true); return; }
+  list.forEach(i => { PK.topics[i].topicOk = at; });
+  showToast(`${list.length} topics approved. Writing them now.`, false, true);
+  // write two at a time so the page stays responsive
+  for (let k = 0; k < list.length; k += 2) await Promise.all(list.slice(k, k + 2).map(i => ctWriteTopic(i)));
 }
 async function ctReject(i, reason) {
   const t = PK.topics[i]; if (!t || !t._id) return;
