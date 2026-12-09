@@ -174,15 +174,27 @@ function calStyles() {
 
 // ── data ───────────────────────────────────────────────────────────────────
 const CAL_COLS = 'id,client_id,name,kind,engine,state,due_at,month_offset,topic_id,cadence,cadence_type,delivered_at,site_sync,seq,cycle_month,extra';
+// The API returns at most 1000 rows per request, whatever .limit() asks for,
+// so page through anything that can span many clients.
+async function calPaged(mk) {
+  const out = [];
+  for (let from = 0; from < 20000; from += 1000) {
+    const { data, error } = await mk().range(from, from + 999);
+    if (error) throw new Error(error.message);
+    out.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  return out;
+}
 async function calLoad(clientIds, range) {
-  let q = sb.from('deliverables').select(CAL_COLS).in('client_id', clientIds);
-  if (range) q = q.gte('due_at', new Date(range[0]).toISOString()).lt('due_at', new Date(range[1]).toISOString());
-  const { data, error } = await q.order('month_offset').order('seq').limit(5000);
-  if (error) throw new Error(error.message);
-  const items = data || [];
+  const items = await calPaged(() => {
+    let q = sb.from('deliverables').select(CAL_COLS).in('client_id', clientIds);
+    if (range) q = q.gte('due_at', new Date(range[0]).toISOString()).lt('due_at', new Date(range[1]).toISOString());
+    return q.order('month_offset').order('seq').order('id');
+  });
   CAL.seqRows = null; CAL.seqNo = null;
   if (range) {
-    try { const { data: all } = await sb.from('deliverables').select('id,client_id,name,kind,engine,month_offset,seq,due_at,state').in('client_id', clientIds).limit(10000); CAL.seqRows = all || null; } catch (_) {}
+    try { CAL.seqRows = await calPaged(() => sb.from('deliverables').select('id,client_id,name,kind,engine,month_offset,seq,due_at,state').in('client_id', clientIds).order('id')); } catch (_) { CAL.seqRows = null; }
   }
   const topics = [...new Set(items.map(d => d.topic_id).filter(Boolean))];
   CAL.topicStatus = {}; CAL.liveTopics = new Set();
