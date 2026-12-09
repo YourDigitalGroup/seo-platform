@@ -67,7 +67,7 @@ body{
   --sb-active:rgba(75,155,215,0.22); --sb-active-fg:#2F6FA8; --sb-border:rgba(43,72,99,0.12);
 }
 body[data-theme="dark"]{
-  /* V5.88.0: one blue family (hue 220): near-black navy page, every surface a lighter step of it */
+  /* V5.89.0: one blue family (hue 220): near-black navy page, every surface a lighter step of it */
   --s-canvas:#060C18; --s-card:#101828; --s-sunk:#0B1221; --s-sunk2:#162034;
   --s-border:#202B41; --s-div:#161F31;
   --s-head:#F0F3F9; --s-ink:#D7DDEA; --s-mut:#919DB6; --s-mut1:#B6C0D2;
@@ -472,6 +472,36 @@ body[data-theme="dark"] .apc.on.ga4{background:rgba(232,113,10,.13);border-color
 .apc-key-btn{font-size:11px;font-weight:700;padding:6px 10px;border-radius:7px;border:1px solid var(--line);background:none;color:var(--muted);cursor:pointer}
 .apc-key-btn.save{background:#1A3C5E;border-color:#1A3C5E;color:#fff}
 .reaudit-btn{font-size:11.5px;font-weight:700;padding:5px 12px;border-radius:999px;border:1px solid var(--blue,#4B9BD7);background:none;color:var(--blue,#4B9BD7);cursor:pointer;transition:.12s}
+.qmonth{display:flex;align-items:center;gap:10px} .qadd{margin-left:auto;border:1px solid var(--line);background:var(--s-card);color:var(--ink);border-radius:999px;padding:4px 12px;font:inherit;font-size:11.5px;font-weight:700;cursor:pointer;text-transform:none;letter-spacing:0}
+.qadd:hover{border-color:var(--s-blue-text);color:var(--s-blue-text)}
+.qdate{display:inline-flex;align-items:center;gap:5px;margin:4px 0 0 10px;border:1px solid var(--line);background:var(--s-card);color:var(--ink);border-radius:999px;padding:2px 10px;font:inherit;font-size:11.5px;font-weight:600;cursor:pointer}
+.qdate:hover{border-color:var(--s-blue-text);color:var(--s-blue-text)} .qdate.done{cursor:default;opacity:.65}
+/* new design: the content list as a card, one tidy line of details per piece */
+body:not(.sh-off) #queue{background:var(--s-card);border:1px solid var(--s-border);border-radius:18px;padding:4px 18px 10px;overflow:hidden}
+body:not(.sh-off) #queue .qrow.qedit{grid-template-columns:minmax(0,1fr) 140px 130px 92px 196px 34px;gap:14px;padding:12px 6px;border-bottom:1px solid var(--s-border);border-radius:12px;transition:background .15s}
+body:not(.sh-off) #queue .qrow.qedit:not(.qhead):hover{background:var(--s-sunk)}
+body:not(.sh-off) #queue .qrow.qhead{background:none;color:var(--s-mut);font-size:11px;letter-spacing:.06em;padding:14px 6px 10px}
+body:not(.sh-off) #queue .qrow.qedit>span:first-child{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
+body:not(.sh-off) #queue .qtitle{flex:1 1 calc(100% - 26px);font-size:14px;font-weight:700;color:var(--s-head);padding:5px 8px;margin-left:-8px}
+body:not(.sh-off) #queue .qkw{padding-left:0!important;display:inline-flex;align-items:center;gap:4px}
+body:not(.sh-off) #queue .qkwin{width:16ch;min-width:0}
+body:not(.sh-off) #queue .qdate{margin:0;border:1px solid var(--s-border)!important}
+body:not(.sh-off) #queue .qlink{display:inline-flex;align-items:center;gap:6px;padding-left:0;margin:0}
+body:not(.sh-off) #queue .qlink input{width:200px;border-radius:999px;background:var(--s-sunk);border-color:var(--s-border)}
+body:not(.sh-off) #queue .qsel{border:1px solid var(--s-border)!important;border-radius:999px;padding:7px 10px;font-size:12.5px;background:var(--s-card)}
+body:not(.sh-off) #queue .qacts{gap:6px}
+body:not(.sh-off) #queue .qopen{border:1px solid var(--s-border)!important;color:var(--s-ink);padding:5px 12px}
+body:not(.sh-off) #queue .qopen:hover{border-color:var(--s-blue-text);color:var(--s-blue-text);background:none}
+body:not(.sh-off) #queue .cx{display:flex;flex-direction:column;align-items:center;gap:2px}
+body:not(.sh-off) #queue .qmonth{font-size:13px;letter-spacing:.04em;color:var(--s-head);padding:18px 6px 8px;border-bottom:1px solid var(--s-border);margin:0}
+body:not(.sh-off) #queue .qsub{padding:10px 6px 2px;color:var(--s-mut)}
+body:not(.sh-off) #queue .addrow,body:not(.sh-off) #queue .qbar{padding:12px 6px 4px}
+body:not(.sh-off) #queue [data-pd-drop].pd-over{border-radius:12px}
+@media(max-width:1100px){ body:not(.sh-off) #queue .qrow.qedit{grid-template-columns:minmax(0,1fr) 130px 92px 170px 34px} body:not(.sh-off) #queue .qrow.qedit>*:nth-child(3){display:none} }
+@media(max-width:680px){ body:not(.sh-off) #queue .qrow.qedit{grid-template-columns:minmax(0,1fr) 34px} body:not(.sh-off) #queue .qrow.qedit>*:nth-child(2),body:not(.sh-off) #queue .qrow.qedit>*:nth-child(3),body:not(.sh-off) #queue .qrow.qedit>*:nth-child(4){display:none} body:not(.sh-off) #queue .qrow.qedit>.qacts{grid-column:1/-1} }
+.qgrip{display:inline-flex;align-items:center;justify-content:center;width:18px;height:26px;color:var(--s-mut);cursor:grab;opacity:.45;border-radius:6px;flex:0 0 18px}
+.qrow:hover .qgrip{opacity:1} .qgrip:hover{background:var(--s-sunk);color:var(--s-blue-text)}
+.qrow[data-pd]{cursor:grab} .qrow[data-pd] input,.qrow[data-pd] select,.qrow[data-pd] button{cursor:auto} .qrow[data-pd] button{cursor:pointer}
 .reaudit-btn:hover{background:var(--blue,#4B9BD7);color:#fff} .reaudit-btn:disabled{opacity:.55;cursor:default}
 .ah-admin{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);background:var(--mist);border-radius:10px;padding:8px 12px;margin-bottom:10px}
 .ah-admin i{margin-right:4px} .ah-table tr.ah-drop td{opacity:.6}
@@ -580,6 +610,19 @@ body[data-theme="dark"] .apc.on.ga4{background:rgba(232,113,10,.13);border-color
 .dtag{font-size:11px;font-weight:700;color:var(--muted)}
 .dtag.cad-recurring{color:#2563EB} .dtag.cad-fixed_quantity{color:#B45309} .dtag.cad-one_time{color:#7C3AED} .dtag.cad-continuous{color:#16A34A}
 .drow.dgrp{background:var(--mist);padding:7px 18px;font-size:10px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
+body:not(.sh-off) .deliv{background:var(--s-card);border:1px solid var(--s-border);border-radius:18px;padding:4px 14px}
+body:not(.sh-off) .drow{grid-template-columns:30px minmax(0,1fr) 110px 170px;gap:14px;padding:12px 6px;border-bottom:1px solid var(--s-border);font-size:14px}
+body:not(.sh-off) .drow>span:nth-child(3),body:not(.sh-off) .drow>span:nth-child(4){justify-self:start}
+body:not(.sh-off) .drow.dhead,body:not(.sh-off) .drow.dgrp{background:none;color:var(--s-mut);font-size:11px;letter-spacing:.06em}
+body:not(.sh-off) .drow.dgrp{padding:16px 6px 6px;color:var(--s-head)}
+body:not(.sh-off) .chk{width:26px;height:26px;border-radius:50%;background:var(--s-tint-green);color:var(--s-green-text);font-size:11px}
+body:not(.sh-off) .chk.pend{background:var(--s-tint-warn);color:var(--s-warn-text)}
+body:not(.sh-off) .dpill{background:var(--s-sunk);color:var(--s-ink);font-size:12px}
+body:not(.sh-off) .dtag{font-size:12px;padding:4px 10px;border-radius:999px;background:var(--s-sunk)}
+body:not(.sh-off) .dtag.cad-recurring{background:var(--s-tint-blue);color:var(--s-blue-text)} body:not(.sh-off) .dtag.cad-fixed_quantity{background:var(--s-tint-warn);color:var(--s-warn-text)}
+body:not(.sh-off) .dtag.cad-one_time{background:#F3EBFF;color:#7C3AED} body:not(.sh-off) .dtag.cad-continuous{background:var(--s-tint-green);color:var(--s-green-text)}
+body[data-theme="dark"]:not(.sh-off) .dtag.cad-one_time{background:rgba(124,58,237,.18);color:#C4B5FD}
+@media(max-width:680px){ body:not(.sh-off) .drow{grid-template-columns:30px minmax(0,1fr) auto} body:not(.sh-off) .drow>span:nth-child(3){display:none} }
 
 /* report — white-labeled preview (the client-facing artifact) */
 .report-wl{border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin-bottom:14px}
@@ -934,7 +977,21 @@ footer .fbadges{display:flex;gap:18px}
 .rm-item{display:flex;align-items:center;gap:6px;font-size:11px;line-height:1.3;margin-bottom:6px;color:var(--s-mut1)}
 .rm-dot{width:7px;height:7px;border-radius:50%;flex:0 0 7px}
 .rm-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rm-item.st-delivered .rm-nm,.rm-item.st-ready .rm-nm{text-decoration:line-through;color:var(--muted)}
+.rm-item.st-skipped .rm-nm{text-decoration:line-through;color:var(--muted)} .rm-item.st-delivered .rm-nm{color:var(--muted)}
+.rm-ic{font-size:11px;flex:0 0 12px;margin-top:2px} .rm-ic.ok{color:var(--s-green-text)} .rm-ic.wr{color:var(--s-blue-text)} .rm-ic.sk{color:var(--muted)}
+.rm-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:0 0 10px} .rm-legend i{margin-right:4px} .rm-legend .fa-circle-check{color:var(--s-green-text)} .rm-legend .fa-pen-to-square{color:var(--s-blue-text)}
+body:not(.sh-off) .rm-grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))!important;gap:12px}
+body:not(.sh-off) .rm-col{background:var(--s-card);border:1px solid var(--s-border);border-radius:16px;padding:12px 14px}
+body:not(.sh-off) .rm-col.past{background:var(--s-sunk)}
+body:not(.sh-off) .rm-col.cur{border-color:var(--s-blue-text);box-shadow:0 0 0 3px var(--s-tint-blue)}
+body:not(.sh-off) .rm-mh{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--s-head)} .rm-mh small{font-weight:700;color:var(--muted);letter-spacing:0}
+body:not(.sh-off) .rm-col.cur .rm-mh{color:var(--s-blue-text)}
+body:not(.sh-off) .rm-item{align-items:flex-start;font-size:12.5px;color:var(--s-ink);margin-bottom:7px}
+body:not(.sh-off) .rm-item .rm-dot{margin-top:5px}
+body:not(.sh-off) .rm-nm{white-space:normal;overflow:visible;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+body:not(.sh-off) .rm-nm .rm-chip{margin-left:6px;vertical-align:1px}
+body:not(.sh-off) .rm-cont{background:var(--s-tint-green);border:0;border-radius:14px;padding:10px 14px}
+body:not(.sh-off) .rm-cont-item{font-size:12.5px;color:var(--s-ink)}
 .rm-none{font-size:12px;color:var(--muted)}
 .rm-cont{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:10px;background:var(--s-tint-green)}
 .rm-cont-lab{font-size:10px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#16A34A}
@@ -942,6 +999,7 @@ footer .fbadges{display:flex;gap:18px}
 .rm-chip{font-size:9px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;padding:1px 5px;border-radius:6px;flex:0 0 auto}
 .rm-chip.once{background:#F3EBFF;color:#7C3AED}
 .rm-chip.fixed{background:#FFF4E0;color:#B45309}
+body[data-theme="dark"] .rm-chip.once{background:rgba(124,58,237,.2);color:#C4B5FD} body[data-theme="dark"] .rm-chip.fixed{background:rgba(232,153,35,.18);color:#EDBB78}
 @media(max-width:900px){.rm-grid{grid-template-columns:repeat(3,1fr)!important}}
 /* content score (Rank-Math-style) */
 .cs{margin:10px 0 4px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--mist)}
@@ -1079,7 +1137,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.88.0</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.89.0</div>
   </div>
   </div>
 </div>
@@ -1176,7 +1234,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.88.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.89.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1224,7 +1282,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.88.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.89.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1393,7 +1451,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.88.0 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.89.0 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1411,7 +1469,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.88.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.89.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1486,7 +1544,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.88.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.89.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -2275,7 +2333,7 @@ async function replanCampaign(c){
   const span=horizonOf(c), cur=cycleOf(c);
   // 'skipped' rows normally live in the past (mid-campaign imports); one at or
   // past the current month means the campaign month moved earlier — re-fund it.
-  const replannable=d=>(d.state==='planned'||d.state==='skipped') && !d.topic_id && !d.extra && (d.month_offset||1)>=cur;   // extras (V5.88.0) are never re-planned away
+  const replannable=d=>(d.state==='planned'||d.state==='skipped') && !d.topic_id && !d.extra && (d.month_offset||1)>=cur;   // extras (V5.89.0) are never re-planned away
   const keep=all.filter(d=>!replannable(d)), drop=all.filter(replannable);
   if(drop.length){
     const {error}=await sb.from('deliverables').delete().in('id',drop.map(d=>d.id));
@@ -2707,7 +2765,7 @@ function renderRoadmap(){
   }
   const len=contractLengthOf(c);
   const span=Math.max(len||EVERGREEN_HORIZON, ...camp.map(d=>d.month_offset||1));
-  const done=s=>s==='delivered'||s==='ready';
+  const done=s=>s==='delivered';   // "ready" = written, not yet out
   const cur=currentCycle(), total=camp.length, doneTotal=camp.filter(d=>done(d.state)).length;
   const cyc=camp.filter(d=>d.month_offset===cur), cycDone=cyc.filter(d=>done(d.state)).length;
   const ofLab=len?`of ${len}`:'· evergreen';
@@ -2716,17 +2774,20 @@ function renderRoadmap(){
   const alwaysOn=planServices(c.tier, clientAddons(c)).filter(s=>s.cadence==='continuous');
   if(alwaysOn.length) h+=`<div class="rm-cont"><span class="rm-cont-lab">Always-on</span>${alwaysOn.map(s=>
     `<span class="rm-cont-item" title="${s.engine} · continuous monitoring — runs the whole engagement"><span class="rm-dot" style="background:${ENG_COLOR[s.engine]||'#888'}"></span>${esc(s.name)}</span>`).join('')}</div>`;
-  h+=`<div class="rm-grid" style="grid-template-columns:repeat(${Math.min(span,6)},1fr)">`;
+  h+=`<div class="rm-legend"><span><i class="fa-solid fa-circle-check"></i> Done</span><span><i class="fa-solid fa-pen-to-square"></i> Written, not out yet</span><span><i class="fa-regular fa-circle"></i> Planned</span></div>`;
+  h+=`<div class="rm-grid">`;
   for(let m=1;m<=span;m++){
     const items=camp.filter(d=>d.month_offset===m);
-    h+=`<div class="rm-col${m===cur?' cur':''}"><div class="rm-mh">Month ${m}${m===cur?' · now':''}</div>`;
+    const mDone=items.filter(d=>done(d.state)).length;
+    h+=`<div class="rm-col${m===cur?' cur':''}${m<cur?' past':''}"><div class="rm-mh"><span>Month ${m}${m===cur?' · now':''}</span>${items.length?`<small>${mDone}/${items.length}</small>`:''}</div>`;
     if(!items.length) h+=`<div class="rm-none">—</div>`;
     items.forEach(d=>{
       const nm=(d.name||'').replace(/ — Month \d+$/,'');
       const ct=inferCadenceType(d);
       const chip= ct==='one_time'?`<span class="rm-chip once">setup</span>`
                 : ct==='fixed_quantity'?`<span class="rm-chip fixed">of contract</span>`:'';
-      h+=`<div class="rm-item st-${d.state}" title="${d.engine}${d.auto?' · auto':' · manual'} · ${d.state} · ${d.cadence||''}"><span class="rm-dot" style="background:${ENG_COLOR[d.engine]||'#888'}"></span><span class="rm-nm">${nm}</span>${chip}</div>`;
+      const ic=d.state==='delivered'?'<i class="fa-solid fa-circle-check rm-ic ok"></i>':d.state==='ready'?'<i class="fa-solid fa-pen-to-square rm-ic wr"></i>':d.state==='skipped'?'<i class="fa-solid fa-ban rm-ic sk"></i>':`<span class="rm-dot" style="background:${ENG_COLOR[d.engine]||'#888'}"></span>`;
+      h+=`<div class="rm-item st-${d.state}" title="${esc(d.engine)}${d.auto?' · automated':' · by hand'} · ${d.state==='ready'?'written, not out yet':d.state}${d.cadence?' · '+esc(d.cadence):''}">${ic}<span class="rm-nm">${esc(nm)}${chip}</span></div>`;
     });
     h+=`</div>`;
   }
@@ -5593,24 +5654,28 @@ function renderQueue(){
   const gbpIn={}; ordered.forEach(x=>{ if(x.t.kind==='gbp_post') gbpIn[x.m]=(gbpIn[x.m]||0)+1; });
   let lastM=-1, gbpHead=-1;
   const gSch=gbpSchedule();
-  const rowFor=(t,i)=>{
+  const rowFor=(t,i,m)=>{
     const openable=(t.status==='drafted'||t.status==='approved');
     const gw=t.kind==='gbp_post'&&gSch[t._id||t.title];
-    return `<div class="qrow qedit">
-      <span><input class="qtitle" value="${esc(t.title)}" oninput="editTopicTitle(${i},this.value)" onchange="saveTopicTitle(${i},this.value)"><span class="qkw" style="font-size:11px;color:var(--muted);padding-left:10px">↳ <input class="qkwin" value="${esc(t.keyword)}" placeholder="target keyword" onchange="saveTopicKeyword(${i},this.value)" title="Target keyword the piece is written around. Change it here; you'll be asked whether to rewrite the draft for the new keyword.">${t.source==='manual'?' · manual':''}${gw?` · posts ${gw.when.toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'America/Chicago'})}${gw.catchup?' (catch-up)':''}`:''}</span>
+    const dv=(PK.campaign||[]).find(x=>x.topic_id===t._id);
+    const live=!!deliveredAt(t)&&!gbpSchedOf(t);
+    const dueMs=dv&&dv.due_at?Date.parse(dv.due_at):(gw?+gw.when:0);
+    const dateChip=dv?`<button class="qdate${live?' done':''}" onclick="event.stopPropagation();${live?'':`calMoveTo('${dv.id}',this)`}" title="${live?'Already live':'Change the date'}"><i class="fa-regular fa-calendar"></i> ${dueMs?new Date(dueMs).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'America/Chicago'}):'Pick a date'}</button>`:'';
+    return `<div class="qrow qedit"${dv&&!live?` data-pd="${dv.id}"`:''}${m?` data-pd-drop="month:${m}"`:''}>
+      <span>${dv&&!live?`<span class="qgrip" title="Drag to another month"><i class="fa-solid fa-grip-vertical"></i></span>`:''}<input class="qtitle" value="${esc(t.title)}" oninput="editTopicTitle(${i},this.value)" onchange="saveTopicTitle(${i},this.value)"><span class="qkw" style="font-size:11px;color:var(--muted);padding-left:10px">↳ <input class="qkwin" value="${esc(t.keyword)}" placeholder="target keyword" onchange="saveTopicKeyword(${i},this.value)" title="Target keyword the piece is written around. Change it here; you'll be asked whether to rewrite the draft for the new keyword.">${t.source==='manual'?' · manual':''}${gw&&gw.catchup?' · catch-up':''}</span>${dateChip}
         ${(t.kind==='blog'||t.kind==='gbp_post'||t.kind==='pillar')?`<span class="qlink">links to <input value="${esc(t.link||'')}" placeholder="/page-to-link-back-to" onchange="setLinkTarget(${i},this.value)" title="The piece links its focus keyword back to this page — auto-picked, change it if the engine guessed wrong">${t.image?`<i class="fa-solid fa-image" title="image attached"></i>`:''}</span>`:''}</span>
       <span><select class="qsel" onchange="changeKind(${i},this.value)">${kindOpts(t.kind)}</select></span>
       <span><select class="qsel" onchange="changeModel(${i},this.value)">${modelOpts(t.model)}</select></span>
       <span><span class="qstatus qs-${t.status}${t.status==='approved'&&t.approval?' qa-'+t.approval:''}">${statusLabel(t)}</span></span>
-      <span class="qacts">${openable?`<button class="qopen" onclick="openDraft(${i})">Open</button>`:''}${openable&&t._id?`<button class="qopen" onclick="redraftTopic(${i})" title="Rewrite this piece from scratch for its current target keyword"><i class="fa-solid fa-rotate"></i> Redraft</button>`:''}${t._id&&placedByHand(t)&&t.status==='approved'?(deliveredAt(t)?`<button class="qopen" onclick="markPosted(${i},true)" title="Posted — click to undo"><i class="fa-solid fa-circle-check" style="color:var(--grow-d)"></i> Posted</button>`:`<button class="qopen" onclick="markPosted(${i})" title="${t.kind==='gbp_post'?'You posted this on the Google Business Profile':'You put this on the website by hand'} — takes it off the schedule and the email reminders"><i class="fa-regular fa-square-check"></i> Mark as posted</button>`):''}${t.body&&t._id?`<button class="qopen qtrello" onclick="submitPieceToTrello(${i})" title="Put this piece on the client's Trello card as a .txt file (publish date + full content)"><i class="fa-brands fa-trello"></i> Trello</button>`:''}</span>
-      <span class="cx">${t._id&&t.status!=='approved'?`<button class="cxbtn" title="Retire — remove from the campaign permanently (logged in the internal review)" onclick="retireTopic(${i})"><i class="fa-solid fa-ban"></i></button>`:''}<button class="cxbtn" title="Remove from queue" onclick="removeTopic(${i})">✕</button></span>
+      <span class="qacts">${openable?`<button class="qopen" onclick="openDraft(${i})">Open</button>`:''}${openable&&t._id?`<button class="qopen" onclick="redraftTopic(${i})" title="Rewrite this piece from scratch for its current target keyword"><i class="fa-solid fa-rotate"></i> Redraft</button>`:''}${t._id&&placedByHand(t)&&t.status==='approved'?(gbpSchedOf(t)?`<button class="qopen" onclick="markScheduled(${i},true)" title="Scheduled on the Business Profile — click to undo"><i class="fa-regular fa-calendar-check" style="color:var(--grow-d)"></i> Scheduled ${new Date(Date.parse(gbpSchedOf(t))).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</button>`:deliveredAt(t)?`<button class="qopen" onclick="markPosted(${i},true)" title="Posted — click to undo"><i class="fa-solid fa-circle-check" style="color:var(--grow-d)"></i> Posted</button>`:`<button class="qopen" onclick="markPosted(${i})" title="${t.kind==='gbp_post'?'You posted this on the Google Business Profile':'You put this on the website by hand'} — takes it off the schedule and the email reminders"><i class="fa-regular fa-square-check"></i> Mark as posted</button>${t.kind==='gbp_post'&&gbpPostDate(t)>Date.now()+864e5?`<button class="qopen" onclick="markScheduled(${i})" title="You scheduled it inside Google Business Profile for its date. It counts as done on that date."><i class="fa-regular fa-calendar-check"></i> Mark as scheduled</button>`:''}`):''}${t.body&&t._id?`<button class="qopen qtrello" onclick="submitPieceToTrello(${i})" title="Put this piece on the client's Trello card as a .txt file (publish date + full content)"><i class="fa-brands fa-trello"></i> Trello</button>`:''}</span>
+      <span class="cx">${t._id&&t.status!=='approved'?`<button class="cxbtn" title="Replace this topic: it's retired and a new one is suggested for the same slot" onclick="retireTopic(${i})"><i class="fa-solid fa-ban"></i></button>`:''}<button class="cxbtn" title="Remove this tactic from the plan" onclick="removeTopic(${i})">✕</button></span>
     </div>`;
   };
   let rows=ordered.map(({t,i,m})=>{
     let h='';
-    if(showMonths&&m!==lastM){ lastM=m; h=`<div class="qmonth">${m?`Month ${m}`:'Additional / unscheduled'}</div>`; }
+    if(showMonths&&m!==lastM){ lastM=m; h=`<div class="qmonth"${m?` data-pd-drop="month:${m}"`:''}><span>${m?`Month ${m}`:'Additional / unscheduled'}</span>${m&&!OFFLINE?`<button class="qadd" onclick="qAddTactic(this,${m})"><i class="fa-solid fa-plus"></i> Add one</button>`:''}</div>`; }
     if(t.kind==='gbp_post'&&gbpHead!==m&&gbpIn[m]>1){ gbpHead=m; h+=`<div class="qsub"><i class="fa-brands fa-google"></i> Google Business Profile posts · ${gbpIn[m]}</div>`; }
-    return h+rowFor(t,i);
+    return h+rowFor(t,i,m);
   }).join('');
   if(!PK.topics.length) rows=`<div class="qempty">No content queued. Select gap keywords above, or add a topic.</div>`;
   const counts=PK.topics.reduce((a,t)=>{a[t.model]=(a[t.model]||0)+1;return a;},{});
@@ -6080,10 +6145,26 @@ function editTopicTitle(i,v){ PK.topics[i].title=v; /* no re-render: keep focus 
 // strategist emails.
 function dueAtOf(t){ const d=(PK.campaign||[]).find(x=>x.topic_id===t._id&&x.due_at); return d?d.due_at:''; }
 function deliveredAt(t){ const d=(PK.campaign||[]).find(x=>x.topic_id===t._id); return d&&(d.delivered_at||(d.state==='delivered'?'1':''))||''; }
+// Business Profile posts scheduled ahead inside Google: done on the day they
+// actually post (delivered_at = that date), shown as "Scheduled" until then.
+function gbpSchedOf(t){ const d=(PK.campaign||[]).find(x=>x.topic_id===t._id); return d&&d.gbp_scheduled_at&&d.delivered_at&&Date.parse(d.delivered_at)>Date.now()?d.delivered_at:''; }
+function gbpPostDate(t){ const due=dueAtOf(t); if(due) return Date.parse(due); try{ const s=gbpSchedule()[t._id||t.title]; return s&&s.when?+s.when:0; }catch(_){ return 0; } }
+async function markScheduled(i, undo, quiet){
+  const t=PK.topics[i]; if(!t||!t._id||OFFLINE) return false;
+  let row;
+  if(undo) row={state:'ready', delivered_at:null, delivered_by:null, gbp_scheduled_at:null};
+  else { const when=gbpPostDate(t)||Date.now();
+    row={state:'delivered', delivered_at:new Date(Math.max(when, Date.now()-6e4)).toISOString(), delivered_by:me.id||null, gbp_scheduled_at:new Date().toISOString()}; }
+  const {error}=await sb.from('deliverables').update(row).eq('topic_id',t._id);
+  if(error){ if(!quiet) showToast('Not saved: '+error.message,true); return false; }
+  (PK.campaign||[]).forEach(x=>{ if(x.topic_id===t._id) Object.assign(x,row); });
+  if(!quiet){ renderQueue(); showToast(undo?'Marked as not scheduled':`Scheduled on the Business Profile for ${new Date(Date.parse(row.delivered_at)).toLocaleDateString(undefined,{month:'short',day:'numeric'})}. It counts as done that day.`, false, !undo); }
+  return true;
+}
 function placedByHand(t){ return t.kind==='gbp_post' || (t.status==='approved' && !(activeClient&&activeClient.wp_connected)); }
 async function markPosted(i, undo){
   const t=PK.topics[i]; if(!t||!t._id||OFFLINE) return;
-  const row = undo ? {state:'ready', delivered_at:null, delivered_by:null} : {state:'delivered', delivered_at:new Date().toISOString(), delivered_by:me.id||null};
+  const row = undo ? {state:'ready', delivered_at:null, delivered_by:null, gbp_scheduled_at:null} : {state:'delivered', delivered_at:new Date().toISOString(), delivered_by:me.id||null, gbp_scheduled_at:null};
   const {error}=await sb.from('deliverables').update(row).eq('topic_id',t._id);
   if(error){ showToast('Not saved: '+error.message,true); return; }
   (PK.campaign||[]).forEach(d=>{ if(d.topic_id===t._id) Object.assign(d,row); });
@@ -6142,10 +6223,59 @@ async function redraftTopic(i,confirmed){
 }
 function changeKind(i,k){ PK.topics[i].kind=k; PK.topics[i].model=modelForKind(k); renderQueue(); }
 function changeModel(i,m){ PK.topics[i].model=m; renderQueue(); }
-function removeTopic(i){
-  const t=PK.topics[i];
-  if(t.source==='gap'){ const g=PK.gaps.find(g=>g.kw===t.keyword); if(g) g.sel=false; }
-  PK.topics.splice(i,1); renderGaps(); renderQueue();
+// ✕ removes the tactic for real: the topic is retired and its slot leaves the
+// plan (an extra is deleted; a contract slot goes to "Not yet scheduled", so
+// the month shows it as short). It used to drop the row on screen only.
+// "Add one" on a month in the content list: a single blog, page or post in
+// that month (optionally with its topic), dated on a quiet weekday.
+function qAddTactic(btn, m){
+  if(typeof calAddTactic!=='function') return;
+  document.querySelectorAll('.cal-pop').forEach(x=>x.remove()); if(typeof calShelfStyles==='function') calShelfStyles();
+  const p=document.createElement('div'); p.className='cal-pop'; p.style.width='300px';
+  p.innerHTML=`<div style="font-weight:800;margin:0 0 8px">Add to Month ${m}</div>
+    <select class="k" style="width:100%;margin-bottom:8px">${CAL_ADDABLE.map(k=>`<option value="${k}">${esc(CAL_TYPES[k][0])}</option>`).join('')}</select>
+    <input class="tp" placeholder="Topic or keyword (optional)" style="width:100%;margin-bottom:8px;padding:8px 10px;border:1px solid var(--s-border);border-radius:10px;background:var(--s-card);color:var(--s-ink);font:inherit;font-size:13px">
+    <input type="date" class="dt" title="Optional day" style="width:100%;margin-bottom:8px;padding:8px 10px;border:1px solid var(--s-border);border-radius:10px;background:var(--s-card);color:var(--s-ink);font:inherit;font-size:13px">
+    <label style="display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--s-mut);margin-bottom:10px"><input type="checkbox" class="x"> Extra (not in the contract)</label>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="cal-btn">Cancel</button><button class="cal-btn pri">Add</button></div>`;
+  document.body.appendChild(p);
+  const r=btn.getBoundingClientRect(); p.style.left=Math.max(10,Math.min(window.innerWidth-320,r.left))+'px'; p.style.top=Math.min(window.innerHeight-300,r.bottom+6)+'px';
+  if(typeof calPopAway==='function') calPopAway(p);
+  const [no,go]=p.querySelectorAll('.cal-btn'); no.onclick=()=>p.remove();
+  go.onclick=async()=>{
+    const kind=p.querySelector('.k').value, topic=p.querySelector('.tp').value.trim(), dt=p.querySelector('.dt').value, x=p.querySelector('.x').checked; p.remove();
+    const d=await calAddTactic(kind, m, x, dt?Date.parse(dt+'T15:00:00Z'):0); if(!d) return;
+    if(topic&&PK.package_id){
+      const tc=s=>s.replace(/\b\w/g,c=>c.toUpperCase());
+      const {data:tp,error}=await sb.from('content_topics').insert({ package_id:PK.package_id, title:tc(topic), target_keyword:topic.toLowerCase(), kind, model:KIND_MODEL[kind]||'sonnet-4-6', status:'queued', source:'manual', location:(activeClient&&activeClient.market)||null }).select('id').single();
+      if(!error&&tp){ await sb.from('deliverables').update({ topic_id:tp.id }).eq('id', d.id); }
+      else if(error) showToast('Added the slot, but the topic didn\'t save: '+error.message, true);
+    }
+    await loadLiveAudit(); renderQueue();
+  };
+  setTimeout(()=>p.querySelector('.tp').focus(),30);
+}
+async function removeTopic(i){
+  const t=PK.topics[i]; if(!t) return;
+  if(t.source==='gap'){ const g=(PK.gaps||[]).find(g=>g.kw===t.keyword); if(g) g.sel=false; }
+  if(OFFLINE||!t._id){ PK.topics.splice(i,1); renderGaps(); renderQueue(); return; }
+  const d=(PK.campaign||[]).find(x=>x.topic_id===t._id);
+  if(deliveredAt(t)&&!gbpSchedOf(t)){ showToast('This one is already live or posted, so it stays in the plan.', true); return; }
+  const ok=await dialog({ title:'Remove from the plan', danger:true, okLabel:'Remove it',
+    body:`“<b>${esc(t.title)}</b>” is taken out of the campaign${d?(d.extra?' and this extra slot is deleted':`. Month ${d.month_offset||1} will show one ${esc((typeof CAL_TYPES!=='undefined'&&CAL_TYPES[d.kind]?CAL_TYPES[d.kind][0]:'piece').toLowerCase())} short, and you can put a slot back from the calendar`):''}.${t.status==='approved'?' It was already approved.':''}`});
+  if(!ok) return;
+  const { error } = await sb.from('content_topics').update({ status:'retired' }).eq('id', t._id);
+  if(error){ showToast('Could not remove it: '+error.message, true); return; }
+  if(d){
+    const r = d.extra ? await sb.from('deliverables').delete().eq('id', d.id)
+                      : await sb.from('deliverables').update({ state:'tray', due_at:null, topic_id:null, gbp_scheduled_at:null }).eq('id', d.id);
+    if(r.error) showToast('Topic removed, but its slot could not be updated: '+r.error.message, true);
+    try{ await sb.from('plan_changes').insert({ client_id:activeClient.id, deliverable_id:d.extra?null:d.id, title:`Removed: ${t.title}`, from_due:d.due_at||null, from_month:d.month_offset||1, site_result:d.extra?'Extra deleted':'Slot moved to Not yet scheduled' }); }catch(_){}
+    if(d.extra) PK.campaign=PK.campaign.filter(x=>x.id!==d.id); else Object.assign(d,{ state:'tray', due_at:null, topic_id:null });
+    if(typeof CAL!=='undefined'&&CAL.items){ if(d.extra) CAL.items=CAL.items.filter(x=>x.id!==d.id); else { const c=CAL.items.find(x=>x.id===d.id); if(c) Object.assign(c,{ state:'tray', due_at:null, topic_id:null }); } try{ calRerender(); }catch(_){} }
+  }
+  PK.topics.splice(i,1); renderGaps(); renderQueue(); if(typeof renderEngines==='function') renderEngines();
+  showToast(`Removed “${t.title}” from the plan.`, false, true);
 }
 function addTopic(){
   const v=document.getElementById('newtopic').value.trim();
@@ -6397,7 +6527,7 @@ function renderDeliverables(){
   SECTIONS.forEach(([key,label])=>{
     const rows=svcs.filter(s=>s.cadence===key); if(!rows.length) return;
     h+=`<div class="drow dgrp"><span></span><span>${label}</span><span></span><span></span></div>`;
-    rows.forEach(s=>{ h+=`<div class="drow"><span class="chk ${s.auto?'':'pend'}">${s.auto?'✓':'…'}</span><span style="font-weight:600">${esc(s.name)}</span><span class="dpill">${cap(s.engine)}</span><span class="dtag cad-${s.cadence}">${cadenceLabel(s)}</span></div>`; });
+    rows.forEach(s=>{ h+=`<div class="drow"><span class="chk ${s.auto?'':'pend'}" title="${s.auto?'Automated: the platform does this':'By hand: a person does this'}">${s.auto?'<i class="fa-solid fa-bolt"></i>':'<i class="fa-solid fa-hand"></i>'}</span><span style="font-weight:600">${esc(s.name)}</span><span class="dpill">${cap(s.engine)}</span><span class="dtag cad-${s.cadence}">${cadenceLabel(s)}</span></div>`; });
   });
   document.getElementById('deliv').innerHTML=h;
 }
@@ -6548,7 +6678,7 @@ async function generatePackage(){
       const n=data.counts||{content_topics:(PK&&PK.topics?PK.topics.length:0)};
       const fixIds = Array.isArray(data.fix_ids) ? data.fix_ids : [];
       showToast(`Audit complete — ${n.competitors||0} competitors · ${n.opportunities||0} opportunities · ${n.findings||0} findings · ${fixIds.length} fixes · ${n.content_topics||0} content pieces`, false, true);
-      // Fixes are written automatically; content topics wait for approval (V5.88.0). Kick off the fix
+      // Fixes are written automatically; content topics wait for approval (V5.89.0). Kick off the fix
       // artifacts in parallel so the package opens fully drafted. Then build the
       // client progress report. Each step is non-blocking on the others' results.
       // Auto-fill any contracted content slots the audit couldn't fund from
@@ -6556,7 +6686,7 @@ async function generatePackage(){
       const autoAdded = await autoFillTopics();
       if(activeClient!==c) return;
       const tasks = [];
-      // V5.88.0: new topics wait for a person to approve them (Write content →
+      // V5.89.0: new topics wait for a person to approve them (Write content →
       // Topics to approve); nothing is written until then.
       if((n.content_topics||0)+autoAdded > 0) setTimeout(()=>showToast(`${(n.content_topics||0)+autoAdded} new topic${((n.content_topics||0)+autoAdded)===1?' is':'s are'} waiting for approval on Write content`, false, true), 2500);
       // v1.8.1+: run-audit dispatches fix-writing server-side; we just watch
@@ -7521,10 +7651,14 @@ function contractMonthWindow(engS, m){
 // Website content publish dates (the Deploy file's schedule): each approved
 // piece publishes inside ITS campaign month, spread evenly, 2+ days apart,
 // never in the past. Shared by the Deploy file and "Submit to Trello".
-const publishesNow=t=>t.kind==='landing';
+// Targeted landing pages: "all at once" (default) publishes them as soon as
+// they reach the site; "drip" (setup.tlp_mode) spreads each across its own
+// contract month like any other piece.
+const tlpDrip=()=>!!(activeClient&&activeClient.setup&&activeClient.setup.tlp_mode==='drip');
+const publishesNow=t=>t.kind==='landing'&&!tlpDrip();
 function contentSchedule(){
-  // Targeted landing pages aren't scheduled: they publish as soon as the
-  // deploy file is imported (publishesNow), so they're left out here.
+  // Landing pages in "all at once" mode aren't scheduled: they publish as
+  // soon as the deploy file is imported (publishesNow), so they're left out.
   const deployable=(PK.topics||[]).filter(t=>t.body&&t.kind!=='gbp_post'&&t.status==='approved'&&!publishesNow(t));
   const DAY=24*3600*1000, NOW=Date.now();
   const monthOfT={}; (PK.campaign||[]).forEach(d=>{ if(d.topic_id) monthOfT[d.topic_id]=d.month_offset||1; });
@@ -8225,19 +8359,19 @@ async function init(){
 init();
 
 </script>
-<script src="assets/setup-coach.js?v=5.88.0"></script>
-<script src="assets/setup-flow.js?v=5.88.0"></script>
-<script src="assets/calendar.js?v=5.88.0"></script>
-<script src="assets/client-shell.js?v=5.88.0"></script>
-<script src="assets/content-studio.js?v=5.88.0"></script>
-<script src="assets/publish.js?v=5.88.0"></script>
-<script src="assets/dashboards.js?v=5.88.0"></script>
-<script src="assets/report-renew.js?v=5.88.0"></script>
-<script src="assets/topbar.js?v=5.88.0"></script>
-<script src="assets/shell.js?v=5.88.0"></script>
-<script src="assets/admin-pages.js?v=5.88.0"></script>
-<script src="assets/forms.js?v=5.88.0"></script>
-<script src="assets/links.js?v=5.88.0"></script>
-<script src="assets/coach-pages.js?v=5.88.0"></script>
+<script src="assets/setup-coach.js?v=5.89.0"></script>
+<script src="assets/setup-flow.js?v=5.89.0"></script>
+<script src="assets/calendar.js?v=5.89.0"></script>
+<script src="assets/client-shell.js?v=5.89.0"></script>
+<script src="assets/content-studio.js?v=5.89.0"></script>
+<script src="assets/publish.js?v=5.89.0"></script>
+<script src="assets/dashboards.js?v=5.89.0"></script>
+<script src="assets/report-renew.js?v=5.89.0"></script>
+<script src="assets/topbar.js?v=5.89.0"></script>
+<script src="assets/shell.js?v=5.89.0"></script>
+<script src="assets/admin-pages.js?v=5.89.0"></script>
+<script src="assets/forms.js?v=5.89.0"></script>
+<script src="assets/links.js?v=5.89.0"></script>
+<script src="assets/coach-pages.js?v=5.89.0"></script>
 </body>
 </html>

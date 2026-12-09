@@ -52,7 +52,8 @@ async function csLoadExtra(c, force) {
   return x;
 }
 async function csCheckWp(c, force) {
-  if (!c.wp_api_key) { CS.wp[c.id] = { connected: false, reason: 'no key' }; return CS.wp[c.id]; }
+  // no key: only ask the site (diagnosis) when someone presses Check again
+  if (!c.wp_api_key && !force) { CS.wp[c.id] = { connected: false, reason: 'no key' }; return CS.wp[c.id]; }
   if (!force && CS.wp[c.id]) return CS.wp[c.id];
   if (CS.wpBusy[c.id]) return null;
   CS.wpBusy[c.id] = true;
@@ -208,6 +209,7 @@ function csStyles() {
   .su2-sec>p.lead{margin:0 0 12px;color:var(--s-mut);font-size:14px}
   .su2-card{background:var(--s-card);border:1px solid var(--s-border);border-radius:22px;padding:18px 20px;box-shadow:0 1px 0 rgba(44,72,99,.04),0 8px 24px -12px rgba(44,72,99,.12)}
   .su2-site{display:flex;gap:16px;align-items:flex-start}
+  .cs-diag{margin:8px 0 12px;padding:10px 14px;border-radius:12px;background:var(--s-tint-warn);color:var(--s-ink);font-size:13.5px;line-height:1.5} .cs-diag i{color:var(--s-warn-text);margin-right:4px} .cs-diag .fx{margin-top:4px;color:var(--s-ink)}
   .su2-site .big{width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:20px;flex:none}
   .su2-site.ok .big{background:var(--s-tint-green);color:var(--s-green-text)} .su2-site.wait .big{background:var(--s-tint-warn);color:var(--s-warn-text)} .su2-site.bad .big{background:var(--s-sunk);color:var(--s-mut)} .su2-site.manual .big{background:var(--s-tint-blue);color:var(--s-blue-text)} .su2-site.todo .big{background:var(--s-sunk);color:var(--s-mut)}
   .su2-site h4{margin:0 0 4px;font-size:16.5px;font-weight:800;color:var(--s-head)} .su2-site p{margin:0 0 10px;color:var(--s-mut);font-size:14px}
@@ -433,12 +435,12 @@ function csSiteCard(c) {
   if (plat && plat !== 'wordpress') return `<div class="su2-site manual"><span class="big"><i class="fa-solid fa-hand"></i></span><div style="flex:1"><h4>Built on ${esc(csPlatName(plat))}: manual hand-off</h4><p>You get copy-ready text and a reminder for each piece instead of one-click publishing. Dates on the calendar still move the reminders.</p>${platSel}${facts}</div></div>`;
   const r = conn.site && conn.site.requested_at ? conn.site : null;
   const age = r ? csDays(r.requested_at) : null;
-  return `<div class="su2-site bad"><span class="big"><i class="fa-solid fa-plug"></i></span><div style="flex:1"><h4>Not connected yet</h4>
+  return `<div class="su2-site bad"><span class="big"><i class="fa-solid fa-plug"></i></span><div style="flex:1"><h4>Not connected yet</h4>${csDiag(wp)}
     <p>${plat === 'wordpress' || c.wp ? 'On our servers, the connector installs itself through Fortified 44i (SiteVitals) and then shows as connected here. If the client hosts the site themselves, send their web person the request.' : 'Tell us what the site is built on. WordPress sites get one-click publishing; others get a hand-off checklist.'}</p>
     ${r ? `<p style="color:${age > 14 ? '#C0392B' : 'var(--s-warn-text)'};font-weight:700">Request sent ${esc(csDate(r.requested_at))} by ${esc(r.by || 'us')} · waiting ${age} day${age === 1 ? '' : 's'}</p>` : ''}
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="su2-btn" onclick="csCopy('site')"><i class="fa-regular fa-copy"></i> Copy request for their web person</button>
       ${r ? `<button class="su2-btn ghost" onclick="csSetConn('site',null)">Clear</button>` : `<button class="su2-btn ghost" onclick="csMark('site')">I've sent it</button>`}
-      <button class="su2-btn ghost" onclick="csRecheck()"><i class="fa-solid fa-rotate"></i> Check again</button>${platSel}</div>${facts}</div></div>`;
+      <button class="su2-btn ghost" onclick="csRecheck()"${CS.checking === c.id ? ' disabled' : ''}>${CS.checking === c.id ? '<i class="fa-solid fa-circle-notch fa-spin"></i> Checking the site…' : '<i class="fa-solid fa-rotate"></i> Check again'}</button>${platSel}</div>${facts}</div></div>`;
 }
 function csRow(c, i) {
   const conn = csConn(c), r = conn[i.key] && conn[i.key].requested_at;
@@ -455,12 +457,23 @@ function csRow(c, i) {
   return `<li class="${i.state}"><span class="ic"><i class="${i.icon.startsWith('fa-brands') ? i.icon : 'fa-solid ' + i.icon}"></i></span><div style="min-width:0"><b>${esc(i.label)}</b><div class="tx">${esc(i.text)}</div>
     <div class="mt ${i.meta ? 'age' : ''}">${i.meta ? esc(i.meta) : ownerTxt ? 'Owner: ' + esc(ownerTxt) : ''}</div></div><div class="acts">${acts.join('')}</div></li>`;
 }
-async function csRecheck() { const c = activeClient; if (!c) return; CS.wp[c.id] = undefined; CS.extra[c.id] = null; csPaint(); await Promise.all([csCheckWp(c, true), csLoadExtra(c, true)]); csPaint(); }
+async function csRecheck() {
+  const c = activeClient; if (!c) return; CS.wp[c.id] = undefined; CS.extra[c.id] = null; CS.checking = c.id; csPaint();
+  await Promise.all([csCheckWp(c, true), csLoadExtra(c, true)]); CS.checking = null; csPaint();
+  const w = CS.wp[c.id] || {};
+  if (w.connected) showToast(`Connected: ${host0(c)} answered.`, false, true);
+  else showToast(`Not connected: ${w.reason || 'the site did not answer'}`, true);
+}
+// what the last check found and what to do about it (shown on the site card)
+function csDiag(wp) {
+  if (!wp || wp.connected || !wp.reason || wp.reason === 'no key') return '';
+  return `<div class="cs-diag"><div><i class="fa-solid fa-stethoscope"></i> <b>Last check${wp.at ? ' ' + esc(csDate(wp.at)) : ''}:</b> ${esc(wp.reason)}</div>${wp.fix ? `<div class="fx"><b>What to do:</b> ${esc(wp.fix)}</div>` : ''}</div>`;
+}
 function csMark(key) { csSetConn(key, { requested_at: new Date().toISOString(), by: me.name }); }
 // Fourge sites connect with the SEO package key generated in the site's own
 // Fourge admin (never shown again there; we only ever show its last 4).
 function csFourgeCard(c, wp, host, platSel) {
-  const failed = wp && !wp.connected && c.wp_api_key ? `<p style="color:#C0392B;font-weight:700">${esc(wp.reason || 'The site did not accept the key.')}</p>` : '';
+  const failed = wp && !wp.connected && c.wp_api_key ? csDiag(wp) || `<p style="color:#C0392B;font-weight:700">${esc(wp.reason || 'The site did not accept the key.')}</p>` : csDiag(wp);
   const have = c.wp_api_key ? `<p class="cs-fk-have"><i class="fa-solid fa-key"></i> Key on file ····${esc(String(c.wp_api_key).slice(-4))}</p>` : '';
   return `<div class="su2-site ${failed ? 'wait' : 'bad'}"><span class="big"><i class="fa-solid fa-plug"></i></span><div style="flex:1"><h4>${c.wp_api_key ? 'Fourge site: key not working' : 'Fourge site: add its key'}</h4>
     <p>Fourge sites take everything from here (posts, schedules, SEO fixes) once the site's SEO package key is saved. In the site's Fourge admin, go to <b>SEO Platform: Import package</b>, then <b>Automated delivery</b>, and press <b>Generate / rotate key</b> (super admins only). Paste it below. It's shown once there, so paste it straight in.</p>
