@@ -1,0 +1,266 @@
+// ════════════════════════════════════════════════════════════
+//  APP SHELL (console V5.69.0, redesign stage 7)
+//  The redesign's frame for every page:
+//    • Left navigation: My Day (with a count of what needs you), Clients,
+//      Calendar and, for super admins, Admin. Help and a collapse button at
+//      the bottom. On phones it becomes a bottom bar. Packages, Content
+//      queue, Technical fixes, Reports and Reputation are gone from the
+//      sidebar: they live inside each client now (and Reputation / Partner
+//      groups / Team under Admin).
+//    • Clients: one searchable list of every client (filters for partner,
+//      strategist, plan and status, "Mine" for strategists and AMs), so
+//      nobody has to start from a partner group.
+//    • Admin: Partner groups, Team & access, Reputation, and the team's
+//      workload with View as.
+//    • Calmer spacing everywhere: wider margins, more room between sections.
+//  The old sidebar items stay in the page (hidden) so nothing that points at
+//  them breaks.
+// ════════════════════════════════════════════════════════════
+const SH = { q: '', partner: '', strat: '', plan: '', status: 'active', mine: null, help: false };
+const SH_LOGO = `<svg class="sh-logo-full" viewBox="0 0 528.89 198.75" role="img" aria-label="44i Digital"><g id="logo-g" fill="#2c4863"><path d="m125.44,125.28l-80.56,46.51c-1.79,1.03-1.79,2.69,0,3.72l38.91,22.47c1.78,1.02,4.66,1.02,6.44,0l80.57-46.52c1.78-1.02,3.23-3.52,3.23-5.58v-25.19c0-2.05-1.45-4.54-3.23-5.57l-38.91-22.46c-1.78-1.04-3.23-.21-3.23,1.86v25.17c0,2.05-1.44,4.55-3.22,5.58Z" fill="#4b9bd7" /><path d="m90.23,53.14l80.57,46.52c1.78,1.02,3.23.19,3.23-1.86v-44.93c0-2.06-1.45-4.56-3.23-5.6L90.24.77c-1.78-1.03-4.67-1.03-6.45,0l-21.8,12.58c-1.79,1.03-3.23,3.54-3.23,5.58v44.94c0,2.06,1.44,2.89,3.23,1.86l21.8-12.59c1.78-1.02,4.66-1.02,6.44,0Z" fill="#4b9bd7" /><path d="m45.36,119.7V26.68c0-2.06-1.45-2.89-3.23-1.86L3.22,47.28c-1.78,1.02-3.22,3.52-3.22,5.59v93.02c0,2.05,1.44,4.55,3.22,5.58l21.8,12.59c1.78,1.01,4.66,1.01,6.44,0l38.92-22.47c1.77-1.04,1.77-2.69,0-3.72l-21.81-12.59c-1.78-1.03-3.22-3.53-3.22-5.58Z" fill="#4b9bd7" /><path d="m292.87,139.04v-10.27c0-1.22-.87-1.92-1.91-1.92h-79.19c-2.79,0-5.22-2.43-5.22-5.22v-17.4c0-.87.35-1.74.87-2.61l59.7-73.28c.87-1.04,2.09-1.56,3.31-1.56h23.32c6.26,0,9.22,6.43,5.05,11.48l-48.39,58.31c-1.74,1.91-.7,4.18,2.09,4.18h38.47c1.04,0,1.91-.7,1.91-1.92v-22.97c0-2.78,2.26-5.22,5.22-5.22h19.49c2.96,0,5.22,2.44,5.22,5.22v22.97c0,1.22.87,1.92,1.92,1.92h13.4c2.96,0,5.39,2.43,5.39,5.22v15.66c0,2.79-2.44,5.22-5.39,5.22h-13.4c-1.05,0-1.92.7-1.92,1.92v10.27c0,2.96-2.26,5.22-5.22,5.22h-19.49c-2.96,0-5.22-2.26-5.22-5.22Z" /><path d="m439.07,139.04v-10.27c0-1.22-.87-1.92-1.91-1.92h-79.19c-2.79,0-5.22-2.43-5.22-5.22v-17.4c0-.87.35-1.74.87-2.61l59.7-73.28c.87-1.04,2.09-1.56,3.31-1.56h23.32c6.26,0,9.23,6.43,5.05,11.48l-48.38,58.31c-1.74,1.91-.7,4.18,2.09,4.18h38.47c1.04,0,1.91-.7,1.91-1.92v-22.97c0-2.78,2.26-5.22,5.22-5.22h19.5c2.96,0,5.22,2.44,5.22,5.22v22.97c0,1.22.87,1.92,1.91,1.92h13.4c2.96,0,5.4,2.43,5.4,5.22v15.66c0,2.79-2.44,5.22-5.4,5.22h-13.4c-1.04,0-1.91.7-1.91,1.92v10.27c0,2.96-2.26,5.22-5.22,5.22h-19.5c-2.96,0-5.22-2.26-5.22-5.22Z" /><path d="m498.95,139.04v-71.01c0-2.97,2.26-5.22,5.22-5.22h19.49c2.96,0,5.22,2.26,5.22,5.22v71.01c0,2.96-2.26,5.22-5.22,5.22h-19.49c-2.96,0-5.22-2.26-5.22-5.22Z" /><path d="m498.95,44.28v-12.27c0-2.96,2.26-5.21,5.22-5.21h19.49c2.96,0,5.22,2.26,5.22,5.21v12.27c0,2.96-2.26,5.22-5.22,5.22h-19.49c-2.96,0-5.22-2.26-5.22-5.22Z" /><path d="m295.93,171.93v3.89c0,5.56-2.97,8.41-9.18,8.41h-7.63c-.43,0-.78-.34-.78-.77v-19.21c0-.43.34-.8.78-.8h7.63c6.21,0,9.18,2.98,9.18,8.49Zm-4.05-.09c0-3.2-1.78-4.6-5.13-4.6h-4.06c-.19,0-.34.13-.34.32v12.56c0,.19.15.32.34.32h4.09c3.32,0,5.1-1.4,5.1-4.62v-3.97Z" /><path d="m312.69,183.45v-19.21c0-.43.34-.8.78-.8h2.45c.43,0,.78.37.78.8v19.21c0,.43-.34.77-.78.77h-2.45c-.44,0-.78-.34-.78-.77Z" /><path d="m333.45,175.88v-4c0-5.74,2.91-8.9,8.96-8.9,3.7,0,6.16,1.3,8.01,4.03.25.35.19.78-.15,1.06l-1.7,1.33c-.38.28-.84.21-1.15-.18-1.12-1.72-2.71-2.55-4.97-2.55-2.98,0-4.96,1.42-4.96,4.94v4.44c0,3.47,1.92,4.96,5.46,4.96,1.68,0,3.05-.35,3.91-.77.18-.04.25-.16.25-.35v-3.28c0-.19-.12-.31-.31-.31h-5.33c-.44,0-.78-.35-.78-.77v-1.65c0-.46.34-.81.78-.81h8.71c.44,0,.78.35.78.81v7.82c0,.69-.1,1.09-.62,1.4-1.37.87-4.32,1.64-7.82,1.64-6.18,0-9.07-3.16-9.07-8.84Z" /><path d="m367.78,183.45v-19.21c0-.43.34-.8.78-.8h2.45c.44,0,.77.37.77.8v19.21c0,.43-.34.77-.77.77h-2.45c-.44,0-.78-.34-.78-.77Z" /><path d="m404.05,164.24v2.11c0,.44-.34.78-.78.78h-4.96c-.18,0-.31.12-.31.31v16.01c0,.43-.37.77-.8.77h-2.46c-.44,0-.78-.34-.78-.77v-16.01c0-.19-.12-.31-.3-.31h-5c-.44,0-.78-.34-.78-.78v-2.11c0-.43.34-.8.78-.8h14.61c.43,0,.78.37.78.8Z" /><path d="m416.84,183.11l6.17-19.15c.1-.31.38-.52.72-.52h4.13c.34,0,.62.22.71.52l6.21,19.15c.16.56-.15,1.11-.78,1.11h-2.27c-.56,0-.81-.22-.95-.77l-.98-2.95c-.05-.19-.18-.28-.36-.28h-7.27c-.18,0-.33.12-.37.28l-.97,2.95c-.12.56-.4.77-.87.77h-2.36c-.59,0-.97-.53-.78-1.11Zm11.66-6.24c.23,0,.34-.13.28-.34l-2.79-8.66c-.1-.28-.31-.28-.41,0l-2.76,8.66c-.06.21.07.34.28.34h5.39Z" /><path d="m464.62,181.24v2.21c0,.43-.34.77-.77.77h-12.02c-.43,0-.8-.34-.8-.77v-19.21c0-.43.35-.8.77-.8h2.46c.43,0,.77.37.77.8v15.92c0,.19.15.32.34.32h8.47c.44,0,.77.34.77.77Z" /></g></svg>`;
+function shIsAdmin() { return typeof dashIsAdmin === 'function' ? dashIsAdmin() : (me && me.role === 'admin'); }
+
+// ── styles ─────────────────────────────────────────────────────────────────
+function shStyles() {
+  if (document.getElementById('sh-css')) return;
+  const s = document.createElement('style'); s.id = 'sh-css';
+  s.textContent = `
+  body:not(.sh-off) .sidebar>.sb-label,body:not(.sh-off) .sidebar>.sb-item,body:not(.sh-off) .sidebar>.sb-cta,body:not(.sh-off) .sidebar>.sb-logo{display:none!important}
+  body:not(.sh-off) .sidebar{width:248px;background:var(--s-card);border-right:1px solid var(--s-border);padding:22px 14px 16px;transition:width .25s cubic-bezier(.22,1,.36,1);font-family:'Manrope',system-ui,sans-serif}
+  .sh-logo{display:flex;align-items:center;padding:0 10px 26px;cursor:pointer} .sh-logo svg{height:34px;width:auto;display:block} .sh-logo #logo-g{fill:var(--s-head)}
+  .sh-logo .mark{display:none;width:36px;height:36px} 
+  .sh-nav{display:grid;gap:4px}
+  .sh-item{display:flex;align-items:center;gap:13px;width:100%;padding:11px 12px;border:0;background:none;border-radius:12px;cursor:pointer;color:var(--s-mut1,#51708d);font:600 15px/1.2 'Manrope',system-ui,sans-serif;text-align:left;transition:background .2s,color .2s;position:relative}
+  .sh-item i{width:20px;text-align:center;font-size:16px;color:var(--s-faint)} .sh-item:hover{background:var(--s-sunk);color:var(--s-head)}
+  .sh-item.on{background:var(--s-tint-blue);color:var(--s-head)} .sh-item.on i{color:#629AD0}
+  .sh-item .bd{margin-left:auto;min-width:22px;height:22px;border-radius:99px;background:#629AD0;color:#fff;font-size:11.5px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;padding:0 7px}
+  .sh-div{height:1px;background:var(--s-border);margin:12px 8px}
+  .sh-bottom{display:grid;gap:2px;margin-bottom:10px} .sh-bottom .sh-item{font-size:14px;padding:9px 12px}
+  body.sh-collapsed:not(.sh-off) .sidebar{width:76px;padding-left:10px;padding-right:10px}
+  body.sh-collapsed .sh-item{justify-content:center;padding:12px 0} body.sh-collapsed .sh-item span,body.sh-collapsed .sh-item .bd{display:none}
+  body.sh-collapsed .sh-item .bd.dot{display:block;position:absolute;top:8px;right:14px;min-width:8px;width:8px;height:8px;padding:0;font-size:0}
+  body.sh-collapsed .sh-logo svg.sh-logo-full{height:24px} body.sh-collapsed .sb-user-meta,body.sh-collapsed .sb-user .hbtn{display:none}
+  body.sh-collapsed .sh-logo{padding:0 0 22px;justify-content:center}
+  body:not(.sh-off) .sb-user{border-top:1px solid var(--s-border);padding:14px 6px 0}
+  /* calmer pages */
+  body:not(.sh-off) .topbar{height:68px;padding:0 36px}
+  body:not(.sh-off) #home-body,body:not(.sh-off) #cal-all,body:not(.sh-off) .sh-page{max-width:1320px;margin:0 auto;padding:34px 44px 80px}
+  body:not(.sh-off) .wrap{max-width:1320px;padding:0 44px}
+  body:not(.sh-off) #v-package>.wrap,body:not(.sh-off) #v-package{padding-top:10px}
+  .sh-page{font-family:'Manrope',system-ui,sans-serif;color:var(--s-ink)}
+  .sh-page a,.dh-top a{color:#629AD0;text-decoration:none;font-weight:600} .sh-page a:hover,.dh-top a:hover{text-decoration:underline}
+  .sh-eyebrow{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#629AD0;margin:0 0 10px}
+  .sh-h1{font-size:40px;font-weight:500;letter-spacing:-.02em;line-height:1.08;color:var(--s-head);margin:0 0 10px} .sh-h1 b{font-weight:800}
+  .sh-hl{background:linear-gradient(transparent 62%,rgba(162,210,156,.75) 62%,rgba(162,210,156,.75) 88%,transparent 88%);padding:0 2px}
+  .sh-lead{font-size:17px;color:var(--s-mut);margin:0 0 32px;max-width:720px}
+  .sh-filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 14px}
+  .sh-in{border:1px solid var(--s-border);background:var(--s-card);color:var(--s-ink);border-radius:999px;padding:10px 16px;font:inherit;font-size:14px;min-width:0}
+  .sh-in.q{flex:1 1 280px} select.sh-in{flex:0 1 210px;cursor:pointer}
+  .sh-chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 26px}
+  .sh-chip{border:0;border-radius:999px;padding:8px 15px;font:inherit;font-size:13.5px;font-weight:700;background:var(--s-card);box-shadow:inset 0 0 0 1.5px var(--s-border);color:var(--s-ink);cursor:pointer}
+  .sh-chip.on{background:#2C4863;color:#fff;box-shadow:none} .sh-chip small{opacity:.7;font-weight:600;margin-left:5px}
+  .sh-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:20px}
+  .sh-card{background:var(--s-card);border:1px solid var(--s-border);border-radius:22px;padding:22px 24px;box-shadow:0 1px 0 rgba(44,72,99,.04),0 10px 30px -18px rgba(44,72,99,.18);cursor:pointer;transition:transform .2s,box-shadow .2s}
+  .sh-card:hover{transform:translateY(-2px);box-shadow:0 18px 36px -20px rgba(44,72,99,.35)}
+  .sh-card h4{margin:0 0 4px;font-size:17px;font-weight:800;color:var(--s-head)} .sh-card .g{font-size:13px;color:var(--s-mut)}
+  .sh-st{display:inline-flex;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700;background:var(--s-sunk);color:var(--s-mut)} .sh-st.warn{background:var(--s-tint-warn);color:var(--s-warn-text)} .sh-st.bad{background:var(--s-tint-crit);color:#C0392B} .sh-st.blue{background:var(--s-tint-blue);color:var(--s-blue-text)}
+  .sh-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:20px;margin:0 0 44px}
+  .sh-tile{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;background:var(--s-card);border:1px solid var(--s-border);border-radius:22px;padding:24px;cursor:pointer;transition:transform .2s,box-shadow .2s;text-align:left;font:inherit;color:inherit}
+  .sh-tile:hover{transform:translateY(-2px);box-shadow:0 18px 36px -20px rgba(44,72,99,.35)}
+  .sh-tile .ic{width:46px;height:46px;border-radius:14px;background:var(--s-tint-blue);color:#629AD0;display:flex;align-items:center;justify-content:center;font-size:19px;margin-bottom:16px}
+  .sh-tile b{display:block;font-size:17px;color:var(--s-head);margin-bottom:4px} .sh-tile span{font-size:14px;color:var(--s-mut)}
+  .sh-sec{margin:0 0 44px} .sh-sec h2{font-size:26px;font-weight:500;color:var(--s-head);margin:0 0 6px;letter-spacing:-.01em} .sh-sec h2 b{font-weight:800} .sh-sec>p{color:var(--s-mut);margin:0 0 18px;font-size:14.5px}
+  .sh-tbl{width:100%;border-collapse:collapse;background:var(--s-card);border:1px solid var(--s-border);border-radius:22px;overflow:hidden;font-size:14px}
+  .sh-tbl th{text-align:left;font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--s-mut);padding:16px 20px;border-bottom:1px solid var(--s-border)}
+  .sh-tbl td{padding:16px 20px;border-bottom:1px solid var(--s-border)} .sh-tbl tr:last-child td{border-bottom:0} .sh-tbl .num{text-align:right}
+  .sh-btn{border:0;border-radius:999px;padding:8px 15px;font:inherit;font-weight:700;font-size:13px;background:var(--s-card);color:var(--s-ink);box-shadow:inset 0 0 0 1.5px var(--s-border);cursor:pointer;display:inline-flex;gap:7px;align-items:center}
+  .sh-btn:hover{box-shadow:inset 0 0 0 1.5px #629AD0} .sh-btn.pri{background:#629AD0;color:#fff;box-shadow:none}
+  .sh-empty{padding:40px;text-align:center;color:var(--s-mut);background:var(--s-card);border:1px dashed var(--s-border);border-radius:22px}
+  .sh-help{position:fixed;top:0;right:0;bottom:0;width:min(420px,100vw);z-index:85;background:var(--s-card);box-shadow:-20px 0 60px -20px rgba(15,27,40,.4);padding:26px 28px;overflow:auto;font-family:'Manrope',system-ui,sans-serif;animation:topSlide .22s both}
+  .sh-help h3{margin:0 0 14px;font-size:20px;color:var(--s-head)} .sh-help ol,.sh-help ul{padding-left:20px;line-height:1.6;font-size:14px;color:var(--s-ink)} .sh-help .howto{background:none;border:0;padding:0}
+  @media (max-width:900px){
+    body:not(.sh-off) .sidebar{display:flex!important;position:fixed;top:auto;bottom:0;left:0;right:0;height:64px;width:auto!important;flex-direction:row;padding:0 6px!important;border-right:0;border-top:1px solid var(--s-border);z-index:70}
+    body:not(.sh-off) .sidebar>*:not(.sh-nav){display:none!important}
+    .sh-nav{display:flex;flex:1;gap:2px} .sh-div{display:none}
+    .sh-nav .sh-item{flex:1;flex-direction:column;gap:4px;padding:8px 2px;font-size:11px;justify-content:center} body.sh-collapsed .sh-nav .sh-item span{display:inline} .sh-nav .sh-item .bd{position:absolute;top:4px;right:18%;min-width:18px;height:18px;font-size:10px}
+    body:not(.sh-off) .main{padding-bottom:70px}
+    body:not(.sh-off) #home-body,body:not(.sh-off) #cal-all,body:not(.sh-off) .sh-page{padding:22px 16px 40px} body:not(.sh-off) .topbar{padding:0 16px} body:not(.sh-off) .wrap{padding:0 16px}
+    .sh-h1{font-size:30px}
+  }
+  `;
+  document.head.appendChild(s);
+}
+
+// ── sidebar ────────────────────────────────────────────────────────────────
+function shMount() {
+  const side = document.querySelector('.sidebar'); if (!side || document.getElementById('sh-nav')) return;
+  shStyles();
+  try { if (localStorage.getItem('seop_nav_collapsed') === '1') document.body.classList.add('sh-collapsed'); } catch (_) {}
+  const logo = document.createElement('div'); logo.className = 'sh-logo'; logo.innerHTML = SH_LOGO; logo.onclick = () => navigate('home');
+  const nav = document.createElement('nav'); nav.id = 'sh-nav'; nav.className = 'sh-nav'; nav.setAttribute('aria-label', 'Main');
+  nav.innerHTML = `<button class="sh-item" data-v="home" onclick="navigate('home')" title="My Day"><i class="fa-regular fa-sun"></i><span>My Day</span><b class="bd" id="sh-badge" style="display:none"></b></button>
+    <button class="sh-item" data-v="clients" onclick="navigate('clients')" title="Clients"><i class="fa-regular fa-address-book"></i><span>Clients</span></button>
+    <button class="sh-item" data-v="calendar" onclick="navigate('calendar')" title="Calendar"><i class="fa-regular fa-calendar"></i><span>Calendar</span></button>
+    <div class="sh-div" id="sh-admin-div"></div>
+    <button class="sh-item" data-v="admin" id="sh-admin" onclick="navigate('admin')" title="Admin"><i class="fa-solid fa-screwdriver-wrench"></i><span>Admin</span></button>`;
+  const bottom = document.createElement('div'); bottom.className = 'sh-bottom';
+  bottom.innerHTML = `<button class="sh-item" onclick="shHelp()" title="Help"><i class="fa-regular fa-circle-question"></i><span>Help</span></button>
+    <button class="sh-item" onclick="shCollapse()" title="Collapse menu" id="sh-col"><i class="fa-solid fa-angles-left"></i><span>Collapse menu</span></button>`;
+  side.insertBefore(logo, side.firstChild); logo.after(nav);
+  const user = side.querySelector('.sb-user'); side.insertBefore(bottom, user || null);
+  shPaintCollapse();
+  // pages
+  const canvas = document.getElementById('canvas');
+  if (canvas && !document.getElementById('v-clients')) {
+    const v1 = document.createElement('div'); v1.id = 'v-clients'; v1.style.display = 'none'; v1.innerHTML = '<div class="sh-page" id="sh-clients"></div>';
+    const v2 = document.createElement('div'); v2.id = 'v-admin'; v2.style.display = 'none'; v2.innerHTML = '<div class="sh-page" id="sh-admin-body"></div>';
+    canvas.appendChild(v1); canvas.appendChild(v2);
+  }
+}
+function shPaintCollapse() { const b = document.getElementById('sh-col'); if (!b) return; const c = document.body.classList.contains('sh-collapsed'); b.innerHTML = `<i class="fa-solid ${c ? 'fa-angles-right' : 'fa-angles-left'}"></i><span>${c ? 'Expand menu' : 'Collapse menu'}</span>`; b.title = c ? 'Expand menu' : 'Collapse menu'; }
+function shCollapse() { document.body.classList.toggle('sh-collapsed'); try { localStorage.setItem('seop_nav_collapsed', document.body.classList.contains('sh-collapsed') ? '1' : '0'); } catch (_) {} shPaintCollapse(); }
+function shActive(view) {
+  const map = { home: 'home', clients: 'clients', group: 'clients', package: 'clients', calendar: 'calendar', admin: 'admin', groups: 'admin', team: 'admin', reputation: 'admin' };
+  const k = map[view] || '';
+  document.querySelectorAll('.sh-item[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === k));
+  const ad = shIsAdmin();
+  ['sh-admin', 'sh-admin-div'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = ad ? '' : 'none'; });
+}
+function shBadge(n) { const b = document.getElementById('sh-badge'); if (!b) return; b.textContent = n > 99 ? '99+' : String(n); b.style.display = n ? '' : 'none'; b.classList.toggle('dot', !!n); }
+function shCountNeeds(rows) {
+  try {
+    const person = dashPerson(), team = dashTeamOf(person);
+    const mine = shIsAdmin() && !me.viewing ? rows : dashMine(rows, team, person);
+    return mine.filter(r => { const n = dashNext(r); return n.lane === 'blocked' || n.lane === 'ending' || r.dl.overdue || r.dl.today || r.topics_waiting; }).length;
+  } catch (_) { return 0; }
+}
+
+// ── help panel ─────────────────────────────────────────────────────────────
+function shHelp() {
+  const old = document.getElementById('sh-help'); if (old) { old.remove(); return; }
+  const p = document.createElement('div'); p.id = 'sh-help'; p.className = 'sh-help'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Help');
+  let body = '';
+  if (currentView === 'package') {
+    const n = typeof _ptab !== 'undefined' && _ptab !== 'all' ? _ptab : 1;
+    const h = document.querySelector(`#ptab-${n} .howto`);
+    body = h ? h.innerHTML : '';
+  }
+  const GEN = {
+    home: '<p><b>My Day</b> lists your clients by what needs doing first. The navy card says where to start. Each client card has one "Next" button that does the most important thing.</p><ul><li>Drag items in <b>This week</b> to another day. Scheduled posts on connected sites move too.</li><li>Clients that are on track are folded into one line at the bottom.</li><li>Press <b>/</b> to search for any client, partner or piece of content.</li></ul>',
+    clients: '<p><b>Clients</b> is every client in one list. Filter by partner, strategist, plan or status, or search by name or website. Click a card to open the client at its next step.</p>',
+    calendar: '<p><b>Calendar</b> shows every tactic by day. Drag a card to another day; the client\'s website follows. Click a client name to filter to just that client.</p>',
+    admin: '<p><b>Admin</b> holds the setup only super admins need: partner groups, who can sign in, reputation across clients, and each person\'s workload (with View as).</p>',
+  };
+  p.innerHTML = `<div style="display:flex;align-items:center;gap:10px;margin-bottom:6px"><h3 style="flex:1;margin:0">Help</h3><button class="sh-btn" onclick="document.getElementById('sh-help').remove()" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>
+    <div style="font-size:14.5px;line-height:1.6">${body || GEN[currentView] || GEN.home}</div>
+    <p style="font-size:13px;color:var(--s-mut);margin-top:20px">Shortcuts: <b>/</b> or <b>Ctrl+K</b> search · <b>c c</b> call coach (in the intake).</p>`;
+  document.body.appendChild(p);
+}
+
+// ── Clients page ───────────────────────────────────────────────────────────
+async function shRenderClients() {
+  const el = document.getElementById('sh-clients'); if (!el) return;
+  if (!el.innerHTML) el.innerHTML = '<div class="sh-empty"><i class="fa-solid fa-circle-notch fa-spin"></i> Loading clients…</div>';
+  let rows = [], all = [];
+  try { [rows, all] = await Promise.all([dashLoad(), topLoadClients()]); }
+  catch (e) { el.innerHTML = `<div class="sh-empty">Couldn't load clients: ${esc(e.message)}</div>`; return; }
+  const person = dashPerson(), team = dashTeamOf(person);
+  if (SH.mine === null) SH.mine = !shIsAdmin() && (team === 'seo' || team === 'am');
+  const byId = {}; rows.forEach(r => { byId[r.id] = r; });
+  const endDays = r => r && r.end && !r.evergreen ? Math.round((Date.parse(r.end) - Date.now()) / 864e5) : null;
+  const statusOf = (c, r) => { const s = c.status || 'active'; if (s === 'active') { const d = endDays(r); return d != null && d <= 45 ? 'ending' : 'active'; } if (s === 'suspended') return 'paused'; if (s === 'churned') return 'ended'; return s; };
+  let list = all.map(c => ({ c, r: byId[c.id], st: statusOf(c, byId[c.id]) }));
+  if (SH.mine) list = list.filter(x => team === 'am' ? (x.r && x.r.am_email && x.r.am_email === String(person.email || '').toLowerCase()) : x.c.strategist_id === person.id);
+  const q = SH.q.toLowerCase().trim();
+  const base = list.filter(x => (!q || [x.c.name, x.c.url, topGroupName(x.c.partner_group_id), topStratName(x.c.strategist_id)].join(' ').toLowerCase().includes(q))
+    && (!SH.partner || x.c.partner_group_id === SH.partner) && (!SH.strat || (SH.strat === '__none' ? !x.c.strategist_id : x.c.strategist_id === SH.strat)) && (!SH.plan || x.c.tier === SH.plan));
+  const STAT = [['all', 'All'], ['active', 'Active'], ['ending', 'Ending soon'], ['onboarding', 'Onboarding'], ['paused', 'Paused'], ['ended', 'Ended']];
+  const count = k => k === 'all' ? base.length : k === 'active' ? base.filter(x => x.st === 'active' || x.st === 'ending').length : base.filter(x => x.st === k).length;
+  const shown = base.filter(x => SH.status === 'all' || (SH.status === 'active' ? (x.st === 'active' || x.st === 'ending') : x.st === SH.status)).sort((a, b) => String(a.c.name || a.c.url).localeCompare(String(b.c.name || b.c.url)));
+  const groups = (typeof GROUPS !== 'undefined' && GROUPS || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  const strats = (typeof STRATEGISTS !== 'undefined' && STRATEGISTS || []);
+  const plans = [...new Set(all.map(c => c.tier).filter(Boolean))];
+  const card = (x, i) => {
+    if (x.r && typeof dashClientCard === 'function') return dashClientCard(x.r, dashNext(x.r), i);
+    const lab = { onboarding: ['blue', 'Onboarding'], paused: ['warn', 'Paused'], ended: ['', 'Ended'], suspended: ['warn', 'Paused'] }[x.st] || ['', x.st];
+    return `<div class="dh-acct md-card" onclick="topOpenClient('${esc(x.c.id)}')"><div style="display:flex;gap:8px;justify-content:space-between;align-items:flex-start"><div style="min-width:0"><h4>${esc(x.c.name || x.c.url)}</h4><div class="g">${esc(topGroupName(x.c.partner_group_id))} · ${esc(typeof planLabel === 'function' ? planLabel(x.c.tier) : x.c.tier || '')}</div></div><span class="sh-st ${lab[0]}">${esc(lab[1])}</span></div>
+      <div class="row2">${esc(topHost(x.c.url))} · ${esc(topStratName(x.c.strategist_id) || 'No strategist')}</div>
+      <div class="md-next"><span class="lbl">Next</span><span class="tx">${x.st === 'paused' ? 'Paused. Resume it from Report and renew.' : x.st === 'ended' ? 'Contract ended.' : 'Finish setting it up.'}</span><button class="dh-btn" onclick="event.stopPropagation();topOpenClient('${esc(x.c.id)}')">Open <i class="fa-solid fa-arrow-right"></i></button></div></div>`;
+  };
+  el.innerHTML = `<div class="sh-eyebrow">${SH.mine ? 'Your clients' : 'Every client'}</div><h1 class="sh-h1"><b class="sh-hl">${shown.length}</b> client${shown.length === 1 ? '' : 's'}</h1>
+    <p class="sh-lead">Search or filter, then click a client to open it at its next step.${shIsAdmin() || team === 'digital' ? ` <a href="#" onclick="event.preventDefault();navigate('reputation')">Reviews across every client</a>` : ''}</p>
+    <div class="sh-filters"><input class="sh-in q" id="sh-q" placeholder="Search by name, website, partner or strategist" value="${esc(SH.q)}" oninput="SH.q=this.value;clearTimeout(SH.qt);SH.qt=setTimeout(shRenderClients,200)">
+      <select class="sh-in" onchange="SH.partner=this.value;shRenderClients()"><option value="">Every partner</option>${groups.map(g => `<option value="${esc(g.id)}"${SH.partner === g.id ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}</select>
+      <select class="sh-in" onchange="SH.strat=this.value;shRenderClients()"><option value="">Every strategist</option><option value="__none"${SH.strat === '__none' ? ' selected' : ''}>No strategist yet</option>${strats.map(s => `<option value="${esc(s.id)}"${SH.strat === s.id ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
+      <select class="sh-in" style="flex-basis:150px" onchange="SH.plan=this.value;shRenderClients()"><option value="">Every plan</option>${plans.map(p => `<option value="${esc(p)}"${SH.plan === p ? ' selected' : ''}>${esc(typeof planLabel === 'function' ? planLabel(p) : p)}</option>`).join('')}</select>
+      ${team === 'seo' || team === 'am' || me.viewing ? `<button class="sh-chip ${SH.mine ? 'on' : ''}" onclick="SH.mine=!SH.mine;shRenderClients()">${SH.mine ? '<i class="fa-solid fa-check"></i> ' : ''}Mine only</button>` : ''}</div>
+    <div class="sh-chips">${STAT.map(([k, l]) => `<button class="sh-chip ${SH.status === k ? 'on' : ''}" onclick="SH.status='${k}';shRenderClients()">${l}<small>${count(k)}</small></button>`).join('')}</div>
+    ${shown.length ? `<div class="dh-accts sh-cards">${shown.map(card).join('')}</div>` : `<div class="sh-empty">No clients match. <a href="#" onclick="event.preventDefault();Object.assign(SH,{q:'',partner:'',strat:'',plan:'',status:'all'});shRenderClients()">Clear the filters</a></div>`}`;
+  const qi = document.getElementById('sh-q'); if (qi && document.activeElement !== qi && SH.focusQ) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); }
+}
+
+// ── Admin page ─────────────────────────────────────────────────────────────
+async function shRenderAdmin() {
+  const el = document.getElementById('sh-admin-body'); if (!el) return;
+  if (!shIsAdmin()) { el.innerHTML = '<div class="sh-empty">Admin is for super admins.</div>'; return; }
+  let rows = [];
+  try { rows = await dashLoad(); } catch (e) { rows = []; }
+  const people = (USERS || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  const sum = (m, f) => m.reduce((s, r) => s + (f(r) || 0), 0);
+  const seo = people.filter(u => dashTeamOf(u) === 'seo').map(u => { const m = dashMine(rows, 'seo', u); return { u, n: m.length, overdue: sum(m, r => r.dl.overdue), week: sum(m, r => r.dl.week), approve: sum(m, r => r.to_approve), topics: sum(m, r => r.topics_waiting), done: sum(m, r => r.live_month + r.dl.delivered_month) }; });
+  const ams = people.filter(u => dashTeamOf(u) === 'am').map(u => { const m = dashMine(rows, 'am', u); return { u, n: m.length, setup: m.filter(r => !['Set up', 'Live'].includes(dashSetupStage(r)[1])).length, overdue: sum(m, r => r.dl.overdue) }; });
+  const unassigned = rows.filter(r => !r.strategist_id);
+  const view = u => `<button class="sh-btn" onclick="dashViewAs('${esc(u.id)}')"><i class="fa-regular fa-eye"></i> View as</button>`;
+  const tile = (icon, title, text, js) => `<button class="sh-tile" onclick="${js}"><div class="ic"><i class="${icon}"></i></div><b>${title}</b><span>${text}</span></button>`;
+  el.innerHTML = `<div class="sh-eyebrow">Admin</div><h1 class="sh-h1">Run the <b class="sh-hl">platform</b></h1><p class="sh-lead">Partners, people and access, and how the team's work is spread.</p>
+    <div class="sh-tiles">${tile('fa-solid fa-handshake', 'Partner groups', `${(typeof GROUPS !== 'undefined' && GROUPS || []).length} white-label partners, their brands and account managers`, "navigate('groups')")}
+      ${tile('fa-solid fa-user-shield', 'Team &amp; access', 'Who can sign in, roles, dashboards, the classic design switch and platform keys', "navigate('team')")}
+      ${tile('fa-solid fa-star', 'Reputation', 'Ratings and reviews across every client, checked daily', "navigate('reputation')")}
+      ${tile('fa-solid fa-chart-column', 'Report check', 'Every client\'s report for the month and anything that looks off', "DASH.team='digital';navigate('home')")}</div>
+    <section class="sh-sec"><h2>SEO <b>strategists</b></h2><p>Each person's clients and where their week stands.${unassigned.length ? ` <span class="sh-st bad">${unassigned.length} client${unassigned.length > 1 ? 's have' : ' has'} no strategist</span>` : ''}</p>
+      <table class="sh-tbl"><thead><tr><th>Person</th><th class="num">Clients</th><th class="num">Overdue</th><th class="num">Due this week</th><th class="num">Topics to approve</th><th class="num">Drafts to review</th><th class="num">Done this month</th><th></th></tr></thead><tbody>
+      ${seo.map(x => `<tr><td><b>${esc(x.u.name)}</b></td><td class="num">${x.n}</td><td class="num" style="${x.overdue ? 'color:#C0392B;font-weight:800' : ''}">${x.overdue}</td><td class="num">${x.week}</td><td class="num">${x.topics}</td><td class="num">${x.approve}</td><td class="num">${x.done}</td><td style="text-align:right">${view(x.u)}</td></tr>`).join('') || '<tr><td colspan="8">No SEO strategists yet.</td></tr>'}</tbody></table></section>
+    <section class="sh-sec"><h2>Account <b>managers</b></h2><p>Accounts per person, how many are still being set up, and anything overdue.</p>
+      <table class="sh-tbl"><thead><tr><th>Person</th><th class="num">Accounts</th><th class="num">In setup</th><th class="num">Overdue</th><th></th></tr></thead><tbody>
+      ${ams.map(x => `<tr><td><b>${esc(x.u.name)}</b></td><td class="num">${x.n}</td><td class="num">${x.setup}</td><td class="num" style="${x.overdue ? 'color:#C0392B;font-weight:800' : ''}">${x.overdue}</td><td style="text-align:right">${view(x.u)}</td></tr>`).join('') || '<tr><td colspan="5">No account managers yet.</td></tr>'}</tbody></table></section>
+    <section class="sh-sec"><h2>See it as <b>someone else</b></h2><p>Every screen exactly as that person sees it. A banner at the top takes you back.</p>
+      <select class="sh-in" style="min-width:320px" onchange="if(this.value)dashViewAs(this.value)"><option value="">Pick a person…</option>${people.filter(u => u.id !== ((typeof REAL_ME !== 'undefined' && REAL_ME) || me).id).map(u => `<option value="${esc(u.id)}">${esc(u.name)} · ${esc(DASH_TEAMS[dashTeamOf(u)] || '')}</option>`).join('')}</select></section>`;
+}
+
+// ── routing ────────────────────────────────────────────────────────────────
+(function shInit() {
+  if (window.SEOP_CLASSIC) { document.body.classList.add('sh-off'); return; }
+  shMount();
+  if (typeof navigate === 'function') {
+    const _shNav = navigate;
+    navigate = function (view) {
+      ['v-clients', 'v-admin'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = 'none'; });
+      document.querySelectorAll('#sh-help').forEach(x => x.remove());
+      if (view === 'clients' || view === 'admin') {
+        if (view === 'admin' && !shIsAdmin()) view = 'clients';
+        ['v-login', 'v-home', 'v-calendar', 'v-groups', 'v-group', 'v-package', 'v-team', 'v-rep'].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = 'none'; });
+        document.getElementById('v-app').style.display = '';
+        currentView = view;
+        document.getElementById('v-' + view).style.display = '';
+        document.getElementById('tb-title').textContent = view === 'clients' ? 'Clients' : 'Admin';
+        document.getElementById('tb-sub').textContent = view === 'clients' ? 'every client in one place' : 'partners, people and access';
+        const sw = document.getElementById('tb-search-wrap'); if (sw) sw.style.display = 'none';
+        const cr = document.getElementById('crumb'); if (cr) cr.style.display = 'none';
+        window.scrollTo({ top: 0 });
+        shActive(view);
+        if (view === 'clients') shRenderClients(); else shRenderAdmin();
+        return;
+      }
+      const out = _shNav.apply(this, arguments);
+      if (view === 'home') { const t = document.getElementById('tb-title'); if (t) t.textContent = 'My Day'; }
+      shActive(view);
+      return out;
+    };
+  }
+  if (typeof dashLoad === 'function') {
+    const _shLoad = dashLoad;
+    dashLoad = async function () { const rows = await _shLoad.apply(this, arguments); try { shBadge(shCountNeeds(rows)); } catch (_) {} return rows; };
+  }
+  // the old Clients entry point (partner group required) now opens the list
+  if (typeof sideGo === 'function') { const _shSide = sideGo; sideGo = function (d) { if (d === 'clients') return navigate('clients'); return _shSide.apply(this, arguments); }; }
+})();
