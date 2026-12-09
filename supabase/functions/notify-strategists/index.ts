@@ -16,17 +16,15 @@
 //  Every email carries an open pixel and tracked links (email-track), logged
 //  in notification_log / notification_events (view: notification_stats).
 //
-//  friday  (Fridays 3:30pm Central) one summary to notify_settings.summary_to
-//          (Scott, Jon): per strategist what got done this week, what slipped,
-//          and email opens/clicks.
+//  (The Friday week-in-review for Scott and Jon is notify-summary.)
 //
-//  Actions (POST): preview {mode?: weekly|hourly|friday, to?} · weekly ·
-//  hourly · friday · test {to, as?, mode?}. weekly/hourly do nothing while notify_settings.
+//  Actions (POST): preview {mode?: weekly|hourly, to?} · weekly · hourly ·
+//  test {to, as?, mode?}. weekly/hourly do nothing while notify_settings.
 //  enabled is false. Callers: the service role (pg_cron) or a Super Admin.
 // ============================================================================
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const VERSION = "2.2.0";
+const VERSION = "2.2.1";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -246,46 +244,20 @@ async function buildDigests(now: number, mode: "weekly" | "hourly") {
     const cyc = cycleOf(c, now);
     // Business Profile posts
     topics.filter((t) => t.kind === "gbp_post" && gs[t.id] && inWindow(gs[t.id].when)).forEach((t) => {
-      const s = gs[t.id], d = draftOf.get(t.id); const text = d ? mdToPlain(splitHeader(d.body).body) : "";
+      const s = gs[t.id];
       const approved = t.status === "approved";
-      const steps = [
-        approved ? null : `<b>Approve the post first</b> — open it with the button below, read it, and click Approve.`,
-        `Open <b>${esc(cname)}</b>'s Google Business Profile (sign in to Google as the profile manager, search the business name, or go to business.google.com).`,
-        `Click <b>Add update</b>.`,
-        `Paste the text below.${d?.image_url ? ` Add the photo (link below).` : ` Add a photo of the business or its work.`}`,
-        t.link ? `Add a button: <b>Learn more</b> → ${esc(t.link)}` : null,
-        `Click <b>Post</b>, then click <b>Mark as posted</b> in the platform so it comes off your list.`,
-      ].filter(Boolean);
       items.push({ key: `gbp:${t.id}`, client_id: c.id, client: cname, kind: "gbp", title: t.title, due: s.when, sort: s.when,
         tactic: "Google post", note: [approved ? "" : "approve first", s.catchup ? "catch-up" : ""].filter(Boolean).join(" · "),
         link: deep(c.id, "plan", t.id), cta: approved ? "Open the post" : "Open & approve",
-        html: `<p style="margin:0 0 6px"><b>${s.when < now ? `Overdue — was due ${fmtDay(s.when)}` : `Post on ${fmtDay(s.when)}`}</b>${s.catchup ? ` <span style="color:#B45309">(catch-up from an earlier month)</span>` : ""}${approved ? "" : ` · <span style="color:#B91C1C">not approved yet</span>`}</p>
-          <ol style="margin:6px 0 8px 18px;padding:0">${steps.map((x) => `<li style="margin:2px 0">${x}</li>`).join("")}</ol>
-          ${text ? `<div style="background:#F6F7F9;border:1px solid #E3E6EA;border-radius:6px;padding:10px 12px;white-space:pre-wrap;font-size:13px;color:#1F2933">${esc(text.slice(0, 1500))}</div>` : `<p style="color:#B91C1C;margin:6px 0">No text written yet — open it and click Redraft.</p>`}
-          ${d?.image_url ? `<p style="margin:6px 0 0;font-size:13px">Photo: <a href="${esc(d.image_url)}">${esc(d.image_alt || "download the photo")}</a></p>` : ""}` });
+        html: "" });
     });
     // Website pieces to place by hand (site not reachable by the plugin)
     if (!c.wp_connected) {
       topics.filter((t) => t.kind !== "gbp_post" && t.status === "approved" && cs[t.id] !== undefined && inWindow(cs[t.id])).forEach((t) => {
-        const d = draftOf.get(t.id); const hdr = d ? splitHeader(d.body) : { meta: {} as Record<string, string>, body: "" };
-        const slug = (hdr.meta["SLUG"] || "").replace(/^\/+|\/+$/g, "");
-        const isPost = t.kind === "blog";
-        const steps = [
-          `Sign in to <b>${esc(cname)}</b>'s website editor${url ? ` (${esc(url)})` : ""}.`,
-          isPost ? `Add a new <b>blog post</b>.` : `Add a new <b>page</b>${t.kind === "pillar" ? " (link it from the main menu or the services page)" : ""}.`,
-          `Copy the title and the full text from the platform (button below) and paste them in. Keep the headings as headings.`,
-          slug ? `Set the page address (URL slug) to <b>/${esc(slug)}</b>${url ? ` → ${esc(url.replace(/\/$/, ""))}/${esc(slug)}` : ""}.` : null,
-          hdr.meta["TITLE TAG"] ? `SEO title: <b>${esc(hdr.meta["TITLE TAG"])}</b>` : null,
-          hdr.meta["META DESCRIPTION"] ? `Meta description: <b>${esc(hdr.meta["META DESCRIPTION"])}</b>` : null,
-          d?.image_url ? `Featured image: <a href="${esc(d.image_url)}">download it here</a>${d.image_alt ? ` (alt text: ${esc(d.image_alt)})` : ""}.` : null,
-          t.link ? `Make sure the piece links to ${esc(t.link)}.` : null,
-          `Publish it on <b>${fmtDay(cs[t.id])}</b>, then click <b>Mark as posted</b> in the platform.`,
-        ].filter(Boolean);
         items.push({ key: `place:${t.id}`, client_id: c.id, client: cname, kind: "place", title: t.title, due: cs[t.id], sort: cs[t.id],
           tactic: (KIND_LABEL[t.kind] || "Page").replace(/^./, (x) => x.toUpperCase()), note: "post by hand",
           link: deep(c.id, "plan", t.id), cta: "Open the piece",
-          html: `<p style="margin:0 0 6px"><b>${cs[t.id] < now ? `Overdue — was due ${fmtDay(cs[t.id])}` : `Publish on ${fmtDay(cs[t.id])}`}</b> · ${esc(KIND_LABEL[t.kind] || t.kind)} · placed by hand (the site isn't connected to the platform)</p>
-            <ol style="margin:6px 0 0 18px;padding:0">${steps.map((x) => `<li style="margin:2px 0">${x}</li>`).join("")}</ol>` });
+          html: "" });
       });
     } else if (mode === "weekly") {
       // Connected WordPress site: what goes live by itself this week (they'll
@@ -293,13 +265,12 @@ async function buildDigests(now: number, mode: "weekly" | "hourly") {
       const auto = topics.filter((t) => t.kind !== "gbp_post" && t.status === "approved" && !liveSet.has(t.id) && cs[t.id] !== undefined && cs[t.id] >= now - 2 * DAY && cs[t.id] <= now + 7 * DAY);
       if (auto.length) items.push({ key: `auto:${c.id}:${chicagoDay(now)}`, client_id: c.id, client: cname, kind: "auto", title: `${auto.length} piece${auto.length === 1 ? "" : "s"} going live on the site by itself`, sort: now + 7.5 * DAY,
         link: deep(c.id, "plan"), cta: "Open the plan",
-        html: `<p style="margin:0 0 6px">Nothing to do now. Each one publishes on its date through the plugin, and you'll get an email with the live link to check it looks right.</p>
-          <ul style="margin:0 0 0 18px;padding:0">${auto.map((t) => `<li style="margin:2px 0">${esc(t.title)} <span style="color:#6B7280">· ${fmtDay(cs[t.id])}</span></li>`).join("")}</ul>` });
+        html: "" });
       // ... and anything that should be live by now and isn't
       topics.filter((t) => t.kind !== "gbp_post" && t.status === "approved" && !liveSet.has(t.id) && cs[t.id] !== undefined && cs[t.id] < now - 2 * DAY).forEach((t) => {
         items.push({ key: `notlive:${t.id}`, client_id: c.id, client: cname, kind: "not_live", title: t.title, due: cs[t.id], sort: cs[t.id],
           link: deep(c.id, "plan", t.id), cta: "Open the piece",
-          html: `<p style="margin:0">Approved and due ${fmtDay(cs[t.id])}, but it isn't live on the site yet. Open the client, download the latest deploy file and import it in WordPress (Settings → SEO Platform → Import package). If it still doesn't appear, reply to Scott.</p>` });
+          html: "" });
       });
     }
     // Drafts waiting for approval, due this contract month or earlier
@@ -308,9 +279,7 @@ async function buildDigests(now: number, mode: "weekly" | "hourly") {
       const list = waiting.slice(0, 12);
       items.push({ key: `approve:${c.id}:${waiting.length}`, client_id: c.id, client: cname, kind: "approve", title: `${waiting.length} draft${waiting.length === 1 ? "" : "s"} to review and approve`, sort: now + 8 * DAY,
         link: deep(c.id, "plan"), cta: "Review drafts",
-        html: `<p style="margin:0 0 6px">These are due this contract month (month ${cyc}) or earlier. Read each one, fix anything that's off (you can change the keyword and click Redraft), then Approve.</p>
-          <ul style="margin:0 0 0 18px;padding:0">${list.map((t) => `<li style="margin:2px 0"><a href="${esc(deep(c.id, "plan", t.id))}">${esc(t.title)}</a> <span style="color:#6B7280">· ${esc(KIND_LABEL[t.kind] || t.kind)} · month ${monthOfT[t.id]}</span></li>`).join("")}</ul>
-          ${waiting.length > list.length ? `<p style="margin:6px 0 0;color:#6B7280">…and ${waiting.length - list.length} more.</p>` : ""}` });
+        html: "" });
     }
     // Contract ending
     if (mode === "weekly" && c.contract_end_date) {
@@ -318,7 +287,7 @@ async function buildDigests(now: number, mode: "weekly" | "hourly") {
       if (days <= 21) items.push({ key: `contract:${c.id}:${c.contract_end_date}`, client_id: c.id, client: cname, kind: "contract",
         title: days < 0 ? `Contract ended ${fmtDay(end)}` : `Contract ends ${fmtDay(end)}`, sort: now - DAY,
         link: deep(c.id, "setup"), cta: "Open the client",
-        html: `<p style="margin:0">${days < 0 ? `The contract ended ${-days} day${days === -1 ? "" : "s"} ago and the client is still active.` : `${days} day${days === 1 ? "" : "s"} left.`} Ask ${esc(grp.get(c.partner_group_id) || "the partner")} whether it renews. If it does, open the client, click <b>Edit</b> and set the new contract length (the plan extends to the new end date). If not, tell Scott so the client can be paused.</p>` });
+        html: "" });
     }
     // Setup blockers (Mondays, or on request)
     if (includeSetup) {
@@ -328,22 +297,17 @@ async function buildDigests(now: number, mode: "weekly" | "hourly") {
         const tag = c.gsc_verification_token ? `<meta name="google-site-verification" content="${c.gsc_verification_token}" />` : "";
         items.push({ key: `setup:gsc:${c.id}`, client_id: c.id, client: cname, kind: "setup", title: "Search Console isn't connected", sort: now + 9 * DAY,
           link: deep(c.id, "setup"), cta: "Open setup",
-          html: `<p style="margin:0 0 6px">${notAdded ? "Google says our account hasn't been given access to this site's Search Console." : "No Search Console data is coming in, so the monthly report's search numbers are blank."} Do ONE of these:</p>
-            <ol style="margin:0 0 0 18px;padding:0">
-              <li style="margin:2px 0">Ask the client (or partner) to add <b>yourdigitalgroup@gmail.com</b> as an <b>Owner</b> in Search Console → Settings → Users and permissions.</li>
-              ${c.wp_connected ? `<li style="margin:2px 0">The site is connected, so the plugin adds Google's verification tag itself — open setup and click <b>Verify</b>.</li>`
-                : tag ? `<li style="margin:2px 0">Or add this line inside the site's &lt;head&gt; (Squarespace: Settings → Advanced → Code Injection → Header; Fourge: Analytics → Custom code → Functional header), then open setup and click <b>Verify</b>:<br><code style="font-size:12px;background:#F6F7F9;padding:2px 4px;border-radius:4px">${esc(tag)}</code></li>` : ""}
-            </ol>` });
+          html: "" });
       }
       if (!c.local_incite_location_id) items.push({ key: `setup:rep:${c.id}`, client_id: c.id, client: cname, kind: "setup", title: "Reputation location not linked", sort: now + 9 * DAY,
         link: deep(c.id, "reputation"), cta: "Link the location",
-        html: `<p style="margin:0">The report's reviews page falls back to Google only. Open the client → <b>Reputation</b>, pick the matching Local Incite location (same name and street address) and save.</p>` });
+        html: "" });
       if (!c.wp_connected) items.push({ key: `setup:wp:${c.id}`, client_id: c.id, client: cname, kind: "setup", title: "Website isn't connected", sort: now + 9 * DAY,
         link: deep(c.id, "setup"), cta: "Open setup",
-        html: `<p style="margin:0">Content and fixes can't reach this site automatically. If it's a <b>WordPress</b> site, install the SEO Platform plugin (<a href="https://github.com/YourDigitalGroup/seo-platform/raw/main/wp-plugin/dist/seo-platform-connector-1.17.1.zip">download</a> → WordPress → Plugins → Add New → Upload) and it connects itself within a few minutes. If it's <b>not</b> WordPress (Squarespace, Fourge, Wix…), that's fine: every piece will show up in this email with what to paste and where.</p>` });
+        html: "" });
       if (!c.ga4_connected) items.push({ key: `setup:ga4:${c.id}`, client_id: c.id, client: cname, kind: "setup", title: "Google Analytics access missing", sort: now + 9 * DAY,
         link: deep(c.id, "setup"), cta: "Open setup",
-        html: `<p style="margin:0">Ask the client to add <b>yourdigitalgroup@gmail.com</b> as a <b>Viewer</b> in Google Analytics (Admin → Property access management), then tick it off in setup.</p>` });
+        html: "" });
     }
   }
 
@@ -357,13 +321,7 @@ async function buildDigests(now: number, mode: "weekly" | "hourly") {
       const cname = c.name || c.url;
       items.push({ key: `golive:${e.id}`, client_id: c.id, client: cname, kind: "golive", title: e.title || "New page", due: Date.parse(e.published_at), sort: Date.parse(e.published_at),
         link: e.url, cta: "Open the live page",
-        html: `<p style="margin:0 0 6px">It just went live on the site by itself. Give it a two-minute check:</p>
-          <ol style="margin:0 0 0 18px;padding:0">
-            <li style="margin:2px 0">Open it: <a href="${esc(e.url)}">${esc(e.url)}</a></li>
-            <li style="margin:2px 0">The title, headings and photo look right, and nothing is cut off or doubled.</li>
-            <li style="margin:2px 0">Links work, and the phone number and business name are correct.</li>
-            <li style="margin:2px 0">Something off? Fix it in WordPress, or open the piece in the platform${e.topic_id ? ` (<a href="${esc(deep(c.id, "plan", e.topic_id))}">here</a>)` : ""} and tell Scott.</li>
-          </ol>` });
+        html: "" });
     });
   }
 
@@ -404,7 +362,7 @@ function subjectFor(items: Item[], now: number, mode: "weekly" | "hourly") {
   return parts.join(" · ");
 }
 
-const LOGO_URL = `${SB_URL}/functions/v1/email-track?a=logo`;
+const LOGO_URL = "https://seo.yourdigitalgroupresources.com/assets/email-logo.png";   // served with the console
 const CHIP: Record<string, [string, string]> = {   // kind → [background, text]
   gbp: ["#E3EEF9", "#2F6EA8"], place: ["#E4F3E2", "#3F7F38"], golive: ["#E9EEF4", "#2C4863"], not_live: ["#FDECEC", "#B91C1C"],
   approve: ["#FDF3E1", "#9A5B00"], contract: ["#FDECEC", "#B91C1C"], setup: ["#EEF0F3", "#4B5563"], auto: ["#EEF5FB", "#51708D"],
@@ -528,84 +486,6 @@ async function sendTracked(from: string, to: string, subject: string, html: stri
   return r;
 }
 
-// ── Friday summary ────────────────────────────────────────────────────────
-async function buildFriday(now: number) {
-  const a = admin();
-  const { data: st } = await a.from("notify_settings").select("*").eq("id", 1).maybeSingle();
-  const base = String(st?.console_url || "https://seo.yourdigitalgroupresources.com/").replace(/\/?$/, "/");
-  // Monday 00:00 Central this week
-  const today = chicagoDay(now);
-  const wd = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(new Date(now).toLocaleDateString("en-US", { weekday: "short", timeZone: "America/Chicago" }));
-  const back = (wd + 6) % 7;
-  const monDay = new Date(Date.parse(today + "T12:00:00Z") - back * DAY).toISOString().slice(0, 10);
-  const since = new Date(Date.parse(monDay + "T06:00:00Z")).toISOString();   // ~midnight Central
-  const [{ data: clients }, { data: profs }] = await Promise.all([
-    a.from("clients").select("id,name,url,status,strategist_id").eq("status", "active"),
-    a.from("profiles").select("id,name,email,role"),
-  ]);
-  const cl = clients || []; const ids = cl.map((c: any) => c.id);
-  const cById = new Map(cl.map((c: any) => [c.id, c]));
-  const prof = new Map((profs || []).map((p: any) => [p.id, p]));
-  const none = ["00000000-0000-0000-0000-000000000000"];
-  const [{ data: pk }, { data: dv }, { data: lv }, { data: em }] = await Promise.all([
-    a.from("packages").select("id,client_id").in("client_id", ids.length ? ids : none),
-    a.from("deliverables").select("client_id,topic_id,delivered_at,due_at").in("client_id", ids.length ? ids : none).or(`delivered_at.gte.${since},and(due_at.gte.${since},due_at.lt.${new Date(now).toISOString()},delivered_at.is.null)`),
-    a.from("wp_publish_events").select("client_id,title,url,published_at").in("client_id", ids.length ? ids : none).gte("published_at", since),
-    a.from("notification_stats").select("recipient,kind,opens,clicks,ok").gte("sent_at", since).neq("kind", "test"),
-  ]);
-  const pkgClient = new Map((pk || []).map((p: any) => [p.id, p.client_id]));
-  const pkgIds = (pk || []).map((p: any) => p.id);
-  const [{ data: ap }, { data: fx }] = await Promise.all([
-    a.from("content_drafts").select("package_id").eq("approved", true).gte("approved_at", since).in("package_id", pkgIds.length ? pkgIds : none),
-    a.from("fixes").select("package_id").in("status", ["pushed", "verified"]).gte("updated_at", since).in("package_id", pkgIds.length ? pkgIds : none),
-  ]);
-  const topicIds = [...new Set((dv || []).map((d: any) => d.topic_id).filter(Boolean))];
-  const { data: tps } = topicIds.length ? await a.from("content_topics").select("id,title,kind").in("id", topicIds) : { data: [] as any[] };
-  const topic = new Map((tps || []).map((t: any) => [t.id, t]));
-  type Row = { name: string; email: string; posts: number; placed: number; live: number; approved: number; fixes: number; missed: { client: string; title: string; due: number }[]; emails: number; opened: number; clicked: number; clients: number };
-  const rows = new Map<string, Row>();
-  const rowFor = (cid: string): Row | null => {
-    const c: any = cById.get(cid); if (!c) return null;
-    const p: any = c.strategist_id ? prof.get(c.strategist_id) : null;
-    const key = p?.email || "unassigned";
-    if (!rows.has(key)) rows.set(key, { name: p?.name || "No strategist", email: key, posts: 0, placed: 0, live: 0, approved: 0, fixes: 0, missed: [], emails: 0, opened: 0, clicked: 0, clients: 0 });
-    return rows.get(key)!;
-  };
-  cl.forEach((c: any) => { const r = rowFor(c.id); if (r) r.clients++; });
-  (dv || []).forEach((d: any) => {
-    const r = rowFor(d.client_id); if (!r) return; const t: any = topic.get(d.topic_id) || {};
-    if (d.delivered_at && d.delivered_at >= since) { if (t.kind === "gbp_post") r.posts++; else r.placed++; }
-    else if (!d.delivered_at && d.due_at) r.missed.push({ client: (cById.get(d.client_id) as any)?.name || "", title: t.title || "(untitled)", due: Date.parse(d.due_at) });
-  });
-  (lv || []).forEach((e: any) => { const r = rowFor(e.client_id); if (r) r.live++; });
-  (ap || []).forEach((d: any) => { const r = rowFor(pkgClient.get(d.package_id)); if (r) r.approved++; });
-  (fx || []).forEach((f: any) => { const r = rowFor(pkgClient.get(f.package_id)); if (r) r.fixes++; });
-  (em || []).forEach((e: any) => { const r = rows.get(String(e.recipient).toLowerCase()); if (r && e.ok) { r.emails++; if (e.opens > 0) r.opened++; if (e.clicks > 0) r.clicked++; } });
-  const list = [...rows.values()].sort((x, y) => y.clients - x.clients);
-  const tot = list.reduce((t, r) => ({ posts: t.posts + r.posts, placed: t.placed + r.placed, live: t.live + r.live, approved: t.approved + r.approved, fixes: t.fixes + r.fixes, missed: t.missed + r.missed.length }), { posts: 0, placed: 0, live: 0, approved: 0, fixes: 0, missed: 0 });
-  const pct = (x: number, y: number) => y ? Math.round(100 * x / y) + "%" : "—";
-  const cell = 'style="padding:8px 10px;border-top:1px solid #EEF0F3;font-size:13px;color:#1F2933;text-align:right"';
-  const head = 'style="padding:8px 10px;font-size:11px;color:#6B7280;text-align:right;text-transform:uppercase;letter-spacing:.04em"';
-  const fig = (n: number, label: string, bad = false) => `<td style="padding:10px 12px;background:${bad && n ? "#FEF2F2" : "#F6F6F8"};border-radius:10px"><div style="font-size:24px;font-weight:800;color:${bad && n ? "#B91C1C" : "#2C4863"}">${n}</div><div style="font-size:12px;color:#6B7280">${label}</div></td>`;
-  const html = `<!doctype html><html><body style="margin:0;padding:0;background:#EEF1F4">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EEF1F4"><tr><td align="center" style="padding:24px 12px">
-  <table role="presentation" width="680" cellpadding="0" cellspacing="0" style="max-width:680px;width:100%;font-family:Manrope,Arial,Helvetica,sans-serif">
-    <tr><td style="padding:0 0 14px"><div style="font-size:13px;color:#6B7280">Week of ${esc(new Date(Date.parse(monDay + "T12:00:00Z")).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" }))}</div>
-      <div style="font-size:22px;font-weight:700;color:#2C4863;margin-top:2px">What the team got done this week</div></td></tr>
-    <tr><td><table role="presentation" cellpadding="0" cellspacing="6" style="width:100%;margin:0 -6px 10px"><tr>
-      ${fig(tot.posts, "Business Profile posts posted")}${fig(tot.placed + tot.live, "pieces live on sites")}${fig(tot.approved, "drafts approved")}${fig(tot.fixes, "fixes applied")}${fig(tot.missed, "tasks past due, not done", true)}
-    </tr></table></td></tr>
-    <tr><td><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFFFFF;border:1px solid #E3E6EA;border-radius:12px;border-collapse:separate">
-      <tr><td style="padding:8px 10px;font-size:11px;color:#6B7280;text-transform:uppercase;letter-spacing:.04em">Strategist</td><td ${head}>Clients</td><td ${head}>Posted</td><td ${head}>Live</td><td ${head}>Approved</td><td ${head}>Fixes</td><td ${head}>Past due</td><td ${head}>Emails opened / clicked</td></tr>
-      ${list.map((r) => `<tr><td style="padding:8px 10px;border-top:1px solid #EEF0F3;font-size:13px;font-weight:600;color:#2C4863">${esc(r.name)}</td><td ${cell}>${r.clients}</td><td ${cell}>${r.posts}</td><td ${cell}>${r.placed + r.live}</td><td ${cell}>${r.approved}</td><td ${cell}>${r.fixes}</td><td ${r.missed.length ? 'style="padding:8px 10px;border-top:1px solid #EEF0F3;font-size:13px;color:#B91C1C;font-weight:700;text-align:right"' : cell}>${r.missed.length}</td><td ${cell}>${r.emails ? `${pct(r.opened, r.emails)} / ${pct(r.clicked, r.emails)}` : "—"}</td></tr>`).join("")}
-    </table></td></tr>
-    ${list.filter((r) => r.missed.length).map((r) => `<tr><td style="padding:14px 0 0"><div style="font-size:14px;font-weight:700;color:#2C4863">${esc(r.name)}: past due and not done</div>
-      <ul style="margin:6px 0 0 18px;padding:0;font-size:13px;color:#1F2933">${r.missed.sort((x, y) => x.due - y.due).slice(0, 15).map((m) => `<li style="margin:2px 0">${esc(m.client)} · ${esc(m.title)} <span style="color:#6B7280">· due ${esc(fmtDay(m.due))}</span></li>`).join("")}${r.missed.length > 15 ? `<li style="color:#6B7280">…and ${r.missed.length - 15} more</li>` : ""}</ul></td></tr>`).join("")}
-    <tr><td style="padding:16px 0 0;font-size:12px;color:#6B7280">"Posted" and "past due" count Business Profile posts and hand-placed pieces (marked in the platform). "Live" adds pieces that published themselves on connected sites. Opens are approximate; clicks are reliable. <a href="${esc(base)}" style="color:#6B7280">Open the platform</a></td></tr>
-  </table></td></tr></table>{{PIXEL}}</body></html>`;
-  return { settings: st, html, subject: `Week in review: ${tot.posts} posts, ${tot.placed + tot.live} pieces live, ${tot.approved} approved${tot.missed ? `, ${tot.missed} past due` : ""}`, totals: tot };
-}
-
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
@@ -614,18 +494,6 @@ Deno.serve(async (req) => {
     const action = String(body.action || "preview");
     const now = Date.now();
     const a = admin();
-    if (action === "friday" || body.mode === "friday") {
-      const f = await buildFriday(now);
-      const to: string[] = action === "test" ? [String(body.to || "")] : (f.settings?.summary_to || []);
-      if (action === "preview") return json({ ok: true, version: VERSION, mode: "friday", subject: f.subject, totals: f.totals, to: f.settings?.summary_to, html: f.html.replace("{{PIXEL}}", "") });
-      if (action === "friday" && !f.settings?.enabled && !body.force) return json({ ok: true, skipped: "disabled — turn on notify_settings.enabled" });
-      const results: any[] = [];
-      for (const r of to.filter((x) => /@/.test(x))) {
-        const res = await sendTracked(f.settings?.from_address || "44i SEO Platform <noreply@mail.yourdigitalgroupresources.com>", r, (action === "test" ? "[TEST] " : "") + f.subject, f.html, { strategist_id: null, kind: action === "test" ? "test" : "friday_summary", keys: [`friday:${chicagoDay(now)}`] });
-        results.push({ to: r, ok: res.ok, error: res.error });
-      }
-      return json({ ok: true, version: VERSION, mode: "friday", sent: results });
-    }
     const mode: "weekly" | "hourly" = action === "hourly" || body.mode === "hourly" ? "hourly" : "weekly";
     const { settings, digests } = await buildDigests(now, mode);
     if (action === "preview") {
