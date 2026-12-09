@@ -150,6 +150,8 @@ function csNext(c) {
   const s = csStepStates(c), bad = s.items.filter(i => i.counted && i.state === 'bad');
   if (!s.setupDone && bad.length) return { label: CS_FIX[bad[0].key] || 'Finish setup', js: `showPTab(1);csScrollTo('su2-${['basics', 'site', 'facts', 'aims'].includes(bad[0].key) ? bad[0].key : 'conn'}')` };
   if (!s.planned) return { label: 'Build the plan', js: 'csBuild()' };
+  const waiting = (PK.topics || []).filter(t => t.status === 'queued' && !t.topicOk && !(typeof ctInTray === 'function' && ctInTray(t))).length;
+  if (waiting) return { label: `Approve ${waiting} topic${waiting > 1 ? 's' : ''}`, js: 'showPTab(3)' };
   if (s.drafted) return { label: `Review ${s.drafted} draft${s.drafted > 1 ? 's' : ''}`, js: 'showPTab(3)' };
   if (s.pushStale) return { label: 'Schedule posts', js: 'schedulePostsOnSite()' };
   if (bad.length) return { label: CS_FIX[bad[0].key] || 'Finish setup', js: `showPTab(1);csScrollTo('su2-conn')` };

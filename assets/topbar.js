@@ -34,6 +34,7 @@ function topStyles() {
   s.textContent = `
   .top-gs{display:flex;align-items:center;gap:9px;border:0;background:var(--s-sunk2);border-radius:999px;padding:8px 14px;min-width:260px;font:inherit;font-size:13px;color:var(--s-faint);cursor:pointer;font-family:'Manrope',system-ui,sans-serif;transition:box-shadow .15s}
   .top-gs:hover{box-shadow:inset 0 0 0 1.5px #629AD0} .top-gs kbd{margin-left:auto;font:inherit;font-size:11px;font-weight:700;border:1px solid var(--s-border);border-radius:6px;padding:0 6px;color:var(--s-mut);background:var(--s-card)}
+  .top-new{display:inline-flex;align-items:center;gap:7px;border:0;border-radius:999px;padding:8px 15px;background:#629AD0;color:#fff;font:inherit;font-weight:700;font-size:13px;cursor:pointer;font-family:'Manrope',system-ui,sans-serif;white-space:nowrap} .top-new:hover{background:#4F88BF}
   .top-job{display:none;align-items:center;gap:8px;border:0;border-radius:999px;padding:7px 13px;background:var(--s-tint-blue);color:var(--s-blue-text);font:inherit;font-weight:700;font-size:12.5px;cursor:pointer;max-width:330px;font-family:'Manrope',system-ui,sans-serif}
   .top-job.on{display:inline-flex} .top-job span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .top-bell{position:relative} .top-bell .dot{position:absolute;top:7px;right:8px;width:8px;height:8px;border-radius:50%;background:#E1483B;box-shadow:0 0 0 2px var(--s-card);display:none} .top-bell.new .dot{display:block}
@@ -61,7 +62,7 @@ function topStyles() {
   .top-act.new{background:linear-gradient(90deg,rgba(98,154,208,.08),transparent)}
   .top-btn{border:0;border-radius:999px;padding:4px 11px;font:inherit;font-weight:700;font-size:11.5px;background:var(--s-card);color:var(--s-ink);box-shadow:inset 0 0 0 1.5px var(--s-border);cursor:pointer} .top-btn:hover{box-shadow:inset 0 0 0 1.5px #629AD0} .top-btn:disabled{opacity:.5;cursor:default}
   @keyframes topFade{from{opacity:0}to{opacity:1}} @keyframes topIn{from{opacity:0;transform:translateY(-8px) scale(.98)}to{opacity:1;transform:none}} @keyframes topSlide{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
-  @media (max-width:900px){.top-gs{min-width:0;padding:8px 11px}.top-gs .lab,.top-gs kbd{display:none}.top-job{max-width:150px}}
+  @media (max-width:900px){.top-gs{min-width:0;padding:8px 11px}.top-gs .lab,.top-gs kbd,.top-new .lab{display:none}.top-new{padding:8px 11px}.top-job{max-width:150px}}
   `;
   document.head.appendChild(s);
 }
@@ -74,7 +75,9 @@ function topMount() {
   const job = document.createElement('button'); job.id = 'top-job'; job.className = 'top-job'; job.type = 'button'; job.onclick = e => { e.stopPropagation(); topJobsToggle(); };
   const bell = document.createElement('button'); bell.id = 'top-bell'; bell.className = 'iconbtn top-bell'; bell.type = 'button'; bell.title = 'Live-site activity';
   bell.innerHTML = '<i class="fa-regular fa-bell" style="font-size:16px"></i><span class="dot"></span>'; bell.onclick = () => topDrawer();
-  right.insertBefore(job, right.firstChild); right.insertBefore(gs, right.firstChild);
+  const nc = document.createElement('button'); nc.id = 'top-new'; nc.className = 'top-new'; nc.type = 'button'; nc.title = 'Add a new client';
+  nc.innerHTML = '<i class="fa-solid fa-plus"></i><span class="lab">New client</span>'; nc.onclick = () => topNewClient();
+  right.insertBefore(job, right.firstChild); right.insertBefore(nc, right.firstChild); right.insertBefore(gs, right.firstChild);
   const theme = document.getElementById('themebtn'); right.insertBefore(bell, theme || null);
   document.addEventListener('keydown', topKey);
 }
@@ -177,6 +180,30 @@ function topKey(e) {
   if ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey)) { e.preventDefault(); topOpenSearch(); return; }
   if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) { if (document.getElementById('v-app') && document.getElementById('v-app').style.display === 'none') return; e.preventDefault(); topOpenSearch(); return; }
   if (e.key === 'Escape') { if (TOP.drawer) topDrawerClose(); topJobsClose(); }
+}
+
+// ── new client: pick the partner, then the usual Add client form ─────────
+function topNewClient() {
+  if (document.getElementById('top-ov')) return;
+  const groups = (typeof GROUPS !== 'undefined' && GROUPS || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  if (activeGroup && document.getElementById('v-group') && document.getElementById('v-group').style.display !== 'none') { openAddModal(); return; }
+  const ov = document.createElement('div'); ov.id = 'top-ov'; ov.className = 'top-ov';
+  ov.innerHTML = `<div class="top-pal" role="dialog" aria-label="New client"><div class="in"><i class="fa-solid fa-handshake"></i><input id="top-q" placeholder="Which partner is the new client for?" autocomplete="off"><button class="top-btn" onclick="topCloseSearch()">Esc</button></div><div class="res" id="top-res"></div><div class="foot"><span>The client's package goes out in this partner's brand. Then fill in the client form as usual.</span></div></div>`;
+  ov.addEventListener('mousedown', e => { if (e.target === ov) topCloseSearch(); });
+  document.body.appendChild(ov);
+  const inp = document.getElementById('top-q');
+  const paint = () => { const q = inp.value.toLowerCase().trim();
+    TOP.results = groups.filter(g => !q || String(g.name).toLowerCase().includes(q)).slice(0, 40).map(g => ({ group: 'Partners', icon: 'fa-handshake', title: g.name, sub: g.am ? 'AM ' + g.am : '', go: 'Add client here', run: async () => { topCloseSearch(); await openGroup(g.id); openAddModal(); } }));
+    if (TOP.sel >= TOP.results.length) TOP.sel = 0; topPaintResults(); };
+  TOP.sel = 0;
+  inp.addEventListener('input', () => { TOP.sel = 0; paint(); });
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); TOP.sel = Math.min(TOP.results.length - 1, TOP.sel + 1); topPaintResults(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); TOP.sel = Math.max(0, TOP.sel - 1); topPaintResults(); }
+    else if (e.key === 'Enter') { e.preventDefault(); topPick(TOP.sel); }
+    else if (e.key === 'Escape') { e.preventDefault(); topCloseSearch(); }
+  });
+  inp.focus(); paint();
 }
 
 // ── jobs ───────────────────────────────────────────────────────────────────

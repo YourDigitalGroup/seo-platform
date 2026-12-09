@@ -330,6 +330,7 @@ function dashNext(r) {
   if (blockers.length) next = { lane: 'blocked', text: blockers[0][1], btn: blockers[0][2], go: blockers[0][3], score: 100 };
   else if (endDays != null && endDays <= 45 && endDays >= -14) next = { lane: 'ending', text: endDays >= 0 ? `Contract ends in ${endDays} day${endDays === 1 ? '' : 's'}. Plan the renewal.` : `Contract ended ${-endDays} days ago`, btn: 'Open report', go: 'report', score: 80 - Math.max(0, endDays) / 2 };
   else if (r.dl.overdue) next = { lane: 'week', text: `Catch up ${r.dl.overdue} overdue item${r.dl.overdue > 1 ? 's' : ''}`, btn: 'Open the plan', go: 'calendar', score: 60 + r.dl.overdue };
+  else if (r.topics_waiting) next = { lane: 'week', text: `Approve ${r.topics_waiting} new topic${r.topics_waiting > 1 ? 's' : ''} so they can be written`, btn: 'Approve topics', go: 'content', score: 50 + Math.min(20, r.topics_waiting) };
   else if (r.to_approve) next = { lane: r.dl.week ? 'week' : 'ok', text: `Approve ${r.to_approve} draft${r.to_approve > 1 ? 's' : ''}`, btn: 'Review drafts', go: 'content', score: 40 + Math.min(20, r.to_approve) };
   else if (r.dl.week) next = { lane: 'week', text: `${r.dl.week} item${r.dl.week > 1 ? 's' : ''} due this week${r.dl.next_due ? `, next ${dashFmt(r.dl.next_due)}` : ''}`, btn: 'Open the plan', go: 'calendar', score: 30 };
   else if (am.started_at && !am.done_at) next = { lane: 'waiting', text: 'Waiting on the account manager\'s intake', btn: 'View intake', go: 'intake', score: 10 };

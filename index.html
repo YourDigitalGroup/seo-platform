@@ -1060,7 +1060,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in →</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.67.0</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.68.0</div>
   </div>
   </div>
 </div>
@@ -1157,7 +1157,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.67.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.68.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1205,7 +1205,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.67.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.68.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1247,7 +1247,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <ol>
           <li>Check the URL, target market and plan, then fill in the <b>Business Facts</b>. Amber fields were read off the client's website — verify them; everything saves as you type.</li>
           <li>Add the target keywords and targeted landing pages, then the <b>Local Listing Optimization</b> citation pack and LLO sync.</li>
-          <li>Add any <b>Client notes</b> the team should know, then click <b>Generate package →</b>. That one button runs the audit, writes the fixes and drafts the content — everything on the other tabs comes from it — and hands the package to the SEO/AEO specialist on Trello automatically (Sarah unless the client has its own strategist).</li>
+          <li>Add any <b>Client notes</b> the team should know, then click <b>Generate package →</b>. That one button runs the audit, writes the fixes and suggests the content topics (approve them on Write content and they're written) — everything on the other tabs comes from it — and hands the package to the SEO/AEO specialist on Trello automatically (Sarah unless the client has its own strategist).</li>
           <li>In Platform Access, connect what you have: the WordPress key (from the client site's connector plugin — see tab ④), Search Console, Business Profile.</li>
           <li>In the client's <b>Search Console → Settings</b>, confirm the site is included in <b>Search generative AI features</b> (AI Overviews and AI Mode) — pages left out there can't be linked from Google's AI answers. The audit's "Key pages eligible for AI answers" check covers the rest (noindex / snippet blocks on the site).</li>
         </ol>
@@ -1374,7 +1374,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.67.0 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.68.0 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1392,7 +1392,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.67.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.68.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1461,7 +1461,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.67.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.68.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -2237,7 +2237,7 @@ async function replanCampaign(c){
   const span=horizonOf(c), cur=cycleOf(c);
   // 'skipped' rows normally live in the past (mid-campaign imports); one at or
   // past the current month means the campaign month moved earlier — re-fund it.
-  const replannable=d=>(d.state==='planned'||d.state==='skipped') && !d.topic_id && (d.month_offset||1)>=cur;
+  const replannable=d=>(d.state==='planned'||d.state==='skipped') && !d.topic_id && !d.extra && (d.month_offset||1)>=cur;   // extras (V5.68.0) are never re-planned away
   const keep=all.filter(d=>!replannable(d)), drop=all.filter(replannable);
   if(drop.length){
     const {error}=await sb.from('deliverables').delete().in('id',drop.map(d=>d.id));
@@ -2807,7 +2807,7 @@ async function loadLiveAudit(){
       return { _id:t.id, title:t.title, keyword:t.target_keyword||'', kind:t.kind||'blog', model:M2K[t.model]||'sonnet',
         status: d?(t.status==='approved'?'approved':'drafted'):(t.status||'queued'), source:t.source||'', body:d?d.body:'', revision:d?d.revision:1,
         link:t.link_target||'', image:(d&&d.image_url)||'', image_alt:(d&&d.image_alt)||'',
-        generated:(d&&d.generated_body)||null, approval:(d&&d.approval_type)||null }; });
+        generated:(d&&d.generated_body)||null, approval:(d&&d.approval_type)||null, topicOk:t.topic_approved_at||null }; });
   }
 }
 let _topicSeq=0;
@@ -5062,7 +5062,7 @@ async function openDeep(){
         else { const q=document.getElementById('queue'); if(q) q.scrollIntoView({behavior:'smooth',block:'start'}); } },350);
       return;
     }
-    const target={setup:'access-panel',access:'access-panel',reputation:'rep-client',plan:'queue',content:'queue',calendar:'cal-client'}[d.go];
+    const target={setup:'access-panel',access:'access-panel',reputation:'rep-client',plan:'queue',content:document.getElementById('ct-main')?'ct-main':'queue',calendar:'cal-client'}[d.go];
     if(target) setTimeout(()=>{ const el=document.getElementById(target); if(el){ const det=el.closest('details'); if(det) det.open=true; el.scrollIntoView({behavior:'smooth',block:'start'}); } },400);
   }catch(e){ console.error(e); clean(); navigate('groups'); }
 }
@@ -5477,7 +5477,7 @@ function renderQueue(){
       ${PK.topics.some(t=>t.kind==='gbp_post'&&t.body)?`<button class="qgen" style="background:var(--s-card);color:var(--ink);border:1px solid var(--line);margin-right:8px" onclick="downloadGbpPosts()" title="Download every written GBP post — one .txt file each (publish date + full post), zipped"><i class="fa-solid fa-download"></i> GBP posts</button>`:''}
       ${PK.topics.some(t=>t.kind==='gbp_post'&&t.body)?`<button class="qgen" style="background:var(--s-card);color:var(--ink);border:1px solid var(--line);margin-right:8px" onclick="downloadGbpPdf()" title="One letter-size PDF of every written GBP post (title + post text) with the partner group's logo — for client approval. The same PDF goes on the Trello card whenever GBP posts are sent there."><i class="fa-solid fa-file-pdf"></i> GBP PDF</button>`:''}
       ${PK.topics.some(t=>t.kind==='gbp_post'&&t.status==='approved')?`<button class="qgen" style="background:var(--s-card);color:var(--ink);border:1px solid var(--line);margin-right:8px" onclick="sendGbpPostsToTrello()" title="Put every approved GBP post on the client's Trello card — one .txt file each, with its publish date and the full post"><i class="fa-brands fa-trello"></i> GBP posts → Trello</button>`:''}<button class="qgen" style="background:var(--s-card);color:var(--ink);border:1px solid var(--line);margin-right:8px" onclick="downloadClientDoc()" title="Download a clean, partner-branded summary of the approved pieces to send to the client"><i class="fa-solid fa-file-export"></i> Client doc</button><button class="qgen" id="sugbtn" style="background:var(--navy);margin-right:8px" onclick="suggestTopics()" title="Claude combines the owner's business description with the audit data and proposes topics — you pick what to queue"><i class="fa-solid fa-lightbulb"></i> Suggest topics</button>
-      <button class="qgen" onclick="generateDrafts()">Generate drafts →</button></div>`;
+      <button class="qgen" onclick="generateDrafts()" title="Approves every waiting topic and writes them">Approve &amp; write all →</button></div>`;
   document.getElementById('queue-tag').textContent=`${campaignMonthLabel(activeClient)} · ${PK.topics.length} queued · Engine 2`;
 }
 
@@ -5884,7 +5884,7 @@ async function addSelectedTopics(){
   if(error){ showToast('Queue failed: '+error.message,true); return; }
   _suggestions=[]; renderSuggestions();
   await loadLiveAudit(); renderPackage();
-  showToast(`${rows.length} topic${rows.length>1?'s':''} queued — Generate drafts when ready.`, false, true);
+  showToast(`${rows.length} topic${rows.length>1?'s':''} added — approve ${rows.length>1?'them':'it'} under Topics to approve.`, false, true);
 }
 // Retire a piece from the console (logged; the DB error is surfaced, never
 // swallowed — that silence is how 11 phantom retirements shipped).
@@ -6034,6 +6034,11 @@ async function liveGenerateDrafts(){
 async function liveGenerateDraftsRun(){
   const pending=PK.topics.filter(t=>t._id && t.status!=='drafted' && t.status!=='approved');
   if(!pending.length){ showToast('Nothing to draft',true); return; }
+  // Generate drafts is an explicit go-ahead: it approves every waiting topic
+  const toOk=pending.filter(t=>!t.topicOk).map(t=>t._id);
+  if(toOk.length){ const at=new Date().toISOString();
+    const {error:okErr}=await sb.from('content_topics').update({topic_approved_at:at, topic_approved_by:me.id||null}).in('id',toOk);
+    if(!okErr) pending.forEach(t=>{ if(!t.topicOk) t.topicOk=at; }); }
   pending.forEach(t=>t.status='drafting'); renderQueue();
   showToast(`Writing ${pending.length} piece${pending.length===1?'':'s'} of content…`);
   await Promise.all(pending.map(async t=>{
@@ -6359,7 +6364,7 @@ async function generatePackage(){
       const n=data.counts||{content_topics:(PK&&PK.topics?PK.topics.length:0)};
       const fixIds = Array.isArray(data.fix_ids) ? data.fix_ids : [];
       showToast(`Audit complete — ${n.competitors||0} competitors · ${n.opportunities||0} opportunities · ${n.findings||0} findings · ${fixIds.length} fixes · ${n.content_topics||0} content pieces`, false, true);
-      // AUTO-WRITE EVERYTHING (Pro behavior): kick off content drafts and fix
+      // Fixes are written automatically; content topics wait for approval (V5.68.0). Kick off the fix
       // artifacts in parallel so the package opens fully drafted. Then build the
       // client progress report. Each step is non-blocking on the others' results.
       // Auto-fill any contracted content slots the audit couldn't fund from
@@ -6367,7 +6372,9 @@ async function generatePackage(){
       const autoAdded = await autoFillTopics();
       if(activeClient!==c) return;
       const tasks = [];
-      if((n.content_topics||0)+autoAdded > 0) tasks.push(liveGenerateDrafts());
+      // V5.68.0: new topics wait for a person to approve them (Write content →
+      // Topics to approve); nothing is written until then.
+      if((n.content_topics||0)+autoAdded > 0) setTimeout(()=>showToast(`${(n.content_topics||0)+autoAdded} new topic${((n.content_topics||0)+autoAdded)===1?' is':'s are'} waiting for approval on Write content`, false, true), 2500);
       // v1.8.1+: run-audit dispatches fix-writing server-side; we just watch
       // for the results. Older deployed run-audit → console writes them itself.
       if(fixIds.length > 0 && !data.fixes_dispatched) tasks.push(liveGenerateFixes(fixIds));
@@ -8030,14 +8037,14 @@ async function init(){
 init();
 
 </script>
-<script src="assets/setup-coach.js?v=5.67.0"></script>
-<script src="assets/setup-flow.js?v=5.67.0"></script>
-<script src="assets/calendar.js?v=5.67.0"></script>
-<script src="assets/client-shell.js?v=5.67.0"></script>
-<script src="assets/content-studio.js?v=5.67.0"></script>
-<script src="assets/publish.js?v=5.67.0"></script>
-<script src="assets/dashboards.js?v=5.67.0"></script>
-<script src="assets/report-renew.js?v=5.67.0"></script>
-<script src="assets/topbar.js?v=5.67.0"></script>
+<script src="assets/setup-coach.js?v=5.68.0"></script>
+<script src="assets/setup-flow.js?v=5.68.0"></script>
+<script src="assets/calendar.js?v=5.68.0"></script>
+<script src="assets/client-shell.js?v=5.68.0"></script>
+<script src="assets/content-studio.js?v=5.68.0"></script>
+<script src="assets/publish.js?v=5.68.0"></script>
+<script src="assets/dashboards.js?v=5.68.0"></script>
+<script src="assets/report-renew.js?v=5.68.0"></script>
+<script src="assets/topbar.js?v=5.68.0"></script>
 </body>
 </html>
