@@ -141,6 +141,9 @@ function ctStyles() {
   .ct-dmx .img{width:150px;height:96px;border-radius:14px;background:var(--s-sunk) center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:var(--s-mut);font-size:22px}
   .ct-dmx label{display:block;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--s-mut);margin-bottom:4px}
   .ct-dmx input{width:100%;border:1px solid var(--s-border);border-radius:10px;padding:7px 10px;font:inherit;font-size:13px;background:var(--s-card);color:var(--s-ink)}
+  body.ct-v2 #draft-modal .dm-meta{background:var(--s-sunk,transparent);border:1px solid var(--s-border);border-radius:16px;padding:12px 14px 14px}
+  body.ct-v2 #draft-modal .dm-meta-grid label{color:var(--s-mut);font-size:12px}
+  body.ct-v2 #draft-modal .dm-meta-grid input,body.ct-v2 #draft-modal .dm-meta-grid textarea{border:1px solid var(--s-border);border-radius:10px;background:var(--s-card);color:var(--s-ink)}
   .ct-probs{border-radius:16px;padding:10px 14px;margin:0 0 12px;font-family:'Manrope',system-ui,sans-serif;background:var(--s-tint-warn)}
   .ct-probs.block{background:var(--s-tint-crit)} .ct-probs h5{margin:0 0 6px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--s-ink)}
   .ct-probs div{display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:13px;padding:4px 0} .ct-probs.flash{animation:ctFlash .6s 2}
@@ -355,7 +358,7 @@ function ctDmExtras(flash) {
   const t = PK.topics[_draftIdx]; if (!t) return;
   const modal = document.querySelector('#draft-modal .modal.draft'); if (!modal) return;
   let box = document.getElementById('ct-dmx');
-  if (!box) { box = document.createElement('div'); box.id = 'ct-dmx'; const anchor = document.getElementById('dm-section-anchor') || modal.querySelector('.dm-section-lab'); modal.insertBefore(box, anchor); }
+  if (!box) { box = document.createElement('div'); box.id = 'ct-dmx'; const anchor = document.getElementById('dm-section-anchor') || (document.getElementById('dm-meta') || modal.querySelector(':scope > .dm-section-lab')); modal.insertBefore(box, anchor); }
   const edit = typeof canEditContent === 'function' ? canEditContent() : true;
   const p = ctProblems(t, dmGetBody());
   const pRow = (q, k) => `<div><span>${esc(q.text)}</span>${q.fix && edit ? `<button class="ct-btn ghost sm" onclick="ctFix(${k})">${esc(q.fix)}</button>` : ''}</div>`;

@@ -24,7 +24,7 @@
 // ============================================================================
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const VERSION = "2.2.1";
+const VERSION = "2.2.2";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -176,15 +176,26 @@ async function buildDigests(now: number, mode: "weekly" | "hourly") {
   const prof = new Map((profs || []).map((p: any) => [p.id, p]));
   const grp = new Map((groups || []).map((g: any) => [g.id, g.name]));
   const chunk = <X,>(arr: X[], n = 150) => { const o: X[][] = []; for (let i = 0; i < arr.length; i += n) o.push(arr.slice(i, i + n)); return o; };
-  const all = async (table: string, cols: string, col: string, vals: string[]) => {
+  const all = async (table: string, cols: string, col: string, vals: string[], key = "id") => {
     const out: any[] = [];
-    for (const part of chunk(vals)) { if (!part.length) continue; const { data } = await a.from(table).select(cols).in(col, part); out.push(...(data || [])); }
+    // PostgREST caps every response at 1000 rows, so page through each chunk.
+    // Without this, clients past the cap lost their deliverables, their topics
+    // looked monthless, and every GBP post was spread from tomorrow.
+    for (const part of chunk(vals)) {
+      if (!part.length) continue;
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await a.from(table).select(cols).in(col, part).order(key).range(from, from + 999);
+        if (error) throw new Error(table + ": " + error.message);
+        out.push(...(data || []));
+        if (!data || data.length < 1000) break;
+      }
+    }
     return out;
   };
   const [delivs, pkgs, health, live] = await Promise.all([
     all("deliverables", "id,client_id,topic_id,month_offset,state,delivered_at,due_at", "client_id", ids),
     all("packages", "id,client_id", "client_id", ids),
-    all("gsc_pull_health", "client_id,last_status,error_code", "client_id", ids),
+    all("gsc_pull_health", "client_id,last_status,error_code", "client_id", ids, "client_id"),
     all("wp_publish_events", "topic_id,client_id,url", "client_id", ids),
   ]);
   const pkgClient = new Map(pkgs.map((p: any) => [p.id, p.client_id]));

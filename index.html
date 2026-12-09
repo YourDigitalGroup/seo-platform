@@ -67,7 +67,7 @@ body{
   --sb-active:rgba(75,155,215,0.22); --sb-active-fg:#2F6FA8; --sb-border:rgba(43,72,99,0.12);
 }
 body[data-theme="dark"]{
-  /* V5.83.0: one blue family (hue 220): near-black navy page, every surface a lighter step of it */
+  /* V5.84.0: one blue family (hue 220): near-black navy page, every surface a lighter step of it */
   --s-canvas:#060C18; --s-card:#101828; --s-sunk:#0B1221; --s-sunk2:#162034;
   --s-border:#202B41; --s-div:#161F31;
   --s-head:#F0F3F9; --s-ink:#D7DDEA; --s-mut:#919DB6; --s-mut1:#B6C0D2;
@@ -762,6 +762,19 @@ footer .fbadges{display:flex;gap:18px}
 .ci-field{display:block;margin-top:12px;font-size:12px;font-weight:700;color:var(--muted)}
 .ci-field input{display:block;width:100%;margin-top:5px;font-family:inherit;font-size:14px;padding:9px 12px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--s-card);color:var(--ink)}
 .dm-rewrite{margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}
+.dm-meta{margin:0 0 14px;padding:12px 14px 14px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--mist)}
+.dm-meta .dm-section-lab{margin:0 0 10px}
+.dm-meta .dm-section-lab span{font-weight:500;letter-spacing:0;text-transform:none;margin-left:6px}
+.dm-meta-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:10px 12px}
+.dm-meta-grid label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:var(--muted);min-width:0}
+.dm-meta-grid label.wide{grid-column:1/-1}
+.dm-meta-grid em{font-style:normal;font-weight:600;position:absolute;right:0;top:0}
+.dm-meta-grid label{position:relative}
+.dm-meta-grid em.over{color:#D9534F}
+.dm-meta-grid input,.dm-meta-grid textarea{font:inherit;font-size:13px;font-weight:400;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--s-card);color:var(--ink);resize:vertical}
+.dm-meta-grid input:focus,.dm-meta-grid textarea:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(75,155,215,.12)}
+.dm-meta-grid input:disabled,.dm-meta-grid textarea:disabled{opacity:.7}
+@media(max-width:640px){.dm-meta-grid{grid-template-columns:1fr}}
 .dm-instr{font-family:inherit;font-size:13px;line-height:1.5;width:100%;min-height:74px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--s-card);color:var(--ink);resize:vertical}
 .dm-instr:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(75,155,215,.12)}
 .dm-instr:disabled{background:var(--mist)}
@@ -1063,7 +1076,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.83.0</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.84.0</div>
   </div>
   </div>
 </div>
@@ -1160,7 +1173,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.83.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.84.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1208,7 +1221,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.83.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.84.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1377,7 +1390,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.83.0 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.84.0 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1395,7 +1408,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.83.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.84.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1470,7 +1483,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.83.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.84.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1604,6 +1617,15 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <button class="xbtn" onclick="closeDraft()">✕</button>
     </div>
     <div class="dm-readonly" id="dm-readonly" style="display:none">View only — SEO/AEO strategists and admins edit content.</div>
+    <div class="dm-meta" id="dm-meta" style="display:none">
+      <div class="dm-section-lab dm-meta-lab">Page details <span>Used by the website and search results. Not shown in the post.</span></div>
+      <div class="dm-meta-grid">
+        <label>URL slug<input id="dm-m-slug" oninput="dmMetaCount()" placeholder="/page-url"></label>
+        <label>Title tag <em id="dm-m-title-n"></em><input id="dm-m-title" oninput="dmMetaCount()" placeholder="Shown as the headline in Google"></label>
+        <label class="wide">Meta description <em id="dm-m-desc-n"></em><textarea id="dm-m-desc" rows="2" oninput="dmMetaCount()" placeholder="Shown under the headline in Google"></textarea></label>
+        <label class="wide" id="dm-m-h1-row">Page heading (H1)<input id="dm-m-h1" placeholder="The main heading on the page"></label>
+      </div>
+    </div>
     <div class="dm-section-lab" style="display:flex;align-items:center;gap:10px">Generated draft — edit directly to overwrite
       <span class="dm-mode" id="dm-mode">
         <button type="button" data-mode="visual" onclick="dmSetMode('visual')" title="Rich-text editing — formatting shows as it will publish"><i class="fa-solid fa-font"></i> Visual</button>
@@ -2246,7 +2268,7 @@ async function replanCampaign(c){
   const span=horizonOf(c), cur=cycleOf(c);
   // 'skipped' rows normally live in the past (mid-campaign imports); one at or
   // past the current month means the campaign month moved earlier — re-fund it.
-  const replannable=d=>(d.state==='planned'||d.state==='skipped') && !d.topic_id && !d.extra && (d.month_offset||1)>=cur;   // extras (V5.83.0) are never re-planned away
+  const replannable=d=>(d.state==='planned'||d.state==='skipped') && !d.topic_id && !d.extra && (d.month_offset||1)>=cur;   // extras (V5.84.0) are never re-planned away
   const keep=all.filter(d=>!replannable(d)), drop=all.filter(replannable);
   if(drop.length){
     const {error}=await sb.from('deliverables').delete().in('id',drop.map(d=>d.id));
@@ -3794,7 +3816,38 @@ function dmSetBody(md){
   document.getElementById('dm-body').value=md;
   document.getElementById('dm-visual').innerHTML=md2html(md);
 }
+// The SEO header (SLUG / TITLE TAG / META DESCRIPTION / H1) lives in its own
+// "Page details" fields, so the editor only shows the post itself. It is
+// still STORED at the top of the draft, so publishing, the deploy file and
+// rewrites read it exactly as before.
+let DM_META=null;
+const DM_MF=[['slug','SLUG','dm-m-slug'],['seo_title','TITLE TAG','dm-m-title'],['seo_desc','META DESCRIPTION','dm-m-desc'],['h1','H1','dm-m-h1']];
+function dmLoad(t){
+  const full=String(t.body||''), d=splitDraft(full), has=!!(d.slug||d.seo_title||d.seo_desc||d.h1);
+  const box=document.getElementById('dm-meta');
+  DM_META=has?{ vals:{slug:d.slug||'',seo_title:d.seo_title||'',seo_desc:d.seo_desc||'',h1:d.h1||''},
+    head:full.endsWith(d.body)?full.slice(0,full.length-d.body.length):null }:null;
+  if(box) box.style.display=has?'':'none';
+  if(has){ DM_MF.forEach(([k,,id])=>{ const el=document.getElementById(id); if(el) el.value=DM_META.vals[k]; });
+    const r=document.getElementById('dm-m-h1-row'); if(r) r.style.display=d.h1?'':'none'; dmMetaCount(); }
+  dmSetBody(has?d.body.replace(/^\s+/,''):full);
+}
+function dmMetaCount(){
+  const n=(id,lab,max)=>{ const el=document.getElementById(id), l=document.getElementById(lab); if(!el||!l) return; const c=el.value.trim().length; l.textContent=c+' / '+max; l.classList.toggle('over',c>max); };
+  n('dm-m-title','dm-m-title-n',60); n('dm-m-desc','dm-m-desc-n',160);
+}
+// the whole draft as stored: header (if any) + the editor's body
+function dmGetFull(){
+  const body=dmGetBody();
+  if(!DM_META) return body;
+  const cur={}; DM_MF.forEach(([k,,id])=>{ const el=document.getElementById(id); cur[k]=el?el.value.replace(/\s+/g,' ').trim():DM_META.vals[k]; });
+  const same=DM_MF.every(([k])=>cur[k]===DM_META.vals[k]);
+  const head=same&&DM_META.head!=null ? DM_META.head.replace(/\s+$/,'')
+    : DM_MF.filter(([k])=>cur[k]).map(([k,lab])=>lab+': '+(k==='slug'&&!cur[k].startsWith('/')?'/':'')+cur[k]).join('\n');
+  return head?head+'\n\n'+body:body;
+}
 function dmSetEditable(edit){
+  DM_MF.forEach(([,,id])=>{ const el=document.getElementById(id); if(el) el.disabled=!edit; });
   document.getElementById('dm-body').disabled=!edit;
   document.getElementById('dm-visual').setAttribute('contenteditable', edit?'true':'false');
   document.querySelectorAll('#dm-toolbar button').forEach(b=>b.disabled=!edit);
@@ -3889,7 +3942,7 @@ function openDraft(i){
   document.getElementById('dm-sub').innerHTML=`<span class="mtag ${m.cls}">${m.label}</span><span class="dm-kw">↳ ${esc(t.keyword)}</span><span class="dm-rev">rev ${t.revision||1}</span><span class="qstatus qs-${t.status}">${statusLabel(t)}</span>`;
   const edit=canEditContent();
   document.getElementById('dm-readonly').style.display=edit?'none':'block';
-  dmSetBody(t.body); dmSetEditable(edit); dmSetMode(DM_MODE,false);
+  dmLoad(t); dmSetEditable(edit); dmSetMode(DM_MODE,false);
   renderDraftScore();
   const instr=document.getElementById('dm-instr'); instr.value=''; instr.disabled=!edit;
   ['dm-rewrite-btn','dm-save-btn','dm-approve-btn'].forEach(id=>document.getElementById(id).disabled=!edit);
@@ -3899,7 +3952,7 @@ function openDraft(i){
 function closeDraft(){ document.getElementById('draft-modal').classList.remove('open'); _draftIdx=null; }
 function saveDraft(){
   if(_draftIdx==null||!canEditContent()) return;
-  const t=PK.topics[_draftIdx]; t.body=dmGetBody(); dmSetBody(t.body);
+  const t=PK.topics[_draftIdx]; t.body=dmGetFull(); dmLoad(t);
   t.edited=true; if(t.status==='queued') t.status='drafted';
   if(!OFFLINE&&t._id){
     // report a failed save instead of claiming success (RLS / network)
@@ -3953,7 +4006,7 @@ function approveDraft(){
   if(_draftIdx==null||!canEditContent()) return;
   const t=PK.topics[_draftIdx];
   if(t.kind==='gbp_post'&&dmGetBody().trim().length>GBP_MAX){ showToast(`Cannot approve — GBP posts must be ${GBP_MAX.toLocaleString()} characters or fewer (this one is ${dmGetBody().trim().length.toLocaleString()})`, true); return; }
-  t.body=dmGetBody();
+  t.body=dmGetFull();
   const qa=qaScan(t.body);
   if(qa.blocking.length){ showToast('Cannot approve — '+qa.blocking[0], true); return; }
   if(qa.warnings.length) showToast('Approved with a style note: '+qa.warnings[0]);
@@ -3995,7 +4048,7 @@ function requestRewrite(){
         throw new Error(msg);
       }
       await reloadDrafts(); t.status='drafted';
-      if(_draftIdx===idx){ dmSetBody(t.body); document.getElementById('dm-instr').value='';
+      if(_draftIdx===idx){ dmLoad(t); document.getElementById('dm-instr').value='';
         document.getElementById('dm-sub').innerHTML=`<span class="mtag ${m.cls}">${m.label}</span><span class="dm-kw">↳ ${esc(t.keyword)}</span><span class="dm-rev">rev ${esc(t.revision)}</span><span class="qstatus qs-drafted">Drafted</span>`; }
       renderQueue(); showToast(`${m.label} returned a new revision — review and approve it again`, false, true);
     }).catch(e=>{ t.status='drafted'; renderQueue(); showToast('Rewrite failed — '+String(e&&e.message||e),true); })
@@ -4006,7 +4059,7 @@ function requestRewrite(){
     t.body=`[Rev ${t.revision} — rewritten per: "${instr}"]\n\n`+genBody(t);
     t.status='drafted';
     if(_draftIdx!=null){ // refresh modal if still open on same topic
-      dmSetBody(t.body);
+      dmLoad(t);
       document.getElementById('dm-instr').value='';
       document.getElementById('dm-sub').innerHTML=`<span class="mtag ${m.cls}">${m.label}</span><span class="dm-kw">↳ ${esc(t.keyword)}</span><span class="dm-rev">rev ${t.revision}</span><span class="qstatus qs-drafted">Drafted</span>`;
     }
@@ -6429,7 +6482,7 @@ async function generatePackage(){
       const n=data.counts||{content_topics:(PK&&PK.topics?PK.topics.length:0)};
       const fixIds = Array.isArray(data.fix_ids) ? data.fix_ids : [];
       showToast(`Audit complete — ${n.competitors||0} competitors · ${n.opportunities||0} opportunities · ${n.findings||0} findings · ${fixIds.length} fixes · ${n.content_topics||0} content pieces`, false, true);
-      // Fixes are written automatically; content topics wait for approval (V5.83.0). Kick off the fix
+      // Fixes are written automatically; content topics wait for approval (V5.84.0). Kick off the fix
       // artifacts in parallel so the package opens fully drafted. Then build the
       // client progress report. Each step is non-blocking on the others' results.
       // Auto-fill any contracted content slots the audit couldn't fund from
@@ -6437,7 +6490,7 @@ async function generatePackage(){
       const autoAdded = await autoFillTopics();
       if(activeClient!==c) return;
       const tasks = [];
-      // V5.83.0: new topics wait for a person to approve them (Write content →
+      // V5.84.0: new topics wait for a person to approve them (Write content →
       // Topics to approve); nothing is written until then.
       if((n.content_topics||0)+autoAdded > 0) setTimeout(()=>showToast(`${(n.content_topics||0)+autoAdded} new topic${((n.content_topics||0)+autoAdded)===1?' is':'s are'} waiting for approval on Write content`, false, true), 2500);
       // v1.8.1+: run-audit dispatches fix-writing server-side; we just watch
@@ -8104,19 +8157,19 @@ async function init(){
 init();
 
 </script>
-<script src="assets/setup-coach.js?v=5.83.0"></script>
-<script src="assets/setup-flow.js?v=5.83.0"></script>
-<script src="assets/calendar.js?v=5.83.0"></script>
-<script src="assets/client-shell.js?v=5.83.0"></script>
-<script src="assets/content-studio.js?v=5.83.0"></script>
-<script src="assets/publish.js?v=5.83.0"></script>
-<script src="assets/dashboards.js?v=5.83.0"></script>
-<script src="assets/report-renew.js?v=5.83.0"></script>
-<script src="assets/topbar.js?v=5.83.0"></script>
-<script src="assets/shell.js?v=5.83.0"></script>
-<script src="assets/admin-pages.js?v=5.83.0"></script>
-<script src="assets/forms.js?v=5.83.0"></script>
-<script src="assets/links.js?v=5.83.0"></script>
-<script src="assets/coach-pages.js?v=5.83.0"></script>
+<script src="assets/setup-coach.js?v=5.84.0"></script>
+<script src="assets/setup-flow.js?v=5.84.0"></script>
+<script src="assets/calendar.js?v=5.84.0"></script>
+<script src="assets/client-shell.js?v=5.84.0"></script>
+<script src="assets/content-studio.js?v=5.84.0"></script>
+<script src="assets/publish.js?v=5.84.0"></script>
+<script src="assets/dashboards.js?v=5.84.0"></script>
+<script src="assets/report-renew.js?v=5.84.0"></script>
+<script src="assets/topbar.js?v=5.84.0"></script>
+<script src="assets/shell.js?v=5.84.0"></script>
+<script src="assets/admin-pages.js?v=5.84.0"></script>
+<script src="assets/forms.js?v=5.84.0"></script>
+<script src="assets/links.js?v=5.84.0"></script>
+<script src="assets/coach-pages.js?v=5.84.0"></script>
 </body>
 </html>
