@@ -26,7 +26,7 @@
 // ============================================================================
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const VERSION = "2.1.0";
+const VERSION = "2.2.0";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -157,7 +157,7 @@ const chicagoDay = (ms: number) => new Date(ms).toLocaleDateString("en-CA", { ti
 const siteUrl = (u: string) => { const s = String(u || "").trim(); return !s ? "" : /^https?:\/\//i.test(s) ? s : "https://" + s.replace(/^\/+/, ""); };
 const KIND_LABEL: Record<string, string> = { blog: "blog post", pillar: "pillar page", landing: "landing page", service: "service page", faq: "FAQ page", gbp_post: "Business Profile post" };
 
-type Item = { key: string; client_id: string; client: string; kind: string; title: string; due?: number; html: string; link: string; cta: string; sort: number };
+type Item = { key: string; client_id: string; client: string; kind: string; title: string; due?: number; html: string; link: string; cta: string; sort: number; tactic?: string; note?: string };
 
 // ── build every digest ──────────────────────────────────────────────────
 async function buildDigests(now: number, mode: "weekly" | "hourly") {
@@ -257,6 +257,7 @@ async function buildDigests(now: number, mode: "weekly" | "hourly") {
         `Click <b>Post</b>, then click <b>Mark as posted</b> in the platform so it comes off your list.`,
       ].filter(Boolean);
       items.push({ key: `gbp:${t.id}`, client_id: c.id, client: cname, kind: "gbp", title: t.title, due: s.when, sort: s.when,
+        tactic: "Google post", note: [approved ? "" : "approve first", s.catchup ? "catch-up" : ""].filter(Boolean).join(" · "),
         link: deep(c.id, "plan", t.id), cta: approved ? "Open the post" : "Open & approve",
         html: `<p style="margin:0 0 6px"><b>${s.when < now ? `Overdue — was due ${fmtDay(s.when)}` : `Post on ${fmtDay(s.when)}`}</b>${s.catchup ? ` <span style="color:#B45309">(catch-up from an earlier month)</span>` : ""}${approved ? "" : ` · <span style="color:#B91C1C">not approved yet</span>`}</p>
           <ol style="margin:6px 0 8px 18px;padding:0">${steps.map((x) => `<li style="margin:2px 0">${x}</li>`).join("")}</ol>
@@ -281,6 +282,7 @@ async function buildDigests(now: number, mode: "weekly" | "hourly") {
           `Publish it on <b>${fmtDay(cs[t.id])}</b>, then click <b>Mark as posted</b> in the platform.`,
         ].filter(Boolean);
         items.push({ key: `place:${t.id}`, client_id: c.id, client: cname, kind: "place", title: t.title, due: cs[t.id], sort: cs[t.id],
+          tactic: (KIND_LABEL[t.kind] || "Page").replace(/^./, (x) => x.toUpperCase()), note: "post by hand",
           link: deep(c.id, "plan", t.id), cta: "Open the piece",
           html: `<p style="margin:0 0 6px"><b>${cs[t.id] < now ? `Overdue — was due ${fmtDay(cs[t.id])}` : `Publish on ${fmtDay(cs[t.id])}`}</b> · ${esc(KIND_LABEL[t.kind] || t.kind)} · placed by hand (the site isn't connected to the platform)</p>
             <ol style="margin:6px 0 0 18px;padding:0">${steps.map((x) => `<li style="margin:2px 0">${x}</li>`).join("")}</ol>` });
@@ -402,40 +404,87 @@ function subjectFor(items: Item[], now: number, mode: "weekly" | "hourly") {
   return parts.join(" · ");
 }
 
-function renderEmail(d: { name: string; items: Item[]; unassigned: string[] }, now: number, base: string, mode: "weekly" | "hourly") {
-  const SECTION: Record<string, string> = { gbp: "Post to Google Business Profile", place: "Put on the website (by hand)", golive: "Just went live — check it", not_live: "Should be live, isn't", approve: "Review and approve", contract: "Contracts ending", setup: "Setup to finish", auto: "Goes live by itself" };
-  const order = ["golive", "contract", "gbp", "place", "not_live", "approve", "setup", "auto"];
-  const byClient = new Map<string, Item[]>();
-  d.items.slice().sort((a, b) => a.sort - b.sort).forEach((i) => { if (!byClient.has(i.client)) byClient.set(i.client, []); byClient.get(i.client)!.push(i); });
-  const clientsHtml = [...byClient.entries()].map(([client, its]) => {
-    const blocks = order.flatMap((k) => its.filter((i) => i.kind === k).map((i) => `
-      <tr><td style="padding:12px 16px;border-top:1px solid #EEF0F3">
-        <div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#6B7280;margin-bottom:2px">${esc(SECTION[i.kind] || i.kind)}</div>
-        <div style="font-size:15px;font-weight:600;color:#0F172A;margin-bottom:6px">${esc(i.title)}</div>
-        <div style="font-size:14px;color:#1F2933;line-height:1.5">${i.html}</div>
-        <div style="margin-top:10px"><a href="${esc(i.link)}" style="display:inline-block;background:#2C4863;color:#FFFFFF;text-decoration:none;font-size:13px;font-weight:600;padding:8px 14px;border-radius:999px">${esc(i.cta)} →</a></div>
-      </td></tr>`)).join("");
-    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFFFFF;border:1px solid #E3E6EA;border-radius:12px;margin:0 0 16px;border-collapse:separate">
-      <tr><td style="padding:12px 16px;background:#F6F6F8;border-radius:12px 12px 0 0;font-size:16px;font-weight:700;color:#2C4863">${esc(client)} <span style="font-weight:400;color:#6B7280;font-size:13px">· ${its.length} item${its.length === 1 ? "" : "s"}</span></td></tr>${blocks}</table>`;
-  }).join("");
-  const unassigned = d.unassigned.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFF7ED;border:1px solid #FED7AA;border-radius:12px;margin:0 0 16px"><tr><td style="padding:12px 16px;font-size:14px;color:#7C2D12">
-      <b>${d.unassigned.length} active client${d.unassigned.length === 1 ? " has" : "s have"} no strategist</b>, so their items come to you: ${d.unassigned.map(esc).join(", ")}. Assign one in the console (client → Edit → Strategist).</td></tr></table>` : "";
-  const first = esc(d.name.split(" ")[0]);
-  const intro = mode === "weekly"
-    ? `<div style="font-size:22px;font-weight:700;color:#2C4863;margin-top:2px">Good morning ${first}, here's your week.</div>
-       <div style="font-size:14px;color:#374151;margin-top:6px">Everything below needs your hands this week, in date order per client. You'll also get a short reminder about two hours before each task is due. When you've done one, click <b>Mark as posted</b> (or Approve) in the platform and it comes off your list.</div>`
-    : `<div style="font-size:20px;font-weight:700;color:#2C4863;margin-top:2px">${d.items.some((i) => i.kind !== "golive") ? `Coming up in about two hours, ${first}` : `Quick check, ${first}`}</div>
-       <div style="font-size:14px;color:#374151;margin-top:6px">${d.items.some((i) => i.kind !== "golive") ? `Here's exactly what to do. When it's done, click <b>Mark as posted</b> in the platform.` : `This just went live on its own. Take two minutes to make sure it looks right.`}</div>`;
-  return `<!doctype html><html><body style="margin:0;padding:0;background:#EEF1F4">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EEF1F4"><tr><td align="center" style="padding:24px 12px">
-  <table role="presentation" width="640" cellpadding="0" cellspacing="0" style="max-width:640px;width:100%;font-family:Manrope,Arial,Helvetica,sans-serif">
-    <tr><td style="padding:0 0 16px">
-      <div style="font-size:13px;color:#6B7280">${esc(fmtDay(now))}</div>
-      ${intro}
+const LOGO_URL = `${SB_URL}/functions/v1/email-track?a=logo`;
+const CHIP: Record<string, [string, string]> = {   // kind → [background, text]
+  gbp: ["#E3EEF9", "#2F6EA8"], place: ["#E4F3E2", "#3F7F38"], golive: ["#E9EEF4", "#2C4863"], not_live: ["#FDECEC", "#B91C1C"],
+  approve: ["#FDF3E1", "#9A5B00"], contract: ["#FDECEC", "#B91C1C"], setup: ["#EEF0F3", "#4B5563"], auto: ["#EEF5FB", "#51708D"],
+};
+const TACTIC: Record<string, string> = { golive: "Check live page", not_live: "Not live yet", approve: "Approve", contract: "Contract", setup: "Setup", auto: "Goes live itself" };
+const FONT = "Manrope,Segoe UI,Helvetica,Arial,sans-serif";
+const fmtTime = (ms: number) => new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" });
+const fmtShort = (ms: number) => new Date(ms).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "America/Chicago" });
+
+function emailShell(inner: string, base: string, header: { title: string; sub: string; tiles?: [string, number, boolean?][] }) {
+  const tiles = header.tiles?.length ? `<tr><td style="padding:0 24px 20px;background:#2C4863"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${header.tiles.map(([label, n, warn], i) =>
+    `<td width="${Math.floor(100 / header.tiles!.length)}%" style="padding:0 ${i < header.tiles!.length - 1 ? 8 : 0}px 0 0"><div style="background:${warn && n ? "#5B2C3A" : "#38587A"};border-radius:12px;padding:12px 14px"><div style="font:800 24px/1.1 ${FONT};color:#FFFFFF">${n}</div><div style="font:600 12px/1.3 ${FONT};color:#C3D4E5;margin-top:2px">${esc(label)}</div></div></td>`).join("")}</tr></table></td></tr>` : "";
+  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head><body style="margin:0;padding:0;background:#EEF1F4">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EEF1F4"><tr><td align="center" style="padding:24px 10px">
+  <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#FFFFFF;border-radius:18px;overflow:hidden;border-collapse:separate">
+    <tr><td style="background:#2C4863;padding:22px 24px 18px">
+      <img src="${LOGO_URL}" width="112" height="42" alt="44i Digital" style="display:block;border:0;width:112px;height:42px">
+      <div style="font:700 24px/1.2 ${FONT};color:#FFFFFF;margin-top:16px">${header.title}</div>
+      <div style="font:500 14px/1.4 ${FONT};color:#C3D4E5;margin-top:4px">${header.sub}</div>
     </td></tr>
-    <tr><td>${unassigned}${clientsHtml || `<p style="font-size:14px;color:#374151">Nothing needs you this week.</p>`}</td></tr>
-    <tr><td style="padding:8px 0 0;font-size:12px;color:#6B7280">Sent by the 44i SEO Platform · <a href="${esc(base)}" style="color:#6B7280">open the platform</a> · Questions: reply to Scott.</td></tr>
+    ${tiles}
+    <tr><td style="padding:6px 0 8px">${inner}</td></tr>
+    <tr><td style="padding:14px 24px 20px;border-top:1px solid #EEF0F3;font:500 12px/1.5 ${FONT};color:#8499AB">Done one? Click <b>Mark as posted</b> (or Approve) in the platform and it comes off your list. · <a href="${esc(base)}" style="color:#629AD0;text-decoration:none">Open the platform</a> · Questions: reply to Scott</td></tr>
   </table></td></tr></table>{{PIXEL}}</body></html>`;
+}
+function sectionHead(label: string, color = "#2C4863") {
+  return `<tr><td colspan="2" style="padding:18px 24px 6px;font:800 13px/1.2 ${FONT};color:${color};letter-spacing:.02em">${esc(label)}</td></tr>`;
+}
+function row(i: Item, meta: string) {
+  const [bg, fg] = CHIP[i.kind] || CHIP.setup;
+  return `<tr>
+    <td style="padding:9px 8px 9px 24px;border-top:1px solid #F0F2F5;vertical-align:middle">
+      <span style="display:inline-block;background:${bg};color:${fg};font:700 11px/1 ${FONT};padding:4px 8px;border-radius:999px;white-space:nowrap">${esc(i.tactic || TACTIC[i.kind] || i.kind)}</span>
+      <div style="font:600 14px/1.35 ${FONT};color:#2C4863;margin-top:5px">${esc(i.title)}</div>
+      <div style="font:500 12px/1.4 ${FONT};color:#8499AB;margin-top:1px">${meta}</div>
+    </td>
+    <td align="right" style="padding:9px 24px 9px 8px;border-top:1px solid #F0F2F5;vertical-align:middle;white-space:nowrap">
+      <a href="${esc(i.link)}" style="display:inline-block;background:#629AD0;color:#FFFFFF;font:700 12px/1 ${FONT};text-decoration:none;padding:9px 14px;border-radius:999px">Open</a>
+    </td></tr>`;
+}
+const metaOf = (i: Item, withDay: boolean) => [esc(i.client), i.due ? (withDay ? `${fmtShort(i.due)}, ${fmtTime(i.due)}` : fmtTime(i.due)) : "", i.note ? `<span style="color:#B45309">${esc(i.note)}</span>` : ""].filter(Boolean).join(" · ");
+
+function renderEmail(d: { name: string; items: Item[]; unassigned: string[] }, now: number, base: string, mode: "weekly" | "hourly") {
+  const first = esc(d.name.split(" ")[0]);
+  const T = (k: string[]) => d.items.filter((i) => k.includes(i.kind));
+  const timed = T(["gbp", "place"]).sort((a, b) => (a.due || 0) - (b.due || 0));
+  const table = (rows: string) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table>`;
+  if (mode === "hourly") {
+    const due = timed, live = T(["golive"]);
+    const rows = (due.length ? sectionHead(`Due at ${fmtTime(Math.min(...due.map((i) => i.due || now)))}`) + due.map((i) => row(i, metaOf(i, false))).join("") : "")
+      + (live.length ? sectionHead("Just went live: give it a quick look") + live.map((i) => row(i, `${esc(i.client)} · open it and check the title, photo, links and phone number`)).join("") : "");
+    return emailShell(table(rows), base, { title: due.length ? `Coming up in about 2 hours` : `Quick check, ${first}`, sub: due.length ? `${due.length} task${due.length === 1 ? "" : "s"} for ${first}. Open each one for the text and steps.` : `${live.length} piece${live.length === 1 ? "" : "s"} just published on ${live.length === 1 ? "its own" : "their own"}.` });
+  }
+  // weekly: week at a glance
+  const over = timed.filter((i) => (i.due || 0) < now);
+  const upcoming = timed.filter((i) => (i.due || 0) >= now);
+  const byDay = new Map<string, Item[]>();
+  upcoming.forEach((i) => { const k = chicagoDay(i.due!); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k)!.push(i); });
+  const approve = T(["approve"]), contract = T(["contract"]), setup = T(["setup"]), auto = T(["auto"]), notLive = T(["not_live"]);
+  // setup: one line per client listing what's missing
+  const setupByClient = new Map<string, Item[]>(); setup.forEach((i) => { if (!setupByClient.has(i.client)) setupByClient.set(i.client, []); setupByClient.get(i.client)!.push(i); });
+  let rows = "";
+  if (d.unassigned.length) rows += `<tr><td colspan="2" style="padding:14px 24px 0"><div style="background:#FFF7ED;border-radius:12px;padding:10px 14px;font:500 13px/1.45 ${FONT};color:#7C2D12"><b>${d.unassigned.length} client${d.unassigned.length === 1 ? "" : "s"} without a strategist</b> come to you: ${d.unassigned.map(esc).join(", ")}</div></td></tr>`;
+  if (over.length) rows += sectionHead(`Overdue (${over.length})`, "#B91C1C") + over.map((i) => row(i, metaOf(i, true))).join("");
+  [...byDay.entries()].sort((a, b) => a[0].localeCompare(b[0])).forEach(([day, its]) => {
+    rows += sectionHead(`${new Date(day + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" })} · ${its.length}`) + its.map((i) => row(i, metaOf(i, false))).join("");
+  });
+  if (notLive.length) rows += sectionHead("Should be live, isn't", "#B91C1C") + notLive.map((i) => row(i, metaOf(i, true))).join("");
+  if (approve.length) rows += sectionHead("Drafts to approve") + approve.map((i) => row({ ...i, title: i.client }, i.title.replace(/ to review and approve$/, ""))).join("");
+  if (contract.length) rows += sectionHead("Contracts ending") + contract.map((i) => row(i, esc(i.client))).join("");
+  if (setupByClient.size) rows += sectionHead("Setup to finish") + [...setupByClient.entries()].map(([client, its]) => row({ ...its[0], title: client }, its.map((x) => esc(x.title.replace(/ isn't connected| not linked| missing/g, ""))).join(" · "))).join("");
+  if (auto.length) rows += sectionHead("Going live by itself (nothing to do)", "#51708D") + auto.map((i) => row({ ...i, title: i.client }, esc(i.title))).join("");
+  if (!rows) rows = `<tr><td style="padding:24px;font:500 14px ${FONT};color:#51708D">Nothing needs you this week.</td></tr>`;
+  const monday = new Date(now);
+  const tasks = timed.length;
+  return emailShell(table(rows), base, {
+    title: `Your week at a glance`,
+    sub: `Week of ${esc(fmtShort(monday.getTime()).replace(/^\w+, /, ""))} · ${first}, you have ${tasks} task${tasks === 1 ? "" : "s"} with a due date this week.`,
+    tiles: [["due this week", upcoming.length], ["overdue", over.length, true], ["drafts to approve", approve.reduce((n, i) => n + (parseInt(i.title, 10) || 0), 0)], ["setup items", setup.length]],
+  });
 }
 
 // ── open / click tracking (email-track verifies the same signature) ────────
