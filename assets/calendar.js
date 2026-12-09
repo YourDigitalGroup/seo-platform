@@ -100,6 +100,7 @@ function calStyles() {
   .cal-day .cal-card{grid-template-columns:18px 1fr;padding:5px 7px;border-radius:10px;margin:0 0 4px;gap:2px 6px}
   .cal-day .cal-card .ti{width:18px;height:18px;border-radius:6px;font-size:9px;grid-row:span 1}
   .cal-day .cal-card b{font-size:11.5px;grid-column:2} .cal-day .cal-card .mt{display:none} .cal-day .cal-card .acts{display:none}
+  .cal-more{display:block;width:100%;border:0;background:none;color:var(--s-blue-text);font:inherit;font-weight:700;font-size:12px;padding:4px 0;cursor:pointer;text-align:left}
   .cal-tray{margin:14px 0 0;background:var(--s-sunk);border-radius:18px;padding:10px 12px}
   .cal-tray h5{margin:0 0 8px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--s-mut)}
   .cal-tray .row{display:flex;gap:8px;flex-wrap:wrap} .cal-tray .cal-card{flex:0 0 230px;margin:0}
@@ -426,7 +427,7 @@ function calGridHtml(items, multi, nowM) {
     <div class="cal-grid">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(x => `<div class="cal-dow">${x}</div>`).join('')}
     ${days.map(ms => { const k = keyOf(ms), dd = new Date(ms); const list = (byDay[k] || []);
       return `<div class="cal-day${dd.getUTCMonth() !== mo ? ' other' : ''}${k === todayKey ? ' today' : ''}" ondragover="calDragOver(event)" ondragleave="calDragLeave(event)" ondrop="calDropDay(event,${ms})">
-        <div class="dn"><span>${dd.getUTCDate()}</span>${list.length > 3 ? `<span>${list.length}</span>` : ''}</div>${list.map(d => calCard(d, { client: name(d.client_id) })).join('')}</div>`; }).join('')}</div>
+        <div class="dn"><span>${dd.getUTCDate()}</span>${list.length > 3 ? `<span>${list.length}</span>` : ''}</div>${(multi && list.length > 3 && !(CAL.dayOpen || {})[k] ? list.slice(0, 3) : list).map(d => calCard(d, { client: name(d.client_id) })).join('')}${multi && list.length > 3 ? `<button class="cal-more" onclick="CAL.dayOpen=CAL.dayOpen||{};CAL.dayOpen['${k}']=!CAL.dayOpen['${k}'];calRerender()">${(CAL.dayOpen || {})[k] ? 'Show fewer' : `+${list.length - 3} more`}</button>` : ''}</div>`; }).join('')}</div>
     ${undated.length ? `<div class="cal-tray"><h5>No date yet${nowM ? ' this month' : ''} · drag onto a day</h5><div class="row">${undated.slice(0, 30).map(d => calCard(d, { client: name(d.client_id) })).join('')}</div></div>` : ''}`;
 }
 function calShiftMonth(n) { const b = CAL.month || new Date(); CAL.month = new Date(b.getFullYear(), b.getMonth() + n, 1); if (CAL.ctx && CAL.ctx.kind === 'all') calRenderAll(); else calRerender(); }
@@ -471,7 +472,7 @@ function calWeekHtml(items, nameOf) {
   const days = Array.from({ length: 7 }, (_, i) => today + i * CAL_DAY);
   return `<div class="cal"><div class="cal-week">${days.map((ms, i) => { const k = keyOf(ms); const list = items.filter(d => d.due_at && keyOf(Date.parse(d.due_at)) === k);
     return `<div class="cal-day${i === 0 ? ' today' : ''}" ondragover="calDragOver(event)" ondragleave="calDragLeave(event)" ondrop="calDropDay(event,${ms})"><div class="dn"><span>${esc(new Date(ms).toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', timeZone: 'UTC' }))}</span>${list.length ? `<span>${list.length}</span>` : ''}</div>
-      ${list.map(d => calCard(d, { client: nameOf(d.client_id) })).join('')}</div>`; }).join('')}</div></div>`;
+      ${(list.length > 4 && !(CAL.dayOpen || {})['w' + k] ? list.slice(0, 4) : list).map(d => calCard(d, { client: nameOf(d.client_id) })).join('')}${list.length > 4 ? `<button class="cal-more" onclick="CAL.dayOpen=CAL.dayOpen||{};CAL.dayOpen['w${k}']=!CAL.dayOpen['w${k}'];(CAL.ctx&&CAL.ctx.kind==='week'&&typeof renderHome==='function')?renderHome():calRerender()">${(CAL.dayOpen || {})['w' + k] ? 'Show fewer' : `+${list.length - 4} more`}</button>` : ''}</div>`; }).join('')}</div></div>`;
 }
 
 // ── V5.68.0: the "not yet scheduled" tray, Add a tactic, change type ───────

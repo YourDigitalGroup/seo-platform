@@ -206,6 +206,42 @@ function dashStyles() {
   #viewas-bar button{border:0;border-radius:999px;background:#A2D29C;color:#1B3145;font:inherit;font-weight:800;padding:5px 14px;cursor:pointer}
   #viewas-bar small{opacity:.75;font-weight:500}
   body.viewing-as #v-app{padding-top:38px}
+  /* V5.69.0: calmer spacing and the design's My Day */
+  .dh-hero{margin:0 0 34px} .dh-kpis{gap:18px;margin:0 0 40px} .dh-kpi{padding:22px 24px;border-radius:22px} .dh-kpi b{font-size:38px}
+  .dh-card{padding:26px 28px;margin:0 0 32px} .dh-card h3{font-size:19px} .dh-grid{gap:28px}
+  .dh-accts{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px} .dh-acct{padding:22px 22px 18px;border-radius:22px} .dh-acct h4{font-size:16.5px}
+  .dh-acct .row2{margin-top:12px} .md-next{margin:16px 0 6px;padding:12px 14px}
+  .dh-top{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 22px} .dh-top .dh-eyebrow{margin:0}
+  .dh-top .dh-viewas{display:none} .dh-top>div:last-child{flex-direction:row!important;align-items:center!important}
+  .md-hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:40px;align-items:center;background:#2C4863;color:#fff;border-radius:28px;padding:44px 48px;margin:0 0 36px;box-shadow:0 40px 80px -40px rgba(32,72,101,.6);position:relative;overflow:hidden;animation:dhUp .45s both}
+  .md-hero::after{content:"";position:absolute;right:-120px;top:-120px;width:360px;height:360px;border-radius:50%;background:radial-gradient(circle,rgba(98,154,208,.35),transparent 70%);pointer-events:none}
+  .md-hero h2{margin:0 0 14px;font-size:44px;line-height:1.06;font-weight:500;letter-spacing:-.02em;color:#fff;text-transform:none;border:0;padding:0}
+  .md-hero h2 strong{font-weight:800;position:relative;z-index:0} .md-hero h2 strong::after{content:"";position:absolute;left:-3px;right:-5px;bottom:.06em;height:.26em;background:#629AD0;z-index:-1;transform:skewX(-12deg)}
+  .md-hero p{margin:0 0 26px;color:#C3D4E5;font-size:17px;line-height:1.5} .md-hero p b{color:#fff}
+  .md-hero .go{border:0;border-radius:999px;padding:14px 24px;font:inherit;font-weight:700;font-size:15px;background:#629AD0;color:#fff;cursor:pointer;display:inline-flex;gap:10px;align-items:center;transition:background .2s} .md-hero .go:hover{background:#4F88BF}
+  .md-today{list-style:none;margin:0;padding:6px 0;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:20px;position:relative;z-index:1}
+  .md-today li{display:flex;align-items:center;gap:14px;padding:12px 18px;cursor:pointer;border-radius:14px;transition:background .15s} .md-today li:hover{background:rgba(255,255,255,.07)}
+  .md-today .n{font-weight:800;font-size:17px;color:#B1CCE7;width:18px;flex:none} .md-today .t{flex:1;min-width:0;font-size:14px;line-height:1.3} .md-today .t b{display:block;font-weight:700;color:#fff} .md-today .t span{color:#C3D4E5;font-size:13px}
+  .md-today .tag{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:4px 9px;border-radius:999px;flex:none;background:rgba(255,255,255,.12);color:#fff}
+  .md-today .tag.bad{background:#E1483B} .md-today .tag.warn{background:#F4C26B;color:#3B2A06} .md-today .tag.blue{background:#629AD0}
+  .md-today .chev{color:rgba(255,255,255,.4);font-size:12px}
+  .md-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin:0 0 44px}
+  .md-kpi{background:var(--s-card);border:1px solid var(--s-border);border-radius:22px;padding:24px 24px 20px;cursor:pointer;transition:transform .2s,box-shadow .2s;animation:dhUp .45s both}
+  .md-kpi:hover{transform:translateY(-2px);box-shadow:0 18px 36px -20px rgba(44,72,99,.35)}
+  .md-kpi .top{display:flex;justify-content:space-between;align-items:flex-start} .md-kpi b{font-size:42px;font-weight:800;line-height:1;color:var(--s-head)} .md-kpi .top i{width:38px;height:38px;border-radius:12px;background:var(--s-tint-blue);color:#629AD0;display:flex;align-items:center;justify-content:center}
+  .md-kpi .l{font-size:14.5px;font-weight:700;color:var(--s-ink);margin-top:12px} .md-kpi .s{font-size:12.5px;color:var(--s-mut);margin-top:3px;min-height:16px} .md-kpi .s.bad{color:#C0392B;font-weight:700}
+  .md-sec{margin:0 0 48px;scroll-margin-top:90px}
+  .md-sec-h{display:flex;gap:16px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin:0 0 20px}
+  .md-sec-h .dh-eyebrow{display:flex;gap:8px;align-items:center} .md-sec-h .dh-eyebrow.bad{color:#C0392B} .md-sec-h .dh-eyebrow.warn{color:#B7791F}
+  .md-sec-h h2{margin:0;font-size:30px;font-weight:500;letter-spacing:-.015em;color:var(--s-head);text-transform:none;border:0;padding:0}
+  .md-sec-h h2 .hl{font-weight:800;position:relative;z-index:0} .md-sec-h h2 .hl::after{content:"";position:absolute;left:-3px;right:-5px;bottom:.06em;height:.28em;background:#A2D29C;z-index:-1;transform:skewX(-12deg);border-radius:2px}
+  .md-sec-h p{margin:6px 0 0;color:var(--s-mut);font-size:14.5px} .md-sec-h .cnt{font-size:13px;color:var(--s-mut);font-weight:600}
+  .md-week{background:var(--s-card);border:1px solid var(--s-border);border-radius:26px;padding:30px 30px 24px;box-shadow:0 1px 0 rgba(44,72,99,.04),0 10px 30px -18px rgba(44,72,99,.18)}
+  .md-ontrack{display:flex;align-items:center;gap:16px;padding:20px 24px;border-radius:22px;background:var(--s-card);border:1px solid var(--s-border);flex-wrap:wrap;font-size:15px;color:var(--s-ink)}
+  .md-ontrack i{color:var(--s-green-text);font-size:19px} .md-ontrack span{flex:1}
+  .md-ns{border:1.5px solid #629AD0;border-radius:26px;padding:28px 30px;background:linear-gradient(180deg,var(--s-tint-blue),transparent 70%)}
+  @media (max-width:1100px){.md-hero{grid-template-columns:1fr;padding:32px 28px}.md-kpis{grid-template-columns:1fr 1fr}.md-hero h2{font-size:34px}}
+  @media (max-width:600px){.md-kpis{grid-template-columns:1fr}.md-sec-h h2{font-size:24px}}
   @keyframes dhUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
   @keyframes dhFade{from{opacity:0}to{opacity:1}} @keyframes dhSlide{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
   @media (prefers-reduced-motion:reduce){#v-home *,.dh-dr,.dh-dr-ov{animation:none!important;transition:none!important}}
@@ -244,13 +280,15 @@ async function renderHome(force) {
   const everyone = dashIsAdmin() && !me.viewing && (team === 'seo' || team === 'am');
   if (everyone) heads[team] = [team === 'seo' ? 'Every SEO strategist\'s <strong>week</strong>' : 'Every <strong>account</strong>',
     `${today}. The whole team at once. Pick a person on the right to see exactly their dashboard.`];
+  DASH.greet = { hello, first };
   let body = '';
   try {
     if (team === 'digital') body = dashDigital(rows);
     else if (team === 'seo') body = await dashSeo(rows, everyone ? null : person);
     else if (team === 'am') body = dashAm(rows, everyone ? null : person);
-    else body = dashAdmin(rows);
+    else body = await dashSeo(rows, null);   // V5.69.0: "Everything" is the whole team's My Day (workload tables moved to Admin)
   } catch (e) { console.error(e); body = `<div class="dh-empty">Something went wrong building this dashboard: ${esc(e.message)}</div>`; }
+  if (team === 'seo' || team === 'admin') { el.innerHTML = `<div class="dh-top"><div class="dh-eyebrow">${eyebrow} <a href="#" style="margin-left:10px;letter-spacing:0;text-transform:none;font-weight:600" onclick="event.preventDefault();renderHome(true)"><i class="fa-solid fa-rotate"></i> Refresh</a></div>${switcher}</div>${body}`; return; }
   el.innerHTML = `<div class="dh-hero"><div class="t"><div class="dh-eyebrow">${eyebrow}</div><h1 class="dh-h1">${heads[team][0]}</h1><p class="dh-sub">${heads[team][1]}
       <a href="#" style="margin-left:8px;font-size:13px" onclick="event.preventDefault();renderHome(true)"><i class="fa-solid fa-rotate"></i> Refresh</a></p></div>${switcher}</div>${body}`;
 }
@@ -374,22 +412,56 @@ async function dashSeo(rows, person) {
   const approve = mine.reduce((s, r) => s + (r.to_approve || 0), 0), week = items.length - overdue.length;
   const ending = cards.filter(x => x.n.lane === 'ending').length;
   const noStrat = !person ? rows.filter(r => !r.strategist_id) : [];
-  const greet = `<div class="md-greet"><div><div class="dh-eyebrow" style="color:#A2D29C">${person ? 'Your day' : 'The team\'s day'}</div>
+  const g = DASH.greet || { hello: 'Hello', first: '' };
+  const topicsWaiting = mine.reduce((s, r) => s + (r.topics_waiting || 0), 0);
+  const tagOf = x => { const r = x.r, n = x.n;
+    if (n.lane === 'blocked') return ['bad', 'Stuck'];
+    if (n.lane === 'ending') return n.endDays != null && n.endDays < 0 ? ['bad', 'Ended'] : ['warn', `Ends in ${n.endDays} days`];
+    if (r.dl.overdue) return ['bad', `${r.dl.overdue} overdue`];
+    if (r.topics_waiting) return ['blue', 'Topics'];
+    if (r.to_approve) return ['blue', 'Drafts'];
+    if (r.dl.today) return ['warn', 'Due today'];
+    return ['', 'This week']; };
+  const ranked = cards.filter(x => x.n.score > 0);
+  const heroList = ranked.slice(0, 5).map((x, i) => { const t = tagOf(x);
+    return `<li onclick="dashGo('${esc(x.r.id)}','${x.n.go}')"><span class="n">${i + 1}</span><span class="t"><b>${esc(x.r.name)}</b><span>${esc(x.n.text)}${person ? '' : (dashUserName(x.r.strategist_id) ? ' · ' + esc(dashUserName(x.r.strategist_id)) : '')}</span></span><span class="tag ${t[0]}">${esc(t[1])}</span><i class="fa-solid fa-chevron-right chev"></i></li>`; }).join('')
+    + (ranked.length > 5 ? `<li onclick="document.getElementById('md-lanes').scrollIntoView({behavior:'smooth'})"><span class="n">+</span><span class="t"><b>Plus ${ranked.length - 5} more</b><span>${person ? 'Further down this page' : 'Across the team, further down this page'}</span></span><i class="fa-solid fa-chevron-right chev"></i></li>` : '');
+  const greet = `<div class="md-hero"><div style="position:relative;z-index:1"><div class="dh-eyebrow" style="color:#B1CCE7">${esc(g.hello)}${g.first ? ', ' + esc(g.first) : ''}</div>
       <h2>${needs} thing${needs === 1 ? '' : 's'} <strong>need${needs === 1 ? 's' : ''}</strong> ${person ? 'you' : 'the team'} today.</h2>
-      <p>${top && top.n.score > 0 ? `Start with ${esc(top.r.name)}: ${esc(top.n.text.replace(/\.$/, ''))}.` : 'Everyone\'s on track. Nice.'}</p></div>
-      ${top && top.n.score > 0 ? `<button class="dh-btn" style="padding:12px 22px;font-size:14px" onclick="dashGo('${esc(top.r.id)}','${top.n.go}')">Start with ${esc(top.r.name)} <i class="fa-solid fa-arrow-right"></i></button>` : ''}</div>`;
-  const kpis = `<div class="dh-kpis">${dashKpi(approve, 'drafts to review', approve ? 'warn' : 'good')}${dashKpi(week, 'items due this week')}${dashKpi(overdue.length, 'overdue', overdue.length ? 'bad' : 'good')}${dashKpi(ending, 'contracts ending in 45 days', ending ? 'warn' : '')}</div>`;
-  const strip = `<div class="dh-card"><h3>This week <span class="n">${week}</span><span style="margin-left:auto;font-size:13px;font-weight:600"><a href="#" onclick="event.preventDefault();navigate('calendar')">Open full calendar</a></span></h3>
-      <p class="cs">Drag a card to another day. Scheduled posts on connected sites move with it.</p>
-      ${overdue.length ? `<div class="dh-grp bad"><i class="fa-solid fa-circle-exclamation"></i> Overdue · drag onto a day to reschedule</div><div class="cal"><div class="cal-tray" style="margin:0 0 10px"><div class="row">${overdue.slice(0, 8).map(d => calCard(d, { client: nameOf(d.client_id) })).join('')}</div>${overdue.length > 8 ? `<div style="font-size:12.5px;color:var(--s-mut);margin-top:8px">+${overdue.length - 8} more overdue. <a href="#" onclick="event.preventDefault();navigate('calendar')">See them all on the calendar</a></div>` : ''}</div></div>` : ''}
-      ${typeof calWeekHtml === 'function' ? calWeekHtml(items, nameOf) : ''}</div>`;
-  const laneHtml = lanes.map(([k, label, cls]) => { const list = cards.filter(x => x.n.lane === k); if (!list.length) return '';
-    const collapsed = k === 'ok' && !DASH.showOk;
-    return `<div class="dh-grp ${cls === 'bad' ? 'bad' : ''}" style="margin-top:18px"><i class="fa-solid ${k === 'blocked' ? 'fa-triangle-exclamation' : k === 'ending' ? 'fa-hourglass-half' : k === 'week' ? 'fa-calendar-week' : k === 'waiting' ? 'fa-hourglass' : 'fa-circle-check'}"></i> ${label} <span class="n" style="background:var(--s-sunk);border-radius:99px;padding:1px 8px;color:var(--s-mut)">${list.length}</span>
-      ${k === 'ok' ? `<a href="#" style="margin-left:6px;text-transform:none;letter-spacing:0;font-weight:600" onclick="event.preventDefault();DASH.showOk=!DASH.showOk;renderHome()">${collapsed ? 'Show' : 'Hide'}</a>` : ''}</div>
-      ${collapsed ? '' : `<div class="dh-accts">${list.map((x, i) => dashClientCard(x.r, x.n, i)).join('')}</div>`}`; }).join('');
-  return `${greet}${kpis}${noStrat.length ? `<div class="dh-card"><h3 style="color:#C0392B">No strategist yet <span class="n">${noStrat.length}</span></h3><ul class="dh-list">${noStrat.map(r => `<li style="cursor:pointer" onclick="dashGo('${esc(r.id)}','setup')"><div class="tx"><b>${esc(r.name)}</b><span>${esc(r.group || '')} · ${esc(r.am_name || '')}</span></div><button class="dh-btn ghost">Assign</button></li>`).join('')}</ul></div>` : ''}
-    ${strip}${laneHtml || '<div class="dh-empty">No clients assigned yet.</div>'}`;
+      <p>${top && top.n.score > 0 ? `Start with <b>${esc(top.r.name)}</b>. ${esc(top.n.text.replace(/\.$/, ''))}.` : 'Everyone\'s on track. Nice.'}</p>
+      ${top && top.n.score > 0 ? `<button class="go" onclick="dashGo('${esc(top.r.id)}','${top.n.go}')">${esc(top.n.btn)} <i class="fa-solid fa-arrow-right"></i></button>` : ''}</div>
+    ${heroList ? `<ol class="md-today">${heroList}</ol>` : ''}</div>`;
+  const kpi = (n, label, sub, icon, lane, subCls) => `<div class="md-kpi" onclick="${lane ? `(document.getElementById('md-${lane}')||document.getElementById('md-lanes')).scrollIntoView({behavior:'smooth'})` : "navigate('calendar')"}"><div class="top"><b>${n}</b><i class="fa-regular ${icon}"></i></div><div class="l">${label}</div><div class="s ${subCls || ''}">${sub || ''}</div></div>`;
+  const kpis = `<div class="md-kpis">${kpi(approve, 'drafts to review', approve ? 'Read and approve them on Write content' : 'Nothing waiting', 'fa-file-lines', 'week')}
+    ${kpi(topicsWaiting, 'topics to approve', topicsWaiting ? 'Nothing is written until they\'re approved' : 'All caught up', 'fa-lightbulb', 'week')}
+    ${kpi(week, 'items due this week', overdue.length ? `${overdue.length} overdue` : 'None overdue', 'fa-calendar', '', overdue.length ? 'bad' : '')}
+    ${kpi(ending, 'contracts ending in 45 days', ending ? 'Plan the renewals' : 'None coming up', 'fa-hourglass', 'ending')}</div>`;
+  const mon = new Date(startToday), sun = new Date(startToday + 6 * 864e5);
+  const fmtD = d => d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'America/Chicago' });
+  const strip = `<section class="md-sec"><div class="md-sec-h"><div><div class="dh-eyebrow">This week · ${esc(fmtD(mon))} to ${esc(fmtD(sun))}</div><h2><span class="hl">Move</span> anything. The sites follow.</h2>
+      <p>Drag a card to another day. Scheduled posts on WordPress sites and Business Profile dates change by themselves.</p></div><a href="#" onclick="event.preventDefault();navigate('calendar')" style="font-weight:700">Open the full calendar <i class="fa-solid fa-arrow-right"></i></a></div>
+    <div class="md-week">${overdue.length ? `<div class="dh-grp bad" style="margin-top:0"><i class="fa-solid fa-circle-exclamation"></i> Overdue · drag onto a day to reschedule</div><div class="cal"><div class="cal-tray" style="margin:0 0 14px"><div class="row">${overdue.slice(0, 6).map(d => calCard(d, { client: nameOf(d.client_id) })).join('')}</div>${overdue.length > 6 ? `<div style="font-size:13px;color:var(--s-mut);margin-top:10px">+${overdue.length - 6} more overdue. <a href="#" onclick="event.preventDefault();navigate('calendar')">See them all on the calendar</a></div>` : ''}</div></div>` : ''}
+      ${typeof calWeekHtml === 'function' ? calWeekHtml(items, nameOf) : ''}</div></section>`;
+  const LANES = {
+    blocked: ['fa-triangle-exclamation', 'Stuck · needs a fix', 'bad', '<span class="hl">Fix</span> these first.', 'Something is broken and only we can fix it. Each one says what to do.'],
+    ending: ['fa-hourglass-half', 'Ending soon · within 45 days', 'warn', '<span class="hl">Talk</span> renewals early.', 'Renew, make it evergreen or let it end from the client\'s Report and renew step.'],
+    week: ['fa-calendar-week', 'Due this week', '', '<span class="hl">Finish</span> this week\'s work.', 'Topics to approve, drafts to review and anything due in the next seven days.'],
+    waiting: ['fa-hourglass', 'Waiting on someone else', 'mut', '<span class="hl">Nudge</span> if it\'s been a while.', 'Nothing for us to do yet. Chase it if it has been more than two weeks.'],
+  };
+  const laneHtml = Object.entries(LANES).map(([k, L]) => { const list = cards.filter(x => x.n.lane === k); if (!list.length) return '';
+    return `<section class="md-sec" id="md-${k}"><div class="md-sec-h"><div><div class="dh-eyebrow ${L[2]}"><i class="fa-solid ${L[0]}"></i> ${L[1]}</div><h2>${L[3]}</h2><p>${L[4]}</p></div><span class="cnt">${list.length} client${list.length > 1 ? 's' : ''}</span></div>
+      <div class="dh-accts">${list.map((x, i) => dashClientCard(x.r, x.n, i)).join('')}</div></section>`; }).join('');
+  const okList = cards.filter(x => x.n.lane === 'ok');
+  const okHtml = okList.length ? `<section class="md-sec"><div class="md-ontrack"><i class="fa-solid fa-circle-check"></i><span><b>${okList.length} client${okList.length > 1 ? 's' : ''}</b> on track${person ? '' : ' across the team'}. Nothing to do until their next date.</span><button class="dh-btn ghost" onclick="DASH.showOk=!DASH.showOk;renderHome()">${DASH.showOk ? 'Hide' : 'Show'}</button></div>
+      ${DASH.showOk ? `<div class="dh-accts" style="margin-top:20px">${okList.map((x, i) => dashClientCard(x.r, x.n, i)).join('')}</div>` : ''}</section>` : '';
+  const nsHtml = noStrat.length ? `<section class="md-sec"><div class="md-ns"><div class="md-sec-h" style="margin-bottom:16px"><div><div class="dh-eyebrow"><i class="fa-solid fa-user-plus"></i> No strategist yet</div><h2><span class="hl">Pick</span> who runs these.</h2><p>Setup can't start until someone owns the client. The strategist gets it on their My Day straight away.</p></div><span class="cnt">${noStrat.length} client${noStrat.length > 1 ? 's' : ''}</span></div>
+      <div class="dh-accts">${noStrat.map(r => `<div class="dh-acct" onclick="dashPickStrat('${esc(r.id)}')"><h4>${esc(r.name)}</h4><div class="g">${esc(r.group || '')} · ${esc(typeof planLabel === 'function' ? planLabel(r.tier) : r.tier || '')}${r.am_name ? ' · AM ' + esc(r.am_name) : ''}</div><div class="md-next"><span class="lbl">Next</span><span class="tx">Pick a strategist</span><button class="dh-btn" onclick="event.stopPropagation();dashPickStrat('${esc(r.id)}')">Pick <i class="fa-solid fa-arrow-right"></i></button></div></div>`).join('')}</div></div></section>` : '';
+  return `${greet}${kpis}${nsHtml}${strip}<div id="md-lanes">${laneHtml}</div>${okHtml}${!cards.length ? '<div class="dh-empty">No clients assigned yet.</div>' : ''}`;
+}
+
+function dashPickStrat(id) {
+  dashGo(id, 'setup');
+  let n = 0; const t = setInterval(() => { n++; if (typeof activeClient !== 'undefined' && activeClient && activeClient.id === id && typeof openEditModal === 'function') { clearInterval(t); openEditModal(id); } else if (n > 40) clearInterval(t); }, 250);
 }
 
 // ── Account managers: accounts + deep account drawer ───────────────────────
