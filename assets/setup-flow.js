@@ -297,6 +297,12 @@ function sfStyles() {
   .sf-f .sf-sugg{font-size:12.5px;color:var(--w-warn);display:flex;gap:6px;align-items:center}
   .sf-f.miss input,.sf-f.miss textarea{border-color:#F4C26B}
   .sf-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+  .sf-nc-sm{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))} .sf-nc-sm .sf-card{padding:12px 14px}
+  .sf-nc-chk{display:flex;gap:10px;align-items:center;font-size:14px;font-weight:600;color:var(--w-ink);margin-top:14px;cursor:pointer} .sf-nc-chk input{width:auto;accent-color:var(--w-blue)}
+  .sf-nc-more{margin-top:20px;border-top:1px solid var(--w-rule);padding-top:16px} .sf-nc-more summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--w-blue);display:flex;gap:8px;align-items:center;list-style:none} .sf-nc-more summary::-webkit-details-marker{display:none}
+  .sf-app[data-mode=new] .sf-dot{pointer-events:none} .sf-app[data-mode=new] #sf-nc-go:disabled{opacity:.5;cursor:not-allowed}
+  .sf-side .sf-nc-next li{padding:11px 0} .sf-side .sf-nc-next li i{color:var(--w-blue)}
+  .sf-side .sf-nc-next li>div{flex-direction:column;gap:3px;align-items:flex-start} .sf-side .sf-nc-next li b{color:var(--w-ink);font-weight:700;font-size:13.5px;white-space:normal} .sf-side .sf-nc-next li span{font-weight:500;color:var(--w-soft);text-align:left;white-space:normal;line-height:1.45}
   .sf-card{position:relative;border:1.5px solid var(--w-rule);border-radius:16px;padding:16px 16px;background:var(--w-card);color:var(--w-ink);text-align:left;font:inherit;font-size:15px;font-weight:600;display:flex;gap:12px;align-items:flex-start;cursor:pointer;box-shadow:var(--w-sh-sm);transition:transform .18s var(--w-ease),border-color .2s,background .2s,box-shadow .2s}
   .sf-card:hover{transform:translateY(-2px);border-color:var(--w-blue);box-shadow:var(--w-sh)}
   .sf-card:active{transform:scale(.98)}
@@ -545,6 +551,7 @@ function sfBack() {
   else if (SF.step > 0) sfIntakeMove(SF.step - 1, SF_AM_STEPS[SF.step - 1].screens.length - 1);
 }
 function sfGo(n) {
+  if (SF.mode === 'new') return;   // the new-client screen comes before the intake
   if (SF.mode === 'intake') { sfIntakeMove(n, 0); return; }
   if (SF.saveTimer) sfSaveNow();
   const from = SF.step;
@@ -1352,4 +1359,143 @@ function sfRenderBanner() {
   }
   el.innerHTML = html;
   if (!SF.lastPushFor || SF.lastPushFor !== c.id) { SF.lastPushFor = c.id; SF.lastPush = null; sfLoadLastPush(); }
+}
+
+// ════════════════════════════════════════════════════════════
+//  0. NEW CLIENT (V5.74.0)
+//  "New client" starts in the same guided frame the account managers use:
+//  one screen for what's on the contract (partner, website, plan, contract,
+//  strategist), then the client is created, the site read starts, and the
+//  intake opens on its first screen.
+// ════════════════════════════════════════════════════════════
+const SF_NC_CONTRACTS = [['3', '3 months'], ['6', '6 months'], ['12', '12 months'], ['18', '18 months'], ['24', '24 months'], ['evergreen', 'Evergreen', 'No end date']];
+let SF_NC = null;
+function sfNewClient(gid) {
+  if (typeof OFFLINE !== 'undefined' && OFFLINE) { if (typeof openAddModal === 'function') openAddModal(); return; }
+  const groups = (typeof GROUPS !== 'undefined' && GROUPS) || [];
+  if (!gid && groups.length === 1) gid = groups[0].id;
+  SF_NC = { gid: gid || '', url: '', name: '', market: '', tier: 'starter', landing: false, contract: '6', started: false, month: '2', start: '', end: '', strat: '', stratSet: false, busy: false };
+  sfNcDefaultStrat();
+  SF.mode = 'new'; SF.anim = null;
+  sfRenderNew();
+}
+function sfNcDefaultStrat() {
+  if (!SF_NC || SF_NC.stratSet) return;
+  const d = SF_NC.gid && typeof groupDefaultStrategist === 'function' ? groupDefaultStrategist(SF_NC.gid) : null;
+  SF_NC.strat = d ? d.id : '';
+}
+function sfNcSet(k, v, repaint) {
+  if (!SF_NC) return;
+  SF_NC[k] = v;
+  if (k === 'gid') sfNcDefaultStrat();
+  if (k === 'strat') SF_NC.stratSet = true;
+  if (k === 'name' || k === 'url') { const b = document.querySelector('.sf-app[data-mode=new] .sf-brand b'); if (b) b.textContent = SF_NC.name || SF_NC.url || 'From the contract'; }
+  if (repaint) sfRenderNew(); else sfNcChrome();
+}
+function sfNcMissing() {
+  const n = SF_NC || {}, miss = [];
+  if (!n.gid) miss.push('partner');
+  if (!String(n.url || '').trim()) miss.push('website');
+  return miss;
+}
+function sfNcChrome() {
+  const miss = sfNcMissing(), m = document.getElementById('sf-missing');
+  if (m) m.innerHTML = miss.length ? `<i class="fa-solid fa-circle-info"></i> Still needed: ${esc(miss.join(', '))}` : '';
+  const b = document.getElementById('sf-nc-go');
+  if (b) b.disabled = !!miss.length || SF_NC.busy;
+}
+function sfRenderNew() {
+  if (!SF_NC) return;
+  const n = SF_NC, app = sfApp('new', 'New client');
+  const bn = app.querySelector('.sf-brand b'); if (bn) bn.textContent = n.name || n.url || 'From the contract';
+  document.getElementById('sf-tools').innerHTML = sfToolsHtml('new');
+  document.getElementById('sf-progline').style.width = '3%';
+  sfPaintSteps([{ title: 'New client', state: 'todo' }].concat(SF_AM_STEPS.map(x => ({ title: x.title, state: 'todo' }))), 0);
+  const groups = ((typeof GROUPS !== 'undefined' && GROUPS) || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  const strats = (typeof STRATEGISTS !== 'undefined' && STRATEGISTS) || [];
+  const plans = typeof MF_PLANS !== 'undefined' ? MF_PLANS : [{ k: 'starter', name: 'SEO Starter', price: '$199/mo', line: '' }, { k: 'builder', name: 'SEO Pro', price: '$599/mo', line: '' }, { k: 'pro', name: 'AEO Pro', price: '$799/mo', line: '' }];
+  const card = (on, onclick, title, small) => `<button type="button" class="sf-card${on ? ' on' : ''}" onclick="${onclick}"><div>${esc(title)}${small ? `<small>${esc(small)}</small>` : ''}</div></button>`;
+  const field = (k, label, opt) => `<div class="sf-f${opt.wide ? ' w' : ''}${opt.req && !String(n[k] || '').trim() ? ' miss' : ''}"><label for="sf-nc-${k}">${esc(label)}${opt.req ? '<span class="rq">*</span>' : ''}${opt.small ? `<small>${esc(opt.small)}</small>` : ''}</label>
+    <input id="sf-nc-${k}" value="${esc(n[k] || '')}" placeholder="${esc(opt.ph || '')}" ${opt.type ? `type="${opt.type}"` : ''} oninput="sfNcSet('${k}',this.value)"></div>`;
+  const ever = n.contract === 'evergreen';
+  const html = `<div class="sf-main2">
+      <div class="sf-sec"><i class="fa-solid fa-plus"></i> New client <span>· from the contract</span></div>
+      <h2 class="sf-h">Let's add a <strong>new client</strong></h2>
+      <p class="sf-why">The basics from the signed contract. Next comes the intake you walk through with the client, and we start reading their website in the meantime.</p>
+      <div class="sf-card-main">
+        <div class="sf-grid">
+          <div class="sf-f w${n.gid ? '' : ' miss'}"><label for="sf-nc-gid">Partner<span class="rq">*</span><small>The client's reports go out in this partner's brand.</small></label>
+            <select id="sf-nc-gid" onchange="sfNcSet('gid',this.value,true)"><option value="">Pick a partner…</option>${groups.map(g => `<option value="${esc(g.id)}"${g.id === n.gid ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}</select></div>
+          ${field('url', 'Website', { req: true, ph: 'acmeroofing.com' })}
+          ${field('name', 'Business name', { ph: 'Acme Roofing', small: 'Optional' })}
+          ${field('market', 'Main town or market', { wide: true, ph: 'Tulsa, OK', small: 'Optional' })}
+        </div>
+        <div class="sf-f w" style="margin-top:26px"><label>Plan</label></div>
+        <div class="sf-cards" style="margin-top:8px">${plans.map(p => card(n.tier === p.k, `sfNcSet('tier','${p.k}',true)`, p.name, [p.price, p.line].filter(Boolean).join(' · '))).join('')}</div>
+        ${n.tier !== 'pro' ? `<label class="sf-nc-chk"><input type="checkbox" ${n.landing ? 'checked' : ''} onchange="sfNcSet('landing',this.checked)"> Add Targeted Landing Pages, $199/mo (up to 5)</label>` : ''}
+        <div class="sf-f w" style="margin-top:26px"><label>Contract</label></div>
+        <div class="sf-cards sf-nc-sm" style="margin-top:8px">${SF_NC_CONTRACTS.map(c => card(n.contract === c[0], `sfNcSet('contract','${c[0]}',true)`, c[1], c[2] || '')).join('')}</div>
+        <details class="sf-nc-more"${n.started || n.start || n.end ? ' open' : ''}><summary><i class="fa-solid fa-calendar-days"></i> Already running, or exact dates?</summary>
+          <div class="sf-grid" style="margin-top:14px">
+            <label class="sf-nc-chk" style="margin:0;grid-column:1/-1"><input type="checkbox" ${n.started ? 'checked' : ''} onchange="sfNcSet('started',this.checked,true)"> The campaign already started (we only plan the months that are left)</label>
+            ${n.started ? `<div class="sf-f"><label for="sf-nc-month">Current month of the campaign</label><select id="sf-nc-month" onchange="sfNcSet('month',this.value)">${Array.from({ length: 23 }, (_, i) => `<option value="${i + 2}"${String(i + 2) === String(n.month) ? ' selected' : ''}>Month ${i + 2}</option>`).join('')}</select></div>` : ''}
+            ${field('start', 'Exact start date', { type: 'date', small: 'Optional' })}
+            ${ever ? '' : field('end', 'Exact end date', { type: 'date', small: 'Only if it doesn\'t end on a whole month' })}
+          </div></details>
+        <div class="sf-grid" style="margin-top:26px">
+          <div class="sf-f w"><label for="sf-nc-strat">SEO/AEO strategist<small>You can pick later.</small></label>
+            <select id="sf-nc-strat" onchange="sfNcSet('strat',this.value)"><option value="">Assign later</option>${strats.map(s => `<option value="${esc(s.id)}"${s.id === n.strat ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>
+        </div>
+      </div>
+    </div>
+    <aside class="sf-side"><h4>What happens next</h4><div class="nm">About 20 minutes with the client</div><ul class="sf-nc-next">
+      <li><i class="fa-solid fa-circle-plus"></i><div><b>We create the client</b><span>The campaign is planned from the plan and contract.</span></div></li>
+      <li><i class="fa-solid fa-globe"></i><div><b>We read their website</b><span>Phone, address, services and more get filled in for you.</span></div></li>
+      <li><i class="fa-solid fa-headset"></i><div><b>You walk through the intake</b><span>Goals, searches to win, competitors and access.</span></div></li>
+      <li><i class="fa-solid fa-handshake"></i><div><b>Hand off to the strategist</b><span>They review it and send the first topics for approval.</span></div></li>
+    </ul></aside>`;
+  document.getElementById('sf-footin').innerHTML = `
+    <button class="sf-btn ghost" onclick="sfClose()">Cancel</button>
+    <span class="sf-missing" id="sf-missing"></span>
+    <button class="sf-btn" id="sf-nc-go" onclick="sfNcCreate()">${n.busy ? '<i class="fa-solid fa-circle-notch fa-spin"></i> Creating…' : 'Create client and start the intake <i class="fa-solid fa-arrow-right"></i>'}</button>`;
+  const keep = document.activeElement && document.activeElement.id && document.activeElement.id.startsWith('sf-nc-') ? document.activeElement.id : null;
+  sfPaintPane(html, null, pane => {
+    sfNcChrome();
+    if (keep) { const k = document.getElementById(keep); if (k) k.focus({ preventScroll: true }); }
+    else if (!n.gid) { const g = document.getElementById('sf-nc-gid'); if (g) setTimeout(() => g.focus({ preventScroll: true }), 220); }
+    else { const u = document.getElementById('sf-nc-url'); if (u && !u.value) setTimeout(() => u.focus({ preventScroll: true }), 220); }
+    pane.querySelectorAll('.sf-card-main input:not([type=checkbox]):not([type=date])').forEach(inp => inp.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); if (!sfNcMissing().length) sfNcCreate(); }
+    }));
+  });
+}
+async function sfNcCreate() {
+  const n = SF_NC; if (!n || n.busy) return;
+  const miss = sfNcMissing();
+  if (miss.length) { showToast('Still needed: ' + miss.join(', '), true); return; }
+  if (n.end && n.start && n.end <= n.start) { showToast('The end date has to be after the start date', true); return; }
+  n.busy = true; sfRenderNew();
+  const fail = msg => { n.busy = false; if (SF.mode === 'new') sfRenderNew(); if (msg) showToast(msg, true); };
+  try {
+    // Create through the same save as the Add client form, so the campaign,
+    // contract dates and strategist are set up exactly the same way.
+    await openGroup(n.gid);
+    openAddModal();
+    const md = document.getElementById('modal'); if (md) md.classList.remove('open');
+    const set = (id, v) => { const el = document.getElementById(id); if (el) { if (el.type === 'checkbox') el.checked = !!v; else el.value = v; } };
+    set('m-name', String(n.name || '').trim()); set('m-url', String(n.url || '').trim()); set('m-market', String(n.market || '').trim());
+    set('m-tier', n.tier); set('m-addon-landing', n.tier !== 'pro' && n.landing);
+    set('m-contract', n.contract); set('m-started', n.started); set('m-startmonth', String(n.month || '2'));
+    set('m-startdate', n.start || ''); set('m-enddate', n.contract === 'evergreen' ? '' : (n.end || ''));
+    const ss = document.getElementById('m-strat');
+    if (ss) { if (n.strat && !Array.from(ss.options).some(o => o.value === n.strat)) ss.insertAdjacentHTML('beforeend', `<option value="${esc(n.strat)}"></option>`); ss.value = n.strat || ''; }
+    const before = new Set((groupClients || []).map(c => c.id));
+    await saveClient();
+    const made = (groupClients || []).find(c => !before.has(c.id));
+    if (!made) { if (md) md.classList.remove('open'); fail(''); return; }
+    SF_NC = null;
+    // saveClient opens the intake for account managers and admins; everyone
+    // else who starts a new client gets it here.
+    if (!(me.role === 'am' || me.role === 'admin') && activeClient && activeClient.id === made.id) openIntakeWizard(0);
+  } catch (e) { console.error('new client', e); fail('Could not create the client: ' + String(e.message || e)); }
 }
