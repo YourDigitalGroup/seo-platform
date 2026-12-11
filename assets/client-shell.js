@@ -82,7 +82,8 @@ function csItems(c) {
   const x = CS.extra[c.id] || {}, iv = csIv(c), conn = csConn(c), wp = CS.wp[c.id];
   const plat = iv.site_platform || '';
   const req = k => conn[k] && conn[k].requested_at ? conn[k] : null;
-  const waiting = (k, who) => { const r = req(k); if (!r) return null; const d = csDays(r.requested_at); return { state: d > 14 ? 'bad' : 'wait', meta: `Requested ${csDate(r.requested_at)} by ${r.by || 'us'} · waiting ${d} day${d === 1 ? '' : 's'}${d > 14 ? ' (chase it)' : ''}`, owner: who }; };
+  const waiting = (k, who) => { const r = req(k); if (!r) return null; const d = csDays(r.requested_at);
+    if (r.skipped) return { state: 'wait', meta: `Skipped for now by ${r.by || 'us'} on ${csDate(r.requested_at)}: the site is still being built. Work goes out as a hand-off until it's connected.`, text: 'Skipped for now: the site is still being built.', owner: who }; return { state: d > 14 ? 'bad' : 'wait', meta: `Requested ${csDate(r.requested_at)} by ${r.by || 'us'} · waiting ${d} day${d === 1 ? '' : 's'}${d > 14 ? ' (chase it)' : ''}`, owner: who }; };
   const items = [];
   // 1 basics
   const basicsOk = !!(c.url && c.market && c.tier && (c.engagement_start_date || c.contract_is_evergreen));
@@ -437,9 +438,9 @@ function csSiteCard(c) {
   const age = r ? csDays(r.requested_at) : null;
   return `<div class="su2-site bad"><span class="big"><i class="fa-solid fa-plug"></i></span><div style="flex:1"><h4>Not connected yet</h4>${csDiag(wp)}
     <p>${plat === 'wordpress' || c.wp ? 'On our servers, the connector installs itself through Fortified 44i (SiteVitals) and then shows as connected here. If the client hosts the site themselves, send their web person the request.' : 'Tell us what the site is built on. WordPress sites get one-click publishing; others get a hand-off checklist.'}</p>
-    ${r ? `<p style="color:${age > 14 ? '#C0392B' : 'var(--s-warn-text)'};font-weight:700">Request sent ${esc(csDate(r.requested_at))} by ${esc(r.by || 'us')} · waiting ${age} day${age === 1 ? '' : 's'}</p>` : ''}
+    ${r && r.skipped ? `<p style="color:var(--s-warn-text);font-weight:700">Skipped for now by ${esc(r.by || 'us')} on ${esc(csDate(r.requested_at))}: their site is still being built. Content goes out as a hand-off until it's connected.</p>` : ''}    ${r && !r.skipped ? `<p style="color:${age > 14 ? '#C0392B' : 'var(--s-warn-text)'};font-weight:700">Request sent ${esc(csDate(r.requested_at))} by ${esc(r.by || 'us')} · waiting ${age} day${age === 1 ? '' : 's'}</p>` : ''}
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="su2-btn" onclick="csCopy('site')"><i class="fa-regular fa-copy"></i> Copy request for their web person</button>
-      ${r ? `<button class="su2-btn ghost" onclick="csSetConn('site',null)">Clear</button>` : `<button class="su2-btn ghost" onclick="csMark('site')">I've sent it</button>`}
+      ${r ? `<button class="su2-btn ghost" onclick="csSetConn('site',null)">${r.skipped ? 'Undo skip' : 'Clear'}</button>` : `<button class="su2-btn ghost" onclick="csMark('site')">I've sent it</button><button class="su2-btn ghost" onclick="csSkipSite()" title="Their site isn't ready (being built or moved). Setup moves on; content goes out as a hand-off until the connector is in."><i class="fa-solid fa-forward"></i> Skip for now</button>`}
       <button class="su2-btn ghost" onclick="csRecheck()"${CS.checking === c.id ? ' disabled' : ''}>${CS.checking === c.id ? '<i class="fa-solid fa-circle-notch fa-spin"></i> Checking the site…' : '<i class="fa-solid fa-rotate"></i> Check again'}</button>${platSel}</div>${facts}</div></div>`;
 }
 function csRow(c, i) {
@@ -469,6 +470,8 @@ function csDiag(wp) {
   if (!wp || wp.connected || !wp.reason || wp.reason === 'no key') return '';
   return `<div class="cs-diag"><div><i class="fa-solid fa-stethoscope"></i> <b>Last check${wp.at ? ' ' + esc(csDate(wp.at)) : ''}:</b> ${esc(wp.reason)}</div>${wp.fix ? `<div class="fx"><b>What to do:</b> ${esc(wp.fix)}</div>` : ''}</div>`;
 }
+// The client's own web team is still building the site: move on without it.
+function csSkipSite() { csSetConn('site', { requested_at: new Date().toISOString(), by: me.name, skipped: true }); showToast('Skipped for now. Content goes out as a hand-off until the site is connected; press Check again any time.', false, true); }
 function csMark(key) { csSetConn(key, { requested_at: new Date().toISOString(), by: me.name }); }
 // Fourge sites connect with the SEO package key generated in the site's own
 // Fourge admin (never shown again there; we only ever show its last 4).
