@@ -277,6 +277,44 @@ Deno.serve(async (req) => {
       }catch(e){warnings.push("Could not check existing tracked keywords: "+msg(e));}
       return warnings;
     };
+    // Keywords only: keep Advice Local's rank tracking in step with the
+    // client's "Searches to win". New ones are added; ones the platform added
+    // earlier and that are no longer on the list are removed. Keywords someone
+    // put into Advice Local by hand are never touched (only what we pushed,
+    // remembered in clients.setup.al_keywords, is ever removed).
+    if (action === "keywords") {
+      if (!client.al_client_id) return json({ ok: true, skipped: "not linked to Advice Local yet (Sync to LLO first)" });
+      const alId = Number(client.al_client_id);
+      const want = Array.from(new Set(trackedKeywords.map((k) => k.trim()).filter(Boolean)));
+      const wantL = new Set(want.map((k) => k.toLowerCase()));
+      const pushedBefore: string[] = Array.isArray(client.setup?.al_keywords) ? client.setup.al_keywords : [];
+      const warnings: string[] = []; const added: string[] = []; const removed: string[] = [];
+      let items: any[] = [];
+      try { const cur = await al("GET", `/legacykeywords/${alId}`); items = Array.isArray(cur) ? cur : Array.isArray(cur?.keywords) ? cur.keywords : []; }
+      catch (e) { return json({ error: "Could not read Advice Local's tracked keywords: " + msg(e) }, 502); }
+      const nameOf = (v: any) => String(typeof v === "string" ? v : v?.keyword || v?.name || "").trim();
+      const have = new Map(items.map((v: any) => [nameOf(v).toLowerCase(), v]));
+      for (const k of want) {
+        if (have.has(k.toLowerCase())) continue;
+        try { await al("POST", `/legacykeywords/${alId}`, { keyword: k }); added.push(k); } catch (e) { warnings.push(`"${k}" could not be added: ${msg(e)}`); }
+      }
+      for (const k of pushedBefore) {
+        const kl = String(k || "").toLowerCase(); if (!kl || wantL.has(kl) || !have.has(kl)) continue;
+        const item = have.get(kl), itemId = item && typeof item === "object" ? (item.id ?? item._id ?? item.keywordId ?? null) : null;
+        let ok = false, last = "";
+        const tries: [string, string, unknown?][] = [];
+        if (itemId != null) tries.push(["DELETE", `/legacykeywords/${alId}/${itemId}`]);
+        tries.push(["DELETE", `/legacykeywords/${alId}`, { keyword: k }]);
+        for (const [m, path, data] of tries) { try { await al(m, path, data); ok = true; break; } catch (e) { last = msg(e); } }
+        if (ok) removed.push(k); else warnings.push(`"${k}" is off the list but Advice Local didn't let us remove it (${last}); remove it there by hand`);
+      }
+      // remember what the platform is responsible for: what it pushed and still wants
+      const keep = want.filter((k) => added.includes(k) || pushedBefore.some((p) => String(p).toLowerCase() === k.toLowerCase()) || have.has(k.toLowerCase()));
+      const stillThere = pushedBefore.filter((p) => !wantL.has(String(p).toLowerCase()) && !removed.includes(p) && have.has(String(p).toLowerCase()));
+      const setup = { ...(client.setup || {}), al_keywords: Array.from(new Set([...keep, ...stillThere])) };
+      await supa.from("clients").update({ setup }).eq("id", client.id);
+      return json({ ok: true, added, removed, tracked: want.length, warnings });
+    }
     if (action === "preview") {
       return json({ ok: true, payload, missing, product_id: PRODUCT_ID,
         al_client_id: client.al_client_id || null, al_order_id: client.al_order_id || null,
@@ -289,6 +327,10 @@ Deno.serve(async (req) => {
       const up = await upsertLocation(existing);
       if (!up.id) return json({ error: "Advice Local did not return a location id", response: up.created }, 502);
       const keywordErrors=await syncKeywords(up.id);
+      // the platform now answers for these keywords (removing them later from
+      // Searches to win removes them from Advice Local too)
+      try{ const prev:string[]=Array.isArray(client.setup?.al_keywords)?client.setup.al_keywords:[];
+        await supa.from("clients").update({ setup:{...(client.setup||{}), al_keywords:Array.from(new Set([...prev,...trackedKeywords]))} }).eq("id",client.id); }catch(_){ /* best effort */ }
       const incomplete=[...categoryWarnings,...keywordErrors];
       const warn = await remember({ al_client_id: up.id, al_synced_at: new Date().toISOString() });
       return json({ ok: true, partial: incomplete.length>0||up.rejected.length>0, mode: existing ? "updated" : "created", al_client_id: up.id, payload, rejected: up.rejected,

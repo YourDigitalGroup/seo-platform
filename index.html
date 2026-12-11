@@ -67,7 +67,7 @@ body{
   --sb-active:rgba(75,155,215,0.22); --sb-active-fg:#2F6FA8; --sb-border:rgba(43,72,99,0.12);
 }
 body[data-theme="dark"]{
-  /* V5.91.0: one blue family (hue 220): near-black navy page, every surface a lighter step of it */
+  /* V5.92.0: one blue family (hue 220): near-black navy page, every surface a lighter step of it */
   --s-canvas:#060C18; --s-card:#101828; --s-sunk:#0B1221; --s-sunk2:#162034;
   --s-border:#202B41; --s-div:#161F31;
   --s-head:#F0F3F9; --s-ink:#D7DDEA; --s-mut:#919DB6; --s-mut1:#B6C0D2;
@@ -1137,7 +1137,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.91.0</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.92.0</div>
   </div>
   </div>
 </div>
@@ -1234,7 +1234,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.91.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.92.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1282,7 +1282,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.91.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.92.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1451,7 +1451,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.91.0 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.92.0 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1469,7 +1469,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.91.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.92.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1509,6 +1509,12 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="keys-list"><div class="wmeta">Loading…</div></div>
     </div>
     <div class="widget" style="margin-top:18px">
+      <div class="widget-h"><div><h2>Call coach assistant</h2>
+        <div class="wmeta">The Ask tab in the Call Coach: a helper that knows the console and can do things for the team, like add a client or update the searches to win, after they confirm. Works with any OpenAI-compatible chat endpoint. The key is stored on the server and never shown.</div></div>
+        <button class="add-btn" style="padding:9px 18px;font-size:13px;background:var(--mist);color:var(--ink);border:1px solid var(--line)" onclick="asLoadSettings()"><i class="fa-solid fa-rotate"></i> Refresh</button></div>
+      <div id="assistant-settings"><div class="wmeta">Loading…</div></div>
+    </div>
+    <div class="widget" style="margin-top:18px">
       <div class="widget-h"><div><h2>API access</h2>
         <div class="wmeta">Keys for outside agents, like Dot. Each key signs in as its own API user with Super Admin access, so it can do anything a Super Admin can in the console. A key is shown once when you create it; only a scrambled copy is kept. Revoke a key and it stops working within the hour.</div></div>
         <button class="add-btn" style="padding:9px 18px;font-size:13px" onclick="apiKeyNew()"><i class="fa-solid fa-plus"></i> Create key</button></div>
@@ -1544,7 +1550,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.91.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.92.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -2333,7 +2339,7 @@ async function replanCampaign(c){
   const span=horizonOf(c), cur=cycleOf(c);
   // 'skipped' rows normally live in the past (mid-campaign imports); one at or
   // past the current month means the campaign month moved earlier — re-fund it.
-  const replannable=d=>(d.state==='planned'||d.state==='skipped') && !d.topic_id && !d.extra && (d.month_offset||1)>=cur;   // extras (V5.91.0) are never re-planned away
+  const replannable=d=>(d.state==='planned'||d.state==='skipped') && !d.topic_id && !d.extra && (d.month_offset||1)>=cur;   // extras (V5.92.0) are never re-planned away
   const keep=all.filter(d=>!replannable(d)), drop=all.filter(replannable);
   if(drop.length){
     const {error}=await sb.from('deliverables').delete().in('id',drop.map(d=>d.id));
@@ -6682,7 +6688,7 @@ async function generatePackage(){
       const n=data.counts||{content_topics:(PK&&PK.topics?PK.topics.length:0)};
       const fixIds = Array.isArray(data.fix_ids) ? data.fix_ids : [];
       showToast(`Audit complete — ${n.competitors||0} competitors · ${n.opportunities||0} opportunities · ${n.findings||0} findings · ${fixIds.length} fixes · ${n.content_topics||0} content pieces`, false, true);
-      // Fixes are written automatically; content topics wait for approval (V5.91.0). Kick off the fix
+      // Fixes are written automatically; content topics wait for approval (V5.92.0). Kick off the fix
       // artifacts in parallel so the package opens fully drafted. Then build the
       // client progress report. Each step is non-blocking on the others' results.
       // Auto-fill any contracted content slots the audit couldn't fund from
@@ -6690,7 +6696,7 @@ async function generatePackage(){
       const autoAdded = await autoFillTopics();
       if(activeClient!==c) return;
       const tasks = [];
-      // V5.91.0: new topics wait for a person to approve them (Write content →
+      // V5.92.0: new topics wait for a person to approve them (Write content →
       // Topics to approve); nothing is written until then.
       if((n.content_topics||0)+autoAdded > 0) setTimeout(()=>showToast(`${(n.content_topics||0)+autoAdded} new topic${((n.content_topics||0)+autoAdded)===1?' is':'s are'} waiting for approval on Write content`, false, true), 2500);
       // v1.8.1+: run-audit dispatches fix-writing server-side; we just watch
@@ -7238,8 +7244,31 @@ async function saveBizFacts(auto, includeSuggested){
     return;
   }
   if(st) st.textContent='· saved ✓';
+  alKeywordsSoon(activeClient);
   const sum=document.getElementById('bf-summary'); if(sum) sum.textContent=bfSummaryText();
   if(!auto) showToast('Business facts saved ✓',false,true);
+}
+// Searches to win → Advice Local rank tracking: a few seconds after the list
+// changes, the keywords are synced (new ones added, dropped ones removed).
+const kwSig=iv=>{ const a=[]; for(let i=1;i<=40;i++){ const k=String((iv||{})['kw'+i]||'').trim().toLowerCase(); if(k) a.push(k); } return a.sort().join('|'); };
+let _alKwTimer=null;
+function alKeywordsSoon(c){
+  if(!c||OFFLINE) return;
+  const sig=kwSig(c._intake);
+  if(c._kwSigSynced===sig) return;
+  clearTimeout(_alKwTimer);
+  _alKwTimer=setTimeout(async()=>{
+    if(!activeClient||activeClient.id!==c.id||kwSig(c._intake)!==sig) return;
+    try{
+      const {data,error}=await sb.functions.invoke('advice-local',{body:{action:'keywords', client_id:c.id}});
+      if(error) throw error;
+      c._kwSigSynced=sig;
+      if(data&&data.skipped) return;
+      const bits=[]; if(data&&data.added&&data.added.length) bits.push(`${data.added.length} added`); if(data&&data.removed&&data.removed.length) bits.push(`${data.removed.length} removed`);
+      if(bits.length) showToast(`Rank tracking updated in Advice Local: ${bits.join(', ')}.`, false, true);
+      if(data&&data.warnings&&data.warnings.length) showToast('Advice Local: '+data.warnings[0], true);
+    }catch(e){ console.warn('advice-local keywords', e); }
+  }, 5000);
 }
 function intakeMissing(){ const iv=(activeClient&&activeClient._intake)||{}; return ['phone','street','city','state','zip'].filter(k=>!iv[k]); }
 function citationPayload(){
@@ -8479,19 +8508,20 @@ async function init(){
 init();
 
 </script>
-<script src="assets/setup-coach.js?v=5.91.0"></script>
-<script src="assets/setup-flow.js?v=5.91.0"></script>
-<script src="assets/calendar.js?v=5.91.0"></script>
-<script src="assets/client-shell.js?v=5.91.0"></script>
-<script src="assets/content-studio.js?v=5.91.0"></script>
-<script src="assets/publish.js?v=5.91.0"></script>
-<script src="assets/dashboards.js?v=5.91.0"></script>
-<script src="assets/report-renew.js?v=5.91.0"></script>
-<script src="assets/topbar.js?v=5.91.0"></script>
-<script src="assets/shell.js?v=5.91.0"></script>
-<script src="assets/admin-pages.js?v=5.91.0"></script>
-<script src="assets/forms.js?v=5.91.0"></script>
-<script src="assets/links.js?v=5.91.0"></script>
-<script src="assets/coach-pages.js?v=5.91.0"></script>
+<script src="assets/setup-coach.js?v=5.92.0"></script>
+<script src="assets/setup-flow.js?v=5.92.0"></script>
+<script src="assets/calendar.js?v=5.92.0"></script>
+<script src="assets/client-shell.js?v=5.92.0"></script>
+<script src="assets/content-studio.js?v=5.92.0"></script>
+<script src="assets/publish.js?v=5.92.0"></script>
+<script src="assets/dashboards.js?v=5.92.0"></script>
+<script src="assets/report-renew.js?v=5.92.0"></script>
+<script src="assets/topbar.js?v=5.92.0"></script>
+<script src="assets/shell.js?v=5.92.0"></script>
+<script src="assets/admin-pages.js?v=5.92.0"></script>
+<script src="assets/forms.js?v=5.92.0"></script>
+<script src="assets/links.js?v=5.92.0"></script>
+<script src="assets/coach-pages.js?v=5.92.0"></script>
+<script src="assets/assistant.js?v=5.92.0"></script>
 </body>
 </html>

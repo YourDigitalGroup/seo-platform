@@ -188,6 +188,7 @@ async function sfSaveNow() {
   const st = document.getElementById('sf-save');
   if (st) st.innerHTML = error ? '<i class="fa-solid fa-triangle-exclamation"></i> Not saved' : '<i class="fa-solid fa-check"></i> Saved';
   if (error) showToast('Could not save: ' + error.message, true);
+  else if (typeof alKeywordsSoon === 'function') alKeywordsSoon(c);
 }
 async function sfSaveSetup(patch) {
   const c = activeClient; if (!c || OFFLINE) return false;
