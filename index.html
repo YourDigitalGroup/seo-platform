@@ -67,7 +67,7 @@ body{
   --sb-active:rgba(75,155,215,0.22); --sb-active-fg:#2F6FA8; --sb-border:rgba(43,72,99,0.12);
 }
 body[data-theme="dark"]{
-  /* V5.89.0: one blue family (hue 220): near-black navy page, every surface a lighter step of it */
+  /* V5.90.0: one blue family (hue 220): near-black navy page, every surface a lighter step of it */
   --s-canvas:#060C18; --s-card:#101828; --s-sunk:#0B1221; --s-sunk2:#162034;
   --s-border:#202B41; --s-div:#161F31;
   --s-head:#F0F3F9; --s-ink:#D7DDEA; --s-mut:#919DB6; --s-mut1:#B6C0D2;
@@ -1137,7 +1137,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.89.0</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.90.0</div>
   </div>
   </div>
 </div>
@@ -1234,7 +1234,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.89.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.90.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1282,7 +1282,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.89.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.90.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1451,7 +1451,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.89.0 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.90.0 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1469,7 +1469,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.89.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.90.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1544,7 +1544,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.89.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.90.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -2333,7 +2333,7 @@ async function replanCampaign(c){
   const span=horizonOf(c), cur=cycleOf(c);
   // 'skipped' rows normally live in the past (mid-campaign imports); one at or
   // past the current month means the campaign month moved earlier — re-fund it.
-  const replannable=d=>(d.state==='planned'||d.state==='skipped') && !d.topic_id && !d.extra && (d.month_offset||1)>=cur;   // extras (V5.89.0) are never re-planned away
+  const replannable=d=>(d.state==='planned'||d.state==='skipped') && !d.topic_id && !d.extra && (d.month_offset||1)>=cur;   // extras (V5.90.0) are never re-planned away
   const keep=all.filter(d=>!replannable(d)), drop=all.filter(replannable);
   if(drop.length){
     const {error}=await sb.from('deliverables').delete().in('id',drop.map(d=>d.id));
@@ -5688,6 +5688,8 @@ function renderQueue(){
       ${(()=>{const n=PK.topics.filter(t=>t.body&&qaScan(t.body).blocking.length).length;
         return n?`<button class="qgen" style="background:#C0392B;margin-right:8px" onclick="autoFixFlagged()" title="Rewrite every flagged draft with its violations as explicit removal instructions"><i class="fa-solid fa-triangle-exclamation"></i> Auto-fix ${n} flagged →</button>`:'';})()}
       ${PK.topics.some(t=>t.body)?`<button class="qgen" style="background:var(--s-card);color:var(--ink);border:1px solid var(--line);margin-right:8px" onclick="downloadAllContent()" title="Download every written piece — website content and GBP posts — as separate .txt files (publish date, SEO fields, full text), zipped in one folder per campaign month"><i class="fa-solid fa-file-zipper"></i> All content</button>`:''}
+      ${PK.topics.some(t=>t.kind!=='gbp_post'&&t.body)?`<button class="qgen" style="background:var(--s-card);color:var(--ink);border:1px solid var(--line);margin-right:8px" onclick="downloadContentDocx()" title="Each blog, page and pillar as its own Word document"><i class="fa-regular fa-file-word"></i> Blogs &amp; pages (Word)</button>`:''}
+      ${PK.topics.some(t=>t.kind==='gbp_post'&&t.body)?`<button class="qgen" style="background:var(--s-card);color:var(--ink);border:1px solid var(--line);margin-right:8px" onclick="downloadGbpDocx()" title="Every Business Profile post in one Word document"><i class="fa-regular fa-file-word"></i> GBP posts (Word)</button>`:''}
       ${PK.topics.some(t=>t.kind==='gbp_post'&&t.body)?`<button class="qgen" style="background:var(--s-card);color:var(--ink);border:1px solid var(--line);margin-right:8px" onclick="downloadGbpPosts()" title="Download every written GBP post — one .txt file each (publish date + full post), zipped"><i class="fa-solid fa-download"></i> GBP posts</button>`:''}
       ${PK.topics.some(t=>t.kind==='gbp_post'&&t.body)?`<button class="qgen" style="background:var(--s-card);color:var(--ink);border:1px solid var(--line);margin-right:8px" onclick="downloadGbpPdf()" title="One letter-size PDF of every written GBP post (title + post text) with the partner group's logo — for client approval. The same PDF goes on the Trello card whenever GBP posts are sent there."><i class="fa-solid fa-file-pdf"></i> GBP PDF</button>`:''}
       ${PK.topics.some(t=>t.kind==='gbp_post'&&t.status==='approved')?`<button class="qgen" style="background:var(--s-card);color:var(--ink);border:1px solid var(--line);margin-right:8px" onclick="sendGbpPostsToTrello()" title="Put every approved GBP post on the client's Trello card — one .txt file each, with its publish date and the full post"><i class="fa-brands fa-trello"></i> GBP posts → Trello</button>`:''}<button class="qgen" style="background:var(--s-card);color:var(--ink);border:1px solid var(--line);margin-right:8px" onclick="downloadClientDoc()" title="Download a clean, partner-branded summary of the approved pieces to send to the client"><i class="fa-solid fa-file-export"></i> Client doc</button><button class="qgen" id="sugbtn" style="background:var(--navy);margin-right:8px" onclick="suggestTopics()" title="Claude combines the owner's business description with the audit data and proposes topics — you pick what to queue"><i class="fa-solid fa-lightbulb"></i> Suggest topics</button>
@@ -6678,7 +6680,7 @@ async function generatePackage(){
       const n=data.counts||{content_topics:(PK&&PK.topics?PK.topics.length:0)};
       const fixIds = Array.isArray(data.fix_ids) ? data.fix_ids : [];
       showToast(`Audit complete — ${n.competitors||0} competitors · ${n.opportunities||0} opportunities · ${n.findings||0} findings · ${fixIds.length} fixes · ${n.content_topics||0} content pieces`, false, true);
-      // Fixes are written automatically; content topics wait for approval (V5.89.0). Kick off the fix
+      // Fixes are written automatically; content topics wait for approval (V5.90.0). Kick off the fix
       // artifacts in parallel so the package opens fully drafted. Then build the
       // client progress report. Each step is non-blocking on the others' results.
       // Auto-fill any contracted content slots the audit couldn't fund from
@@ -6686,7 +6688,7 @@ async function generatePackage(){
       const autoAdded = await autoFillTopics();
       if(activeClient!==c) return;
       const tasks = [];
-      // V5.89.0: new topics wait for a person to approve them (Write content →
+      // V5.90.0: new topics wait for a person to approve them (Write content →
       // Topics to approve); nothing is written until then.
       if((n.content_topics||0)+autoAdded > 0) setTimeout(()=>showToast(`${(n.content_topics||0)+autoAdded} new topic${((n.content_topics||0)+autoAdded)===1?' is':'s are'} waiting for approval on Write content`, false, true), 2500);
       // v1.8.1+: run-audit dispatches fix-writing server-side; we just watch
@@ -7960,14 +7962,16 @@ async function submitPieceToTrello(i){
 }
 // Minimal ZIP (stored, no compression) — enough to hand over a folder of .txt
 // files without pulling in a library.
-function zipFiles(files){
+function zipFiles(files){ return new Blob(zipParts(files),{type:'application/zip'}); }
+function zipBytes(files){ const parts=zipParts(files), n=parts.reduce((a,b)=>a+b.length,0), out=new Uint8Array(n); let o=0; parts.forEach(p=>{ out.set(p,o); o+=p.length; }); return out; }
+function zipParts(files){
   const enc=new TextEncoder(), T=new Uint32Array(256);
   for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; T[n]=c>>>0; }
   const crc=b=>{ let c=0xFFFFFFFF; for(let i=0;i<b.length;i++) c=T[(c^b[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; };
   const parts=[], central=[]; let off=0;
   const d=new Date(), dt=((d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1))&0xFFFF, dd=(((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate())&0xFFFF;
   files.forEach(f=>{
-    const name=enc.encode(f.name), data=enc.encode(f.text), c=crc(data);
+    const name=enc.encode(f.name), data=f.bytes||enc.encode(f.text), c=crc(data);
     const h=new DataView(new ArrayBuffer(30));
     h.setUint32(0,0x04034b50,true); h.setUint16(4,20,true); h.setUint16(6,0x0800,true); h.setUint16(8,0,true);
     h.setUint16(10,dt,true); h.setUint16(12,dd,true); h.setUint32(14,c,true); h.setUint32(18,data.length,true); h.setUint32(22,data.length,true);
@@ -7982,7 +7986,121 @@ function zipFiles(files){
   });
   const csize=central.reduce((a,b)=>a+b.length,0), e=new DataView(new ArrayBuffer(22));
   e.setUint32(0,0x06054b50,true); e.setUint16(8,files.length,true); e.setUint16(10,files.length,true); e.setUint32(12,csize,true); e.setUint32(16,off,true);
-  return new Blob([...parts,...central,new Uint8Array(e.buffer)],{type:'application/zip'});
+  return [...parts,...central,new Uint8Array(e.buffer)];
+}
+// ── Word (.docx) export: a minimal WordprocessingML package built with the
+// zip writer above. Markdown → Title / Heading 1-3 / paragraphs / bullet and
+// numbered lines, **bold**, *italic*, real hyperlinks; photos become a
+// "[Photo: …]" line with the image address.
+function docxBytes(blocks){
+  const x=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'');
+  const rels=[]; const relId=u=>{ let i=rels.indexOf(u); if(i<0){ rels.push(u); i=rels.length-1; } return 'rIdL'+(i+1); };
+  const run=(t,o)=>`<w:r>${o&&(o.b||o.i||o.c||o.sz||o.link)?`<w:rPr>${o.link?'<w:rStyle w:val="Hyperlink"/>':''}${o.b?'<w:b/>':''}${o.i?'<w:i/>':''}${o.c?`<w:color w:val="${o.c}"/>`:''}${o.sz?`<w:sz w:val="${o.sz}"/>`:''}</w:rPr>`:''}<w:t xml:space="preserve">${x(t)}</w:t></w:r>`;
+  const inline=(txt,base)=>{
+    let out='', s=String(txt||''); const re=/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|!\[[^\]]*\]\([^)\s]+\)|\[[^\]]+\]\([^)\s]+\))/; let m;
+    while(s&&(m=s.match(re))){
+      if(m.index) out+=run(s.slice(0,m.index),base);
+      const tok=m[0]; let mm;
+      if((mm=tok.match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/))) out+=run(`[Photo: ${mm[1]||'image'} - ${mm[2]}]`,Object.assign({},base,{i:true,c:'6B7785'}));
+      else if((mm=tok.match(/^\[([^\]]+)\]\(([^)\s]+)\)$/))) out+=/^(https?:|mailto:|tel:)/i.test(mm[2])?`<w:hyperlink r:id="${relId(mm[2])}">${run(mm[1],Object.assign({},base,{link:true}))}</w:hyperlink>`:run(`${mm[1]} (${mm[2]})`,base);
+      else if(tok.startsWith('**')) out+=run(tok.slice(2,-2),Object.assign({},base,{b:true}));
+      else out+=run(tok.slice(1,-1),Object.assign({},base,{i:true}));
+      s=s.slice(m.index+tok.length);
+    }
+    if(s) out+=run(s,base);
+    return out;
+  };
+  const para=(style,inner,extra)=>`<w:p>${style||extra?`<w:pPr>${style?`<w:pStyle w:val="${style}"/>`:''}${extra||''}</w:pPr>`:''}${inner}</w:p>`;
+  let body='';
+  (blocks||[]).forEach(b=>{
+    if(b.type==='title') body+=para('Title',inline(b.text));
+    else if(b.type==='meta') body+=para(null,run(b.label+': ',{b:true,c:'6B7785',sz:18})+run(b.text,{c:'6B7785',sz:18}),'<w:spacing w:after="40"/>');
+    else if(b.type==='rule') body+=para(null,'','<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="4" w:color="D0D7E2"/></w:pBdr>');
+    else if(b.type==='h') body+=para('Heading'+Math.min(3,Math.max(1,b.level||1)),inline(b.text));
+    else if(b.type==='pagebreak') body+='<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+    else if(b.type==='md'){
+      const lines=String(b.text||'').split(/\r?\n/); let buf=[];
+      const flush=()=>{ if(buf.length){ body+=para(null,inline(buf.join(' '))); buf=[]; } };
+      lines.forEach(ln=>{ const t=ln.trim(); let m;
+        if(!t){ flush(); return; }
+        if(/^\|.*\|$/.test(t)){ flush(); if(/^\|\s*-{3,}/.test(t)) return; body+=para(null,inline(t.replace(/^\||\|$/g,'').split('|').map(c=>c.trim()).join('   |   '))); return; }
+        if((m=t.match(/^(#{1,6})\s+(.*)/))){ flush(); body+=para('Heading'+Math.min(3,Math.max(1,m[1].length-1||1)),inline(m[2])); return; }
+        if((m=t.match(/^[-*•+]\s+(.*)/))){ flush(); body+=para('ListBullet',inline('• '+m[1])); return; }
+        if((m=t.match(/^(\d+)[.)]\s+(.*)/))){ flush(); body+=para('ListBullet',inline(m[1]+'. '+m[2])); return; }
+        if((m=t.match(/^>\s?(.*)/))){ flush(); body+=para('Quote',inline(m[1])); return; }
+        buf.push(t); });
+      flush();
+    }
+    else body+=para(null,inline(b.text||''));
+  });
+  const W='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${body}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1260" w:right="1260" w:bottom="1260" w:left="1260" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const st=(id,name,ppr,rpr,next)=>`<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/>${next?`<w:next w:val="${next}"/>`:''}<w:qFormat/>${ppr?`<w:pPr>${ppr}</w:pPr>`:''}${rpr?`<w:rPr>${rpr}</w:rPr>`:''}</w:style>`;
+  const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ${W}>
+<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri" w:eastAsia="Calibri"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="en-US"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="140" w:line="288" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
+<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>
+${st('Title','Title','<w:spacing w:after="120"/>','<w:b/><w:color w:val="1B2A41"/><w:sz w:val="40"/>','Normal')}
+${st('Heading1','heading 1','<w:keepNext/><w:spacing w:before="320" w:after="120"/><w:outlineLvl w:val="0"/>','<w:b/><w:color w:val="1B2A41"/><w:sz w:val="32"/>','Normal')}
+${st('Heading2','heading 2','<w:keepNext/><w:spacing w:before="260" w:after="100"/><w:outlineLvl w:val="1"/>','<w:b/><w:color w:val="1B2A41"/><w:sz w:val="27"/>','Normal')}
+${st('Heading3','heading 3','<w:keepNext/><w:spacing w:before="200" w:after="80"/><w:outlineLvl w:val="2"/>','<w:b/><w:color w:val="2F4A6D"/><w:sz w:val="24"/>','Normal')}
+${st('ListBullet','List Bullet','<w:spacing w:after="60"/><w:ind w:left="360" w:hanging="220"/>','','')}
+${st('Quote','Quote','<w:ind w:left="480"/>','<w:i/><w:color w:val="4B5563"/>','')}
+<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:color w:val="2F6FA8"/><w:u w:val="single"/></w:rPr></w:style></w:styles>`;
+  const docRels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdS" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${rels.map((u,i)=>`<Relationship Id="rIdL${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${x(u)}" TargetMode="External"/>`).join('')}</Relationships>`;
+  return zipBytes([
+    { name:'[Content_Types].xml', text:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>' },
+    { name:'_rels/.rels', text:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>' },
+    { name:'word/document.xml', text:doc },
+    { name:'word/styles.xml', text:styles },
+    { name:'word/_rels/document.xml.rels', text:docRels },
+  ]);
+}
+const DOCX_MIME='application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+function saveBlob(blob, name){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); }
+const dlSite=()=>String((activeClient&&activeClient.url)||'site').replace(/^https?:\/\//,'').replace(/\/.*$/,'').replace(/[^a-z0-9.-]/gi,'_');
+const dlSlug=s=>String(s||'piece').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,50)||'piece';
+// one website piece as Word blocks: title, the details a reviewer needs, the copy
+function pieceDocBlocks(t){
+  const d=splitDraft(t.body), now=publishesNow(t), when=t.status==='approved'&&!now?contentSchedule()[t._id||t.title]:(dueAtOf(t)||null);
+  const KIND={blog:'Blog post', landing:'Landing page', service:'Service page', pillar:'AEO pillar page', faq:'FAQ'};
+  const bodyMd=String(d.body||'').replace(/^\s*#\s+[^\n]*\n+/,'');
+  const meta=[['Type',KIND[t.kind]||'Content'],['Client',(activeClient&&activeClient.name)||''],
+    ['Publish date', now&&t.status==='approved'?'as soon as it reaches the site':when?fmtPostDate(new Date(when)):'not scheduled yet'],
+    ['Status',statusLabel(t)], t.keyword&&t.keyword!=='(manual)'?['Focus keyword',t.keyword]:null, d.slug?['URL',d.slug]:null,
+    d.seo_title?['SEO title',d.seo_title]:null, d.seo_desc?['Meta description',d.seo_desc]:null, t.image?['Featured image',t.image]:null].filter(Boolean);
+  return [{type:'title',text:d.h1||t.title}, ...meta.map(([label,text])=>({type:'meta',label,text})), {type:'rule'}, {type:'md',text:bodyMd}];
+}
+// Blogs, pages and pillars as Word documents: one file for one piece, else a
+// zip with one .docx per piece in a folder per campaign month.
+function downloadContentDocx(){
+  const list=(PK.topics||[]).filter(t=>t.body&&t.kind!=='gbp_post'&&t.status!=='retired');
+  if(!list.length){ showToast('No written blogs or pages yet',true); return; }
+  const monthOf={}; (PK.campaign||[]).forEach(d=>{ if(d.topic_id) monthOf[d.topic_id]=d.month_offset||0; });
+  if(list.length===1){ const t=list[0]; saveBlob(new Blob([docxBytes(pieceDocBlocks(t))],{type:DOCX_MIME}), `${dlSlug(t.title)}.docx`); showToast('Downloaded as a Word document', false, true); return; }
+  const used=new Set();
+  const files=list.map(t=>{ const m=monthOf[t._id]; let name=(m?`Month ${String(m).padStart(2,'0')}`:'Unscheduled')+'/'+dlSlug(t.title)+'.docx'; while(used.has(name)) name=name.replace(/\.docx$/,'-2.docx'); used.add(name); return { name, bytes:docxBytes(pieceDocBlocks(t)) }; });
+  saveBlob(zipFiles(files), `blogs-and-pages-${dlSite()}-${new Date().toISOString().slice(0,10)}.zip`);
+  const appr=list.filter(t=>t.status==='approved').length;
+  showToast(`${files.length} Word documents downloaded (${appr} approved, ${files.length-appr} awaiting approval), one folder per month`, false, true);
+}
+// every written Business Profile post in one Word document, in posting order
+function downloadGbpDocx(){
+  const sch=gbpSchedule();
+  const list=(PK.topics||[]).filter(t=>t.kind==='gbp_post'&&t.body&&t.status!=='retired')
+    .map(t=>({t, when:(dueAtOf(t)&&Date.parse(dueAtOf(t)))||(sch[t._id||t.title]&&+sch[t._id||t.title].when)||0})).sort((a,b)=>(a.when||9e15)-(b.when||9e15));
+  if(!list.length){ showToast('No written Business Profile posts yet',true); return; }
+  const c=activeClient||{}, blocks=[{type:'title',text:`Google Business Profile posts: ${c.name||dlSite()}`},{type:'meta',label:'Posts',text:String(list.length)},{type:'meta',label:'Downloaded',text:new Date().toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})},{type:'rule'}];
+  list.forEach(({t,when},k)=>{
+    blocks.push({type:'h',level:2,text:t.title});
+    blocks.push({type:'meta',label:'Posts',text:when?new Date(when).toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric',timeZone:'America/Chicago'}):'not scheduled yet'});
+    blocks.push({type:'meta',label:'Status',text:statusLabel(t)});
+    if(t.link) blocks.push({type:'meta',label:'Button links to',text:t.link});
+    if(t.image) blocks.push({type:'meta',label:'Photo',text:t.image});
+    blocks.push({type:'md',text:String(splitDraft(t.body).body||t.body)});
+    if(k<list.length-1) blocks.push({type:'rule'});
+  });
+  saveBlob(new Blob([docxBytes(blocks)],{type:DOCX_MIME}), `gbp-posts-${dlSite()}-${new Date().toISOString().slice(0,10)}.docx`);
+  showToast(`${list.length} Business Profile posts in one Word document`, false, true);
 }
 function downloadGbpPosts(){
   const sch=gbpSchedule();
@@ -8359,19 +8477,19 @@ async function init(){
 init();
 
 </script>
-<script src="assets/setup-coach.js?v=5.89.0"></script>
-<script src="assets/setup-flow.js?v=5.89.0"></script>
-<script src="assets/calendar.js?v=5.89.0"></script>
-<script src="assets/client-shell.js?v=5.89.0"></script>
-<script src="assets/content-studio.js?v=5.89.0"></script>
-<script src="assets/publish.js?v=5.89.0"></script>
-<script src="assets/dashboards.js?v=5.89.0"></script>
-<script src="assets/report-renew.js?v=5.89.0"></script>
-<script src="assets/topbar.js?v=5.89.0"></script>
-<script src="assets/shell.js?v=5.89.0"></script>
-<script src="assets/admin-pages.js?v=5.89.0"></script>
-<script src="assets/forms.js?v=5.89.0"></script>
-<script src="assets/links.js?v=5.89.0"></script>
-<script src="assets/coach-pages.js?v=5.89.0"></script>
+<script src="assets/setup-coach.js?v=5.90.0"></script>
+<script src="assets/setup-flow.js?v=5.90.0"></script>
+<script src="assets/calendar.js?v=5.90.0"></script>
+<script src="assets/client-shell.js?v=5.90.0"></script>
+<script src="assets/content-studio.js?v=5.90.0"></script>
+<script src="assets/publish.js?v=5.90.0"></script>
+<script src="assets/dashboards.js?v=5.90.0"></script>
+<script src="assets/report-renew.js?v=5.90.0"></script>
+<script src="assets/topbar.js?v=5.90.0"></script>
+<script src="assets/shell.js?v=5.90.0"></script>
+<script src="assets/admin-pages.js?v=5.90.0"></script>
+<script src="assets/forms.js?v=5.90.0"></script>
+<script src="assets/links.js?v=5.90.0"></script>
+<script src="assets/coach-pages.js?v=5.90.0"></script>
 </body>
 </html>

@@ -85,6 +85,13 @@ function ctStyles() {
   #v-package.v2 #ptab-3>.howto,#v-package.v2 #ptab-3>.section-h{display:none}
   .ct{font-family:'Manrope',system-ui,sans-serif;color:var(--s-ink)}
   .ct-top{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:0 0 18px}
+  .ct-dl{background:var(--s-card);border:1px solid var(--s-border);border-radius:18px;padding:14px 16px;margin:0 0 16px}
+  .ct-dl .hd{font-weight:800;color:var(--s-head);font-size:14px;margin:0 0 10px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap} .ct-dl .hd i{color:var(--s-blue-text)} .ct-dl .hd small{font-weight:500;color:var(--s-mut);font-size:12.5px}
+  .ct-dl .row{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+  .ct-dlb{display:flex;gap:10px;align-items:center;text-align:left;border:1px solid var(--s-border);background:var(--s-card);border-radius:14px;padding:10px 12px;cursor:pointer;font:inherit;color:var(--s-ink);transition:border-color .15s,background .15s}
+  .ct-dlb:hover{border-color:var(--s-blue-text);background:var(--s-tint-blue)} .ct-dlb>i{font-size:20px;color:var(--s-blue-text);width:22px;text-align:center}
+  .ct-dlb .fa-file-pdf{color:#C0392B} .ct-dlb .fa-trello{color:#0079BF}
+  .ct-dlb span{display:flex;flex-direction:column;min-width:0} .ct-dlb b{font-size:13.5px;color:var(--s-head)} .ct-dlb small{font-size:12px;color:var(--s-mut)}
   .ct-mon{display:flex;align-items:center;gap:6px;background:var(--s-card);border:1px solid var(--s-border);border-radius:999px;padding:4px}
   .ct-mon button{border:0;background:none;width:34px;height:34px;border-radius:999px;cursor:pointer;color:var(--s-ink)} .ct-mon button:hover:not(:disabled){background:var(--s-sunk)} .ct-mon button:disabled{opacity:.3;cursor:default}
   .ct-mon b{font-size:15px;font-weight:800;color:var(--s-head);padding:0 6px;white-space:nowrap} .ct-mon small{font-weight:600;color:var(--s-mut);font-size:12.5px}
@@ -162,6 +169,7 @@ function ctMount() {
   if (document.getElementById('ct')) return true;
   const wrap = document.createElement('div'); wrap.id = 'ct'; wrap.className = 'ct';
   wrap.innerHTML = `<div id="ct-main"></div>
+    <div id="ct-dl"></div>
     <div id="ct-sugg"></div>
     <details class="ct-more" id="ct-all"><summary>Every piece of content: all months, types, writers and downloads</summary><div id="ct-all-slot"></div></details>`;
   tab.insertBefore(wrap, tab.firstChild);
@@ -182,8 +190,26 @@ function ctRender() {
   ctLoadExtra(c).then(() => { if (activeClient && activeClient.id === cid) ctPaint(); }).catch(e => console.warn('content studio', e));
 }
 function ctShift(n) { const c = activeClient; CT.month = Math.min(ctLastMonth(c), Math.max(1, (CT.month || 1) + n)); CT.rejecting = null; ctPaint(); }
+// Downloads, up front: every way to take the content out of the platform
+function ctDl() {
+  const el = document.getElementById('ct-dl'), c = activeClient; if (!el || !c) return;
+  const T = (PK.topics || []).filter(t => t.body && t.status !== 'retired');
+  const web = T.filter(t => t.kind !== 'gbp_post'), gbp = T.filter(t => t.kind === 'gbp_post');
+  if (!T.length) { el.innerHTML = ''; return; }
+  const b = (on, fn, icon, label, sub, title) => on ? `<button class="ct-dlb" onclick="${fn}" title="${esc(title)}"><i class="${icon}"></i><span><b>${label}</b><small>${sub}</small></span></button>` : '';
+  const trello = gbp.some(t => t.status === 'approved') && c.trello_card_id;
+  el.innerHTML = `<div class="ct-dl"><div class="hd"><i class="fa-solid fa-download"></i> Downloads <small>Send these to the client or keep a copy. Every written piece, any status.</small></div><div class="row">
+    ${b(web.length, 'downloadContentDocx()', 'fa-regular fa-file-word', 'Blogs & pages', `${web.length} Word doc${web.length === 1 ? '' : 's'}${web.length > 1 ? ', by month' : ''}`, 'Each blog, page and pillar as its own Word document, with its publish date, keyword and SEO fields')}
+    ${b(gbp.length, 'downloadGbpDocx()', 'fa-regular fa-file-word', 'GBP posts', `${gbp.length} post${gbp.length === 1 ? '' : 's'} in one Word doc`, 'Every Business Profile post in one Word document, in posting order')}
+    ${b(gbp.length, 'downloadGbpPdf()', 'fa-regular fa-file-pdf', 'GBP posts', 'PDF for approval', 'One letter-size PDF of every Business Profile post with the partner logo')}
+    ${b(T.length, 'downloadClientDoc()', 'fa-solid fa-file-export', 'Client doc', 'approved pieces, branded', 'A clean, partner-branded summary of the approved pieces')}
+    ${b(T.length, 'downloadAllContent()', 'fa-solid fa-file-zipper', 'Everything', 'plain text, zipped', 'Every written piece as a .txt file, zipped in one folder per month')}
+    ${b(trello, 'sendGbpPostsToTrello()', 'fa-brands fa-trello', 'GBP posts to Trello', 'approved ones, on the card', 'Put every approved Business Profile post on the client\'s Trello card')}
+  </div></div>`;
+}
 function ctPaint() {
   const c = activeClient, el = document.getElementById('ct-main'); if (!c || !el) return;
+  try { ctDl(); } catch (e) { console.warn('downloads', e); }
   const x = CT.extra[c.id] || { drafts: {}, live: {} };
   const m = CT.month || ctNowMonth(c), nowM = ctNowMonth(c), last = ctLastMonth(c);
   const hasPlan = !!((PK.campaign || []).length || (PK.topics || []).length);
