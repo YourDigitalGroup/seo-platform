@@ -104,6 +104,24 @@ async function wpProbe(host: string, keyStatus: number | null): Promise<{ code: 
   return { code: "not_registered", reason: `The connector is on ${host}, but it hasn't sent its key to the platform yet.`, fix: "It registers itself the next time someone loads WP Admin on that site. If the site's own address (Settings > General) is a different domain from the client URL here, fix whichever is wrong." };
 }
 
+// www vs non-www: when the site sends every request to the other form of
+// the SAME domain (example.com <-> www.example.com), use that form and fix
+// the saved client URL, instead of failing every check and publish with
+// "update the client URL". Redirects to any other domain are never followed
+// (the key must only go to the client's own site).
+const sameSite = (a: string, b: string) => a !== b && a.replace(/^www\./, "") === b.replace(/^www\./, "");
+function redirectHost(loc: string, base: string): string {
+  try { const u = new URL(loc, `https://${base}/`); return u.protocol === "https:" || u.protocol === "http:" ? u.hostname.toLowerCase() : ""; } catch { return ""; }
+}
+async function canonicalHost(host: string): Promise<string> {
+  try {
+    const r = await fetch(`https://${host}/`, { headers: { "User-Agent": "Mozilla/5.0 (compatible; 44i-seo-platform/1.0)" }, redirect: "manual", signal: AbortSignal.timeout(10000) });
+    try { await r.body?.cancel(); } catch { /* ignore */ }
+    if (r.status >= 300 && r.status < 400) { const to = redirectHost(r.headers.get("location") || "", host); if (to && sameSite(host, to)) return to; }
+  } catch { /* unreachable: keep the saved host, the real call reports it */ }
+  return host;
+}
+
 // ── Fourge (FoundryCMS) sites ───────────────────────────────────────────────
 // Fourge has the importer built in: POST the same deploy package to
 // /api/seo-platform/package with the site's SEO package key (generated in the
@@ -126,7 +144,11 @@ async function fourgePost(host: string, key: string, payload: unknown, mode = "a
       headers: { "Authorization": `Bearer ${key}`, "X-SEO-PKG-TOKEN": key, "Content-Type": "application/json" },
       body: JSON.stringify(payload), redirect: "manual", signal: AbortSignal.timeout(timeoutMs),
     });
-    if (r.status >= 300 && r.status < 400) throw new Error(`the site redirected to ${r.headers.get("location") || "another URL"} — update the client URL to the site's final address (www vs non-www)`);
+    if (r.status >= 300 && r.status < 400) {
+      const loc = r.headers.get("location") || "", to = redirectHost(loc, host);
+      if (to && sameSite(host, to)) return fourgePost(to, key, payload, mode, timeoutMs);
+      throw new Error(`the site redirected to ${loc || "another URL"}, a different address from the client URL. Check the client URL is the site's real address`);
+    }
     const t = await r.text(); let j: any = null; try { j = JSON.parse(t); } catch { /* html */ }
     last = { status: r.status, j };
     if (j && (r.status !== 404)) return last;      // the endpoint answered (ok or a real error)
@@ -264,6 +286,13 @@ Deno.serve(async (req) => {
     const internal = !host || !host.includes(".") || /^(localhost|.*\.local|.*\.internal)$/.test(host) ||
       /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.startsWith("[") || host.includes(":");
     if (internal) return json({ error: `client URL "${client.url}" is not a public website hostname` }, 400);
+    {
+      const fixed = await canonicalHost(host);
+      if (fixed !== host) {
+        host = fixed; (client as any).url = fixed;
+        await supa.from("clients").update({ url: fixed }).eq("id", client_id);
+      }
+    }
     if (isFourge) return await fourgeHandle(body, client, host, supa, who, client_id);
     // Check with no key yet: look at the site and say exactly what's missing.
     if (body.check && !client.wp_api_key) {
