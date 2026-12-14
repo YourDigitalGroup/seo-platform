@@ -98,6 +98,12 @@ async function pbLoadExtra(c, force) {
   return (PB.extra[c.id] = { upd, live, pushes, lastOk, events: ev.data || [], changes: ch.data || [] });
 }
 
+function pbHasLd(f) {
+  if (f.schema && typeof f.schema === 'object') return true;
+  const raw = String((typeof f.schema === 'string' && f.schema) || f.after || '').trim().replace(/^\s*<script[^>]*>/i, '').replace(/<\/script>\s*$/i, '');
+  if (!/^[\[{]/.test(raw)) return false;
+  try { return !!JSON.parse(raw); } catch (_) { return false; }
+}
 // ── item states ────────────────────────────────────────────────────────────
 function pbFixState(f, mode, x) {
   if (f.status === 'dismissed') return null;
@@ -105,6 +111,12 @@ function pbFixState(f, mode, x) {
   if (f.status === 'pushed') return { k: 'applied', label: 'Applied', sub: 'next audit checks it', cls: 'ok' };
   if (f.status === 'suggested') return { k: 'unwritten', label: 'Not written yet', cls: '' };
   if (f.status === 'generating') return { k: 'writing', label: 'Writing', cls: '' };
+  // a schema fix with no JSON-LD (generation was missing a detail, like the
+  // owner's name) can't be applied anywhere: say what it needs instead
+  if (PB_SCHEMA(f.kind) && !pbHasLd(f)) {
+    const miss = ((f.context && f.context.schema_missing) || []).filter(Boolean);
+    return { k: 'needs', label: miss.length ? 'Needs the ' + miss.join(' and ') : 'Needs more details', miss, cls: 'warn' };
+  }
   const auto = (mode === 'wp' || mode === 'checking' || mode === 'down') && (PB_ROW.has(f.kind) || PB_PKG.has(f.kind)) && !(PB_ROW.has(f.kind) && PB_ARCHIVE(f.target) && !pbArchiveOk());
   if (auto) {
     const u = x.upd[f.id], ok = x.lastOk;
@@ -251,7 +263,7 @@ function pbPaint() {
   const fixes = (PK.fixes || []).map(f => ({ f, st: pbFixState(f, mode, x) })).filter(o => o.st);
   const unwritten = fixes.filter(o => o.st.k === 'unwritten');
   const ready = fixes.filter(o => o.st.k === 'ready');
-  const hand = fixes.filter(o => o.st.k === 'handoff');
+  const hand = fixes.filter(o => o.st.k === 'handoff' || o.st.k === 'needs');
   const appliedF = fixes.filter(o => o.st.k === 'applied');
   const unsent = content.filter(o => o.st.k === 'unsent'), waitC = content.filter(o => o.st.k === 'handoff');
   const duePosts = posts.filter(o => !o.dl);
@@ -291,15 +303,17 @@ function pbPaint() {
     const txt = pbFixText(f), rich = /^(page_copy|internal_link|gbp_post)$/.test(f.kind) && typeof md2html === 'function';
     const sheet = st.k === 'handoff' && txt && !diff ? (rich ? `<div class="pb-sheet rich">${md2html(txt.slice(0, 6000))}</div>` : `<div class="pb-sheet">${esc(txt.slice(0, 1600))}</div>`) : '';
     const url = pbPageUrl(c, f.target);
+    const need = st.k === 'needs' ? `<div class="pb-where"><i class="fa-solid fa-circle-info"></i><div>${st.miss && st.miss.length ? `This can't be built until the client's <b>${esc(st.miss.join(' and '))}</b> is filled in. Add it on Set up (Business facts), then click Rewrite and it can be applied.` : 'This fix has no code to apply yet. Click Rewrite to build it again.'}</div></div>` : '';
     const how = st.k === 'handoff' ? `<div class="pb-where"><i class="fa-solid fa-location-dot"></i><div><b>Where it goes:</b> ${esc(pbWhere(f, mode, plat))}${url && !/^(gbp_post|internal_link|robots_txt|llms_txt|sitemap_xml|redirect_map|security_headers)$/.test(f.kind) ? ` <a href="${esc(url)}" target="_blank" rel="noopener">Open ${esc(pbPage(f.target))} <i class="fa-solid fa-arrow-up-right-from-square"></i></a>` : ''}</div></div>` : '';
     let acts = '';
     if (busy) acts = '<span class="pb-chip"><i class="fa-solid fa-circle-notch fa-spin"></i> Applying</span>';
     else if (st.k === 'ready') acts = `<button class="pb-btn" onclick="pbApply('${esc(f.id)}')"${PB.running ? ' disabled' : ''}>Apply</button>`;
+    else if (st.k === 'needs') acts = `<button class="pb-btn ghost" onclick="showPTab(1)">Open Set up</button><button class="pb-btn" onclick="pbRewriteFix('${esc(f.id)}')">Rewrite</button>`;
     else if (st.k === 'handoff') acts = `${txt ? `<button class="pb-btn ghost" onclick="pbCopyFix('${esc(f.id)}')"><i class="fa-regular fa-copy"></i> Copy</button>` : ''}<button class="pb-btn" onclick="pbMarkApplied('${esc(f.id)}')">Mark applied</button>`;
     else if (st.k === 'applied' && f.status === 'pushed' && !st.auto) acts = `<button class="pb-btn ghost" onclick="pbMarkApplied('${esc(f.id)}',true)">Undo</button>`;
-    return `<div class="pb-row"><div><div class="t">${esc(f.label)} <span style="font-weight:500;color:var(--s-mut)">${esc(f.kind === 'internal_link' ? 'Across the site' : f.kind === 'gbp_post' ? 'Google Business Profile' : f.target === '/' || !f.target ? 'Home page' : f.target)}</span></div><div class="m"><span class="pb-chip ${st.cls}">${st.k === 'applied' ? '<i class="fa-solid fa-check"></i> ' : ''}${esc(st.label)}</span>${st.sub ? `<span>${esc(st.sub)}</span>` : ''}</div>${how}${diff}${sheet}</div><div class="acts">${acts}</div></div>`; };
+    return `<div class="pb-row"><div><div class="t">${esc(f.label)} <span style="font-weight:500;color:var(--s-mut)">${esc(f.kind === 'internal_link' ? 'Across the site' : f.kind === 'gbp_post' ? 'Google Business Profile' : f.target === '/' || !f.target ? 'Home page' : f.target)}</span></div><div class="m"><span class="pb-chip ${st.cls}">${st.k === 'applied' ? '<i class="fa-solid fa-check"></i> ' : ''}${esc(st.label)}</span>${st.sub ? `<span>${esc(st.sub)}</span>` : ''}</div>${how}${need}${diff}${sheet}</div><div class="acts">${acts}</div></div>`; };
   const group = (list, n) => list.slice(0, n);
-  const fixOrder = { ready: 0, handoff: 1, writing: 2, applied: 3 };
+  const fixOrder = { ready: 0, handoff: 1, needs: 1, writing: 2, applied: 3 };
   const fixList = fixes.filter(o => o.st.k !== 'unwritten').sort((a, b) => (fixOrder[a.st.k] - fixOrder[b.st.k]) || (PB_SCHEMA(a.f.kind) - PB_SCHEMA(b.f.kind)));
   const showAll = PB.open.__fixes;
   el.innerHTML = `${how}
@@ -421,6 +435,11 @@ async function pbSend() {
   } finally { PB.running = false; pbRefresh(); }
 }
 function pbRefresh() { const c = activeClient; if (!c) return; PB.extra[c.id] = null; if (typeof CS !== 'undefined') CS.extra[c.id] = null; if (typeof CT !== 'undefined') CT.extra[c.id] = null; if (typeof csRender === 'function') csRender(); pbRender(true); }
+async function pbRewriteFix(id) {
+  if (typeof invokeGenFixes !== 'function') return;
+  showToast('Rewriting the fix…');
+  try { await invokeGenFixes([id]); } finally { pbRefresh(); }
+}
 async function pbApplyOne(f) {
   PB.applying[f.id] = true; pbPaint();
   try {
