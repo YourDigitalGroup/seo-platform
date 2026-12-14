@@ -67,7 +67,7 @@ body{
   --sb-active:rgba(75,155,215,0.22); --sb-active-fg:#2F6FA8; --sb-border:rgba(43,72,99,0.12);
 }
 body[data-theme="dark"]{
-  /* V5.94.0: one blue family (hue 220): near-black navy page, every surface a lighter step of it */
+  /* V5.95.0: one blue family (hue 220): near-black navy page, every surface a lighter step of it */
   --s-canvas:#060C18; --s-card:#101828; --s-sunk:#0B1221; --s-sunk2:#162034;
   --s-border:#202B41; --s-div:#161F31;
   --s-head:#F0F3F9; --s-ink:#D7DDEA; --s-mut:#919DB6; --s-mut1:#B6C0D2;
@@ -1137,7 +1137,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.94.0</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.95.0</div>
   </div>
   </div>
 </div>
@@ -1234,7 +1234,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.94.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.95.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1282,7 +1282,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.94.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.95.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1406,7 +1406,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div class="howto"><b>Step 3 — Review and approve the writing.</b>
         <ol>
           <li>Every queued piece drafts itself after Generate. Click <b>Open</b> on each one, read it, and edit anything you'd say differently.</li>
-          <li>If a red <b>Auto-fix flagged</b> button appears, click it once — it rewrites any draft that broke a compliance rule (invented claims, placeholders) using the approved business facts.</li>
+          <li>Drafts that break a compliance rule (invented claims, placeholders) are rewritten automatically using the approved business facts. A red <b>Rewrite flagged</b> button only appears for approved drafts (a rewrite needs a fresh approval) or ones a rewrite couldn't clean, which usually need a fact from the client.</li>
           <li>Click <b>Approve</b> on drafts that are ready. <b>Only approved pieces ship</b> — the deploy file leaves unapproved drafts behind, and approval is what puts a piece on the publishing schedule.</li>
           <li>Want more options? <b>Suggest topics</b> proposes ideas from the business description — tick the good ones.</li>
         </ol>
@@ -1451,7 +1451,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.94.0 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.95.0 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1469,7 +1469,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.94.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.95.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1550,7 +1550,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.94.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.95.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -2339,7 +2339,7 @@ async function replanCampaign(c){
   const span=horizonOf(c), cur=cycleOf(c);
   // 'skipped' rows normally live in the past (mid-campaign imports); one at or
   // past the current month means the campaign month moved earlier — re-fund it.
-  const replannable=d=>(d.state==='planned'||d.state==='skipped') && !d.topic_id && !d.extra && (d.month_offset||1)>=cur;   // extras (V5.94.0) are never re-planned away
+  const replannable=d=>(d.state==='planned'||d.state==='skipped') && !d.topic_id && !d.extra && (d.month_offset||1)>=cur;   // extras (V5.95.0) are never re-planned away
   const keep=all.filter(d=>!replannable(d)), drop=all.filter(replannable);
   if(drop.length){
     const {error}=await sb.from('deliverables').delete().in('id',drop.map(d=>d.id));
@@ -2906,7 +2906,7 @@ async function loadLiveAudit(){
     const pkIds=[...new Set([pk.package_id, ...((allPk||[]).map(x=>x.id))])];
     let [tr, drf] = await Promise.all([
       sb.from('content_topics').select('*').in('package_id', pkIds),
-      sb.from('content_drafts').select('id,topic_id,body,revision,approved,image_url,image_alt,generated_body,approval_type').in('package_id', pkIds),
+      sb.from('content_drafts').select('id,topic_id,body,revision,approved,image_url,image_alt,generated_body,approval_type,last_instruction').in('package_id', pkIds),
     ]);
     // content_approval_type.sql / platform_extras.sql not run yet: older shapes
     if(drf.error) drf = await sb.from('content_drafts').select('id,topic_id,body,revision,approved,image_url,image_alt').in('package_id', pkIds);
@@ -2917,7 +2917,7 @@ async function loadLiveAudit(){
       return { _id:t.id, title:t.title, keyword:t.target_keyword||'', kind:t.kind||'blog', model:M2K[t.model]||'sonnet',
         status: d?(t.status==='approved'?'approved':'drafted'):(t.status||'queued'), source:t.source||'', body:d?d.body:'', revision:d?d.revision:1,
         link:t.link_target||'', image:(d&&d.image_url)||'', image_alt:(d&&d.image_alt)||'',
-        generated:(d&&d.generated_body)||null, approval:(d&&d.approval_type)||null, topicOk:t.topic_approved_at||null }; });
+        generated:(d&&d.generated_body)||null, approval:(d&&d.approval_type)||null, topicOk:t.topic_approved_at||null, lastInstr:(d&&d.last_instruction)||'' }; });
   }
 }
 let _topicSeq=0;
@@ -5644,6 +5644,7 @@ function addGap(){
 
 // ── 3 · CONTENT PLAN (editable queue, model per topic) ──
 function renderQueue(){
+  autoFixSoon();   // flagged, unapproved drafts rewrite themselves (debounced, once per draft)
   document.getElementById('model-legend').innerHTML=
     `<span class="ml"><span class="mtag sonnet">${MODELS.sonnet.label}</span> blogs · posts · pages</span>
      <span class="ml"><span class="mtag opus">${MODELS.opus.label}</span> AEO pillars · cornerstone</span>
@@ -5697,8 +5698,8 @@ function renderQueue(){
     rows+
     `<div class="addrow"><input class="dom" id="newtopic" type="text" placeholder="add a custom topic…"><button class="addbtn" onclick="addTopic()">＋ Add topic</button></div>`+
     `<div class="qbar"><span class="qsum">${PK.topics.length} piece${PK.topics.length===1?'':'s'} · ${summary}</span>
-      ${(()=>{const n=PK.topics.filter(t=>t.body&&qaScan(t.body).blocking.length).length;
-        return n?`<button class="qgen" style="background:#C0392B;margin-right:8px" onclick="autoFixFlagged()" title="Rewrite every flagged draft with its violations as explicit removal instructions"><i class="fa-solid fa-triangle-exclamation"></i> Auto-fix ${n} flagged →</button>`:'';})()}
+      ${(()=>{const left=PK.topics.filter(t=>t.body&&qaScan(t.body).blocking.length&&!afEligible(t)&&t.status!=='drafting'), n=left.length;
+        return n?`<button class="qgen" style="background:#C0392B;margin-right:8px" onclick="autoFixFlagged(${esc(JSON.stringify(left.map(t=>t._id)))})" title="${left.some(t=>t.status==='approved')?'Approved drafts are not rewritten on their own: a rewrite needs a fresh approval. ':''}Rewrites each flagged draft with its problems as removal instructions"><i class="fa-solid fa-triangle-exclamation"></i> Rewrite ${n} flagged${left.some(t=>t.status==='approved')?' (needs re-approval)':''} →</button>`:'';})()}
       ${PK.topics.some(t=>t.body)?`<button class="qgen" style="background:var(--s-card);color:var(--ink);border:1px solid var(--line);margin-right:8px" onclick="downloadAllContent()" title="Download every written piece — website content and GBP posts — as separate .txt files (publish date, SEO fields, full text), zipped in one folder per campaign month"><i class="fa-solid fa-file-zipper"></i> All content</button>`:''}
       ${PK.topics.some(t=>t.kind!=='gbp_post'&&t.body)?`<button class="qgen" style="background:var(--s-card);color:var(--ink);border:1px solid var(--line);margin-right:8px" onclick="downloadContentDocx()" title="Each blog, page and pillar as its own Word document"><i class="fa-regular fa-file-word"></i> Blogs &amp; pages (Word)</button>`:''}
       ${PK.topics.some(t=>t.kind==='gbp_post'&&t.body)?`<button class="qgen" style="background:var(--s-card);color:var(--ink);border:1px solid var(--line);margin-right:8px" onclick="downloadGbpDocx()" title="Every Business Profile post in one Word document"><i class="fa-regular fa-file-word"></i> GBP posts (Word)</button>`:''}
@@ -6130,8 +6131,8 @@ async function retireTopic(i){
 // One click clears content-level blocking failures: each flagged draft is
 // rewritten with its exact violations as removal instructions (the provenance
 // wall in generate-content prevents new ones).
-async function autoFixFlagged(){
-  const flagged=PK.topics.map((t,i)=>({t,i,qa:t.body?qaScan(t.body):{blocking:[]}})).filter(x=>x.qa.blocking.length&&x.t._id);
+async function autoFixFlagged(only){
+  const flagged=PK.topics.map((t,i)=>({t,i,qa:t.body?qaScan(t.body):{blocking:[]}})).filter(x=>x.qa.blocking.length&&x.t._id&&(!only||only.includes(x.t._id)));
   if(!flagged.length){ showToast('Nothing flagged',true); return; }
   showToast(`Rewriting ${flagged.length} flagged draft${flagged.length>1?'s':''} to remove violations…`);
   for(const f of flagged){ f.t.status='drafting'; } renderQueue();
@@ -6152,6 +6153,31 @@ async function autoFixFlagged(){
   await reloadDrafts(); renderQueue();
   const still=PK.topics.filter(t=>t.body&&qaScan(t.body).blocking.length).length;
   showToast(still?`Rewrites done — ${still} draft(s) still flagged; open them to review or retire.`:`All flagged drafts rewritten clean ✓`, false, !still);
+}
+// Flagged drafts fix themselves: when the queue shows a draft that fails a
+// compliance gate and isn't approved yet, it goes straight back to the writer
+// with its problems as removal instructions. Once per draft: if the rewrite
+// is still flagged (usually a fact only the client can give), it waits for a
+// person. Approved drafts are left alone (a rewrite clears the approval).
+const _afTried=new Set(); let _afBusy=false, _afT=null;
+function afEligible(t){
+  return !!(t&&t._id&&t.body&&t.status!=='approved'&&t.status!=='drafting'&&!_afTried.has(t._id)
+    &&!/^COMPLIANCE REWRITE/.test(t.lastInstr||''));
+}
+function autoFixSoon(){
+  if(OFFLINE||_afBusy||!activeClient||typeof canEditContent!=='function'||!canEditContent()) return;
+  clearTimeout(_afT);
+  _afT=setTimeout(async()=>{
+    if(_afBusy||!activeClient) return;
+    const cid=activeClient.id;
+    const ids=(PK.topics||[]).filter(t=>afEligible(t)&&qaScan(t.body).blocking.length).map(t=>t._id);
+    if(!ids.length) return;
+    ids.forEach(id=>_afTried.add(id));
+    _afBusy=true;
+    try{ if(activeClient&&activeClient.id===cid) await autoFixFlagged(ids); }
+    catch(e){ console.warn('auto QA fix',e); }
+    finally{ _afBusy=false; }
+  },1500);
 }
 function editTopicTitle(i,v){ PK.topics[i].title=v; /* no re-render: keep focus */ }
 // V5.53.0: a piece placed by hand (every GBP post; website pieces on sites the
@@ -6299,10 +6325,10 @@ function addTopic(){
 }
 async function reloadDrafts(){
   if(OFFLINE || !PK.package_id) return;
-  let { data:drf, error:drfErr } = await sb.from('content_drafts').select('id,topic_id,body,revision,approved,generated_body,approval_type').in('package_id', PK.package_ids||[PK.package_id]);
+  let { data:drf, error:drfErr } = await sb.from('content_drafts').select('id,topic_id,body,revision,approved,generated_body,approval_type,last_instruction').in('package_id', PK.package_ids||[PK.package_id]);
   if(drfErr) ({ data:drf } = await sb.from('content_drafts').select('id,topic_id,body,revision,approved').in('package_id', PK.package_ids||[PK.package_id]));
   const byTopic={}; (drf||[]).forEach(d=>{ const c=byTopic[d.topic_id]; if(!c||(d.revision||1)>(c.revision||1)) byTopic[d.topic_id]=d; });
-  PK.topics.forEach(t=>{ const d=byTopic[t._id]; if(d){ t.body=d.body; t.revision=d.revision;
+  PK.topics.forEach(t=>{ const d=byTopic[t._id]; if(d){ t.body=d.body; t.revision=d.revision; if('last_instruction' in d) t.lastInstr=d.last_instruction||'';
     if('generated_body' in d){ t.generated=d.generated_body||null; t.approval=d.approval_type||null; }
     if(t.status!=='approved') t.status='drafted'; } });
 }
@@ -6351,11 +6377,7 @@ async function liveGenerateDraftsRun(){
   // QA auto-remediation: drafts that failed the compliance gates go straight
   // back to the writer with their violations as removal instructions — no
   // "Auto-fix flagged" click required. The human's job is approving drafts.
-  const flaggedN=PK.topics.filter(t=>t.body&&t._id&&qaScan(t.body).blocking.length).length;
-  if(flaggedN){
-    showToast(`${flaggedN} draft${flaggedN>1?'s':''} flagged by QA — auto-fixing now…`);
-    try{ await autoFixFlagged(); }catch(e){ console.warn('auto QA fix', e); }
-  }
+  autoFixSoon();
 }
 // Auto-write every staged technical fix (Pro behavior). Calls generate-fixes
 // in parallel batches so a typical 15-fix package finishes quickly. Failures
@@ -6693,7 +6715,7 @@ async function generatePackage(){
       const n=data.counts||{content_topics:(PK&&PK.topics?PK.topics.length:0)};
       const fixIds = Array.isArray(data.fix_ids) ? data.fix_ids : [];
       showToast(`Audit complete — ${n.competitors||0} competitors · ${n.opportunities||0} opportunities · ${n.findings||0} findings · ${fixIds.length} fixes · ${n.content_topics||0} content pieces`, false, true);
-      // Fixes are written automatically; content topics wait for approval (V5.94.0). Kick off the fix
+      // Fixes are written automatically; content topics wait for approval (V5.95.0). Kick off the fix
       // artifacts in parallel so the package opens fully drafted. Then build the
       // client progress report. Each step is non-blocking on the others' results.
       // Auto-fill any contracted content slots the audit couldn't fund from
@@ -6701,7 +6723,7 @@ async function generatePackage(){
       const autoAdded = await autoFillTopics();
       if(activeClient!==c) return;
       const tasks = [];
-      // V5.94.0: new topics wait for a person to approve them (Write content →
+      // V5.95.0: new topics wait for a person to approve them (Write content →
       // Topics to approve); nothing is written until then.
       if((n.content_topics||0)+autoAdded > 0) setTimeout(()=>showToast(`${(n.content_topics||0)+autoAdded} new topic${((n.content_topics||0)+autoAdded)===1?' is':'s are'} waiting for approval on Write content`, false, true), 2500);
       // v1.8.1+: run-audit dispatches fix-writing server-side; we just watch
@@ -8513,20 +8535,20 @@ async function init(){
 init();
 
 </script>
-<script src="assets/setup-coach.js?v=5.94.0"></script>
-<script src="assets/setup-flow.js?v=5.94.0"></script>
-<script src="assets/calendar.js?v=5.94.0"></script>
-<script src="assets/client-shell.js?v=5.94.0"></script>
-<script src="assets/content-studio.js?v=5.94.0"></script>
-<script src="assets/publish.js?v=5.94.0"></script>
-<script src="assets/dashboards.js?v=5.94.0"></script>
-<script src="assets/report-renew.js?v=5.94.0"></script>
-<script src="assets/topbar.js?v=5.94.0"></script>
-<script src="assets/shell.js?v=5.94.0"></script>
-<script src="assets/admin-pages.js?v=5.94.0"></script>
-<script src="assets/forms.js?v=5.94.0"></script>
-<script src="assets/links.js?v=5.94.0"></script>
-<script src="assets/coach-pages.js?v=5.94.0"></script>
-<script src="assets/assistant.js?v=5.94.0"></script>
+<script src="assets/setup-coach.js?v=5.95.0"></script>
+<script src="assets/setup-flow.js?v=5.95.0"></script>
+<script src="assets/calendar.js?v=5.95.0"></script>
+<script src="assets/client-shell.js?v=5.95.0"></script>
+<script src="assets/content-studio.js?v=5.95.0"></script>
+<script src="assets/publish.js?v=5.95.0"></script>
+<script src="assets/dashboards.js?v=5.95.0"></script>
+<script src="assets/report-renew.js?v=5.95.0"></script>
+<script src="assets/topbar.js?v=5.95.0"></script>
+<script src="assets/shell.js?v=5.95.0"></script>
+<script src="assets/admin-pages.js?v=5.95.0"></script>
+<script src="assets/forms.js?v=5.95.0"></script>
+<script src="assets/links.js?v=5.95.0"></script>
+<script src="assets/coach-pages.js?v=5.95.0"></script>
+<script src="assets/assistant.js?v=5.95.0"></script>
 </body>
 </html>
