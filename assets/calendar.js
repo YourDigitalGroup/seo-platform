@@ -34,6 +34,15 @@ function calWindow(startIso, m) {
   const at = k => { const last = new Date(Date.UTC(y, mo + k + 1, 0)).getUTCDate(); return Date.UTC(y, mo + k, Math.min(d, last), 15, 0, 0); };
   return { start: at(m - 1), end: at(m) - CAL_DAY };
 }
+// A contract month by its real dates: "December 2026" when the contract
+// starts on the 1st, otherwise its range, e.g. "Nov 18 – Dec 17".
+function calMonthLabel(startIso, m) {
+  if (!startIso) return `Month ${m}`;
+  const w = calWindow(startIso, m), s = new Date(w.start), e = new Date(w.end);
+  if (s.getUTCDate() === 1) return s.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const f = x => x.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  return `${f(s)} – ${f(e)}`;
+}
 function calMonthOf(startIso, ms) {
   for (let m = 1; m <= 120; m++) { const w = calWindow(startIso, m); if (ms < w.start && m === 1) return 1; if (ms <= w.end + CAL_DAY - 1) return m; }
   return 120;
@@ -527,11 +536,14 @@ async function calMoveToMonth(id, m) {
   }
   await calApplyMove(d, { month_offset: m, due_at: due != null ? new Date(due).toISOString() : d.due_at });
 }
+// A new date never moves the piece to another month: it keeps counting in
+// the month it was planned for (drag it onto a month to change that). Only a
+// piece in the tray (no month yet) takes the month its new date falls in.
 async function calMoveToDay(id, dayMs) {
   const d = calFind(id); if (!d) return;
   const due = calKeepTime(d.due_at, dayMs);
   const ci = calClientInfo(d.client_id);
-  const m = ci.start ? calMonthOf(ci.start, due) : (d.month_offset || 1);
+  const m = d.state === 'tray' && ci.start ? calMonthOf(ci.start, due) : (d.month_offset || 1);
   if (d.due_at && Math.abs(Date.parse(d.due_at) - due) < 60000) return;
   await calApplyMove(d, { due_at: new Date(due).toISOString(), month_offset: m });
 }
@@ -601,7 +613,10 @@ async function calApplyMove(d, to, opts) {
     const site = await calSyncSite(d, from);
     if (logId) sb.from('plan_changes').update({ site_result: site.msg }).eq('id', logId).then(() => {});
     const when = patch.due_at ? calFmt(Date.parse(patch.due_at)) : `Month ${patch.month_offset}`;
-    calToast(`${opts.undo ? 'Undone. Back to' : 'Moved to'} ${when}.`, site.msg, site.state === 'failed' || site.state === 'pending' ? 'warn' : '', opts.undo ? null : () => calUndo());
+    const ci2 = calClientInfo(d.client_id), w2 = ci2 && ci2.start && patch.due_at ? calWindow(ci2.start, patch.month_offset) : null;
+    const outside = w2 && (Date.parse(patch.due_at) < w2.start || Date.parse(patch.due_at) > w2.end + CAL_DAY - 1);
+    const keep = outside && !opts.undo ? `Still counts in Month ${patch.month_offset} (${calMonthLabel(ci2.start, patch.month_offset)}). ` : '';
+    calToast(`${opts.undo ? 'Undone. Back to' : 'Moved to'} ${when}.`, keep + (site.msg || ''), site.state === 'failed' || site.state === 'pending' ? 'warn' : '', opts.undo ? null : () => calUndo());
     calRerender();
     if (typeof renderQueue === 'function' && typeof activeClient !== 'undefined' && activeClient && activeClient.id === d.client_id) try { renderQueue(); } catch (_) {}
   } finally { CAL.busy = false; }
@@ -729,7 +744,7 @@ function calPaintClient() {
       return `<span class="${n === e ? 'ok' : n < e ? 'short' : 'over'}">${esc(calKindLabel(k, e))} ${n} of ${e}${n < e ? ` · ${e - n} short` : n > e ? ` · ${n - e} over` : ''}</span>`; }).join('');
     const before = allM.length === 0 && items.some(d => (d.month_offset || 1) === m && d.state === 'skipped');
     cols.push(`<div class="cal-col${nowM === m ? ' now' : nowM && m < nowM ? ' past' : ''}" data-pd-drop="month:${m}" ondragover="calDragOver(event)" ondragleave="calDragLeave(event)" ondrop="calDropMonth(event,${m})">
-      <h4>Month ${m}${nowM === m ? '<span class="now">Now</span>' : ''}</h4><div class="rng">${w ? `${esc(new Date(w.start).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }))} to ${esc(new Date(w.end).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }))}` : ''}${before ? ' · before us, not counted' : ''}</div>
+      <h4>${esc(w ? calMonthLabel(ci.start, m) : `Month ${m}`)}${nowM === m ? '<span class="now">Now</span>' : ''}</h4><div class="rng">${w ? `Month ${m} of the contract` : ''}${before ? ' · before us, not counted' : ''}</div>
       ${meters ? `<div class="cal-meters">${meters}</div>` : ''}
       ${calChips(list).join('') || '<div class="cal-empty">Drop a tactic here</div>'}</div>`);
   }

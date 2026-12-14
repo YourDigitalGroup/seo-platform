@@ -266,7 +266,7 @@ function ctPaint() {
   const nextW = c.engagement_start_date && typeof calWindow === 'function' ? calWindow(c.engagement_start_date, m + 1) : null;
   el.innerHTML = `${paused ? `<div class="ct-banner"><i class="fa-solid fa-circle-pause"></i> This client is ${esc(c.status)}. Nothing goes to the site until they're active again.</div>` : ''}
     <div class="ct-top"><div class="ct-mon"><button onclick="ctShift(-1)" ${m <= 1 ? 'disabled' : ''} aria-label="Previous month"><i class="fa-solid fa-chevron-left"></i></button>
-        <b>Month ${m}${last ? ' of ' + last : ''} <small>${esc(range)}${m === nowM ? ' · now' : ''}</small></b>
+        <b>${esc(w && typeof calMonthLabel === 'function' ? calMonthLabel(c.engagement_start_date, m) : monthName)} <small>Month ${m}${last ? ' of ' + last : ''}${m === nowM ? ' · now' : ''}</small></b>
         <button onclick="ctShift(1)" ${m >= last ? 'disabled' : ''} aria-label="Next month"><i class="fa-solid fa-chevron-right"></i></button></div>
       <div class="ct-sum">${sum || 'Nothing planned this month'}${planned.length ? `<div class="ct-meter"><div><i style="width:${pct}%"></i></div><span>${doneN} of ${planned.length} planned pieces ready</span></div>` : ''}</div>
       <button class="ct-btn ghost sm" onclick="ctSuggest(this)"><i class="fa-regular fa-lightbulb"></i> Suggest topics</button>${primary}</div>
