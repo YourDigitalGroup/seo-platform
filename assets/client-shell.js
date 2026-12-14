@@ -57,7 +57,11 @@ async function csCheckWp(c, force) {
   if (!force && CS.wp[c.id]) return CS.wp[c.id];
   if (CS.wpBusy[c.id]) return null;
   CS.wpBusy[c.id] = true;
-  try { const { data } = await sb.functions.invoke('publish-wp', { body: { client_id: c.id, check: true } }); CS.wp[c.id] = Object.assign(data || { connected: false }, { at: new Date().toISOString() }); }
+  try {
+    const { data } = await sb.functions.invoke('publish-wp', { body: { client_id: c.id, check: true } }); CS.wp[c.id] = Object.assign(data || { connected: false }, { at: new Date().toISOString() });
+    // the check switches example.com <-> www.example.com when the site redirects there; show the corrected URL
+    try { const { data: u } = await sb.from('clients').select('url').eq('id', c.id).maybeSingle(); if (u && u.url && u.url !== c.url) { c.url = u.url; if (typeof activeClient !== 'undefined' && activeClient && activeClient.id === c.id) activeClient.url = u.url; const g = (typeof groupClients !== 'undefined' && groupClients || []).find(x => x.id === c.id); if (g) g.url = u.url; } } catch (_) {}
+  }
   catch (e) { CS.wp[c.id] = { connected: false, reason: String(e.message || e), at: new Date().toISOString() }; }
   finally { CS.wpBusy[c.id] = false; }
   return CS.wp[c.id];
