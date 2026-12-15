@@ -128,6 +128,39 @@ Deno.serve(async (req) => {
       "SLAs or response-time commitments, pricing/contract claims, named tools, or capabilities like '24/7 monitoring'. " +
       "If such a claim would help, write the token [CLIENT TO CONFIRM: <question>] instead. " +
       "Never output bracketed contact placeholders like [phone number] — say 'call us or use our contact form'. ";
+    // House style (the /humanizer skill, short form) for every customer-facing fix.
+    const FIX_STYLE = "\n\nHOUSE WRITING STYLE (never overrides the length or output format above): write like a person who knows this trade, not like AI. " +
+      "Say it plainly with simple verbs (is, has, offers). No staged openers (Discover, Looking for, When it comes to, Here's the thing), no \"not just X but Y\", no closing moral, no forced list of three adjectives. " +
+      "Avoid AI vocabulary and puffery: additionally, crucial, delve, elevate, enhance, ensure, essential, foster, landscape, meticulous, navigate, pivotal, premier, robust, seamless, showcase, tailored, testament, transformative, unlock, vibrant, nestled, boasts, one-stop shop, look no further, top-notch. " +
+      "Use commas and periods instead of dashes. Prefer a concrete detail the customer can use over a general benefit, but never invent a fact.";
+    const t0 = Date.now();
+    // Page copy is long website prose: an editor pass removes AI tells. It
+    // keeps the writer's text if the edit changes headings, CLIENT TO CONFIRM
+    // items or the length too much, and only runs with time to spare.
+    const editPageCopy = async (text: string): Promise<string> => {
+      const left = 140_000 - (Date.now() - t0);
+      if (!AI_KEY || left < 45_000 || !text) return text;
+      try {
+        const wsid = (await platformKey("ANTHROPIC_WORKSPACE_ID")) || "";
+        const r = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          headers: { "x-api-key": AI_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json", ...(wsid ? { "anthropic-workspace-id": wsid } : {}) },
+          body: JSON.stringify({ model: "claude-sonnet-4-6", max_tokens: 2200,
+            system: "You are a careful line editor. Rewrite only the AI-sounding passages in this web page copy so it reads like a person who knows the trade wrote it for a local customer. Fix staged run-ups, \"not just X but Y\" contrasts, closing morals, forced lists of three, repeated sentence openings, dashes as connectors, stacked hedges, AI vocabulary and sales puffery. Keep every heading line exactly, every [CLIENT TO CONFIRM: …] token, every fact, name, place and call to action. Do not add facts. Output only the finished copy.",
+            messages: [{ role: "user", content: text }] }),
+          signal: AbortSignal.timeout(Math.min(left - 5_000, 70_000)),
+        });
+        if (!r.ok) return text;
+        const j = await r.json();
+        if (j.stop_reason === "max_tokens") return text;
+        const out = (j.content ?? []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("").trim();
+        const heads = (t: string) => (t.match(/^#{1,6}\s.*$/gm) || []).map((h) => h.trim()).join("\n");
+        const conf = (t: string) => (t.match(/\[CLIENT TO CONFIRM/gi) || []).length;
+        const ratio = out.length / text.length;
+        if (!out || /^(here is|here's|sure|certainly)\b/i.test(out) || heads(out) !== heads(text) || conf(out) !== conf(text) || ratio < 0.6 || ratio > 1.15) return text;
+        return out;
+      } catch { return text; }
+    };
     // Call the AI writer once; return plain text.
     const writeAI = async (model: string, system: string, user: string, maxTokens = 700): Promise<string> => {
       if (!AI_KEY) throw new Error("AI writer key is not set");
@@ -226,7 +259,8 @@ Deno.serve(async (req) => {
           } else {
             usedModel = model;
             const { system, user, max } = promptFor(kind, { name, city, kw, page, before, instruction });
-            after_text = await writeAI(model, PROVENANCE + system, user, max);
+            after_text = await writeAI(model, PROVENANCE + system + (kind === "llms_txt" ? "" : FIX_STYLE), user, max);
+            if (kind === "page_copy") after_text = await editPageCopy(after_text);
             if (kind === "faq_schema") { schema_jsonld = faqToJsonLd(after_text); fix.context = { ...(fix.context || {}), faq_source: "written" }; }
           }
         }
