@@ -69,6 +69,21 @@ async function gateCaller(req: Request, roles?: string[]): Promise<{ userId: str
   return { userId: data.user.id, role: String(prof.role) };
 }
 
+// House writing style (the /humanizer skill, adapted to SEO copy): sound
+// like a person who knows the trade wrote it for a customer, not like AI.
+const HUMAN_STYLE =
+  `WRITE LIKE A PERSON, NOT LIKE AI (house style):\n` +
+  `- Say the thing plainly. No staged run-ups ("Here's the thing", "Let's dive in", "When it comes to"), no one-line closers that restate the paragraph ("That's the real win", "Ultimately…"), no moral at the end of a section.\n` +
+  `- No "not just X, but Y" or "it's not X, it's Y" constructions unless both halves tell the reader something real. Don't argue with an objection nobody raised.\n` +
+  `- Lists of three only when there are three real, distinct items. Vary how sentences start; don't open consecutive sentences the same way.\n` +
+  `- Use commas, periods and words to join clauses; at most one dash in the whole piece. Hedge once, not twice ("may", not "could potentially").\n` +
+  `- Avoid AI vocabulary: additionally, crucial, delve, elevate, enhance, ensure, essential, foster, landscape, meticulous, navigate, pivotal, realm, robust, seamless, showcase, tailored, testament, transformative, unlock, vibrant, whether you're… Use the plain word.\n` +
+  `- No sales puffery (nestled, boasts, breathtaking, unparalleled, world-class, look no further, your one-stop shop). Replace praise with what the customer will actually get or see.\n` +
+  `- Use simple verbs: "is" and "has", not "serves as", "stands as" or "features". Name who does what instead of hiding it in the passive.\n` +
+  `- Bold only what a reader must not miss; no bold labels on every list item. No emojis. Headings in sentence case.\n` +
+  `- Don't announce the document ("In this article we'll cover…", "the table below shows…"). No chatbot residue (greetings, "I hope this helps").\n` +
+  `- Prefer a concrete detail the reader can use (what happens, what it costs them in time, what to check) over a general benefit, but never invent a fact to do it.\n`;
+
 // Build the writing brief for a given topic kind.
 // v2: HARD RULES from the delivery-QA critique — fact provenance is a legal
 // constraint (FTC fake-review rule), every piece ships publish-complete, and
@@ -109,7 +124,54 @@ function buildPrompt(kind: string, title: string, keyword: string, biz: string, 
     gbp_post:`Write ONE Google Business Profile post about "${title}". STRICT SHAPE: 100–200 words of plain text and NEVER more than 1,400 characters including spaces (Google rejects posts over 1,500), no headings, no lists, no markdown syntax, exactly one call to action. Never produce an article — a GBP post is a short update. Skip the DELIVERABLE HEADER block for this kind.`,
     faq:     `Write an FAQ set of 5–7 question/answer pairs about "${keyword}" for the page "${title}". Each answer: first 40–60 words fully answer the question standalone, then at most 2 more sentences. Format as ## question then the answer.`,
   };
-  return `${base}\n${kindBrief[kind] ?? kindBrief.blog}`;
+  return `${base}\n${HUMAN_STYLE}\n${kindBrief[kind] ?? kindBrief.blog}`;
+}
+
+// Second pass: an editor reads the draft for AI tells and rewrites only the
+// passages that need it. Everything SEO and legal is protected, and if the
+// edit breaks any of it (headings, the deliverable header, [CLIENT TO
+// CONFIRM] items, photos, length) the writer's draft is kept as it was.
+const HUMANIZE_EDITOR =
+  `You are a careful line editor. Rewrite AI-sounding passages in the piece below so it reads like a person who knows this trade wrote it for a local customer. Keep what it says.\n\n` +
+  `Fix these when you find them: staged run-ups and announcements ("Here's the thing", "Let's dive in", "When it comes to"); "not just X, but Y" contrasts against a position nobody took; one-line closers or morals that repeat the paragraph; forced lists of three; consecutive sentences with the same opening; dashes used as the default connector (use commas, periods or words); stacked hedges; AI vocabulary (additionally, crucial, delve, elevate, enhance, ensure, essential, foster, landscape, meticulous, navigate, pivotal, realm, robust, seamless, showcase, tailored, testament, transformative, unlock, vibrant); sales puffery (nestled, boasts, unparalleled, world-class, look no further); "serves as"/"stands as"/"features" where "is"/"has" works; decorative bold; narration about the document itself; chatbot residue. Leave passages that already read well alone.\n\n` +
+  `PROTECT, exactly as written:\n` +
+  `- Every heading line (lines starting with #): same text, same order, same count.\n` +
+  `- The deliverable header lines at the top (SLUG:, TITLE TAG:, META DESCRIPTION:, H1:) if present.\n` +
+  `- Every [CLIENT TO CONFIRM: …] token, every photo line ![alt](url), every link, table and number.\n` +
+  `- Every fact, name, place, claim and call to action. Do not add facts, examples, people, statistics or claims that are not already in the piece.\n` +
+  `- The opening answer of each section stays a direct, self-contained answer of about the same length (search engines quote it).\n` +
+  `- Markdown structure. A plain-text piece stays plain text with no markdown.\n\n` +
+  `Output only the finished piece, with no preamble or notes.`;
+const headerLines = (t: string) => (t.match(/^(SLUG|TITLE TAG|META DESCRIPTION|H1):.*$/gm) || []).join("\n");
+const headingLines = (t: string) => (t.match(/^#{1,6}\s.*$/gm) || []).map((h) => h.trim()).join("\n");
+const confirmCount = (t: string) => (t.match(/\[CLIENT TO CONFIRM/gi) || []).length;
+async function humanize(body: string, kind: string, key: string, ws: string, budgetMs: number): Promise<{ body: string; ok: boolean; why: string; usage?: unknown }> {
+  if (budgetMs < 35_000) return { body, ok: false, why: "skipped: not enough time left" };
+  try {
+    const r = await fetch(ANTHROPIC_URL, {
+      method: "POST",
+      headers: { "x-api-key": key, "anthropic-version": ANTHROPIC_VERSION, "content-type": "application/json", ...(ws ? { "anthropic-workspace-id": ws } : {}) },
+      body: JSON.stringify({ model: "claude-sonnet-4-6", max_tokens: (MAX_TOKENS[kind] ?? 4000) + 500,
+        system: HUMANIZE_EDITOR, messages: [{ role: "user", content: `${kind === "gbp_post" ? "This is a Google Business Profile post: plain text, under 1,400 characters.\n\n" : ""}${body}` }] }),
+      signal: AbortSignal.timeout(Math.min(budgetMs - 5_000, 100_000)),
+    });
+    if (!r.ok) return { body, ok: false, why: `editor HTTP ${r.status}` };
+    const j = await r.json();
+    if (j.stop_reason === "max_tokens") return { body, ok: false, why: "editor ran out of room", usage: j.usage };
+    let out = (j.content ?? []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n")
+      .replace(/^\s*```[a-z]*\s*\n/i, "").replace(/\n```\s*$/i, "").replace(/^\s*```[a-z]*\s*$/gim, "").trim();
+    if (!out) return { body, ok: false, why: "editor returned nothing", usage: j.usage };
+    out = keepPhotos(body, out);
+    const fail = (why: string) => ({ body, ok: false, why, usage: j.usage });
+    if (/^(here is|here's|sure|certainly)\b/i.test(out)) return fail("editor added a preamble");
+    if (headerLines(out) !== headerLines(body)) return fail("editor changed the SEO header lines");
+    if (headingLines(out) !== headingLines(body)) return fail("editor changed the headings");
+    if (confirmCount(out) !== confirmCount(body)) return fail("editor changed the CLIENT TO CONFIRM items");
+    const ratio = out.length / body.length;
+    if (ratio < 0.6 || ratio > 1.15) return fail(`editor changed the length too much (${Math.round(ratio * 100)}%)`);
+    if (kind === "gbp_post" && /^#|\*\*|^\s*[-*]\s/m.test(out) && !/^#|\*\*|^\s*[-*]\s/m.test(body)) return fail("editor added markdown to a GBP post");
+    return { body: out, ok: true, why: "humanized", usage: j.usage };
+  } catch (e) { return { body, ok: false, why: "editor error: " + String((e as Error)?.message || e).slice(0, 120) }; }
 }
 
 // Google Business Profile posts are capped at 1,500 characters.
@@ -205,6 +267,7 @@ Deno.serve(async (req) => {
 
     await supa.from("content_topics").update({ status: "drafting" }).eq("id", topic_id);
     activeTopic = topic_id;
+    const t0 = Date.now();
 
     // 2. Build the prompt (rewrite-aware)
     let prompt = buildPrompt(topic.kind, topic.title, keyword, biz, market, (topic as any).location || null);
@@ -250,6 +313,14 @@ Deno.serve(async (req) => {
     // go back under the heading they sat under (or at the end).
     if (body && instruction && existing?.body && !/\b(remove|delete|drop|take out)\b[^.]*\b(photo|image|picture|pic)s?\b/i.test(String(instruction))) body = keepPhotos(existing.body, body);
     let usage = data.usage ?? null;
+    // house style: an editing pass for AI tells (keeps the draft on any doubt)
+    if (body && data.stop_reason !== "max_tokens") {
+      const ws = await platformKey("ANTHROPIC_WORKSPACE_ID");
+      const h = await humanize(body, topic.kind, ANTHROPIC_KEY, ws, 145_000 - (Date.now() - t0));
+      body = h.body;
+      usage = { ...(usage || {}), humanize: { ok: h.ok, why: h.why, usage: h.usage ?? null } };
+      if (!h.ok) console.warn("humanize kept the draft:", h.why);
+    }
     // GBP posts over Google's 1,500-character limit: one shortening pass,
     // then a sentence-boundary trim if it's still over.
     if (topic.kind === "gbp_post" && body && body.length > GBP_MAX && data.stop_reason !== "max_tokens") {
