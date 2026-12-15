@@ -21,6 +21,11 @@
 // ============================================================================
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+const WP_STYLE = "\n\nHOUSE WRITING STYLE (never overrides the length or output format above): write like a person who knows this trade, not like AI. " +
+  "Say it plainly with simple verbs (is, has, offers). No staged openers (Discover, Looking for, When it comes to, Here's the thing), no \"not just X but Y\", no closing moral, no forced list of three adjectives. " +
+  "Avoid AI vocabulary and puffery: additionally, crucial, delve, elevate, enhance, ensure, essential, foster, landscape, meticulous, navigate, pivotal, premier, robust, seamless, showcase, tailored, testament, transformative, unlock, vibrant, nestled, boasts, one-stop shop, look no further, top-notch. " +
+  "Use commas and periods instead of dashes. Prefer a concrete detail the customer can use over a general benefit, but never invent a fact.";
+
 // ── Platform keys (Team & access → API keys). A key entered in the console is
 // kept in Supabase Vault and wins; otherwise the function secret is used.
 // Cached for a minute so a rotation reaches running workers quickly.
@@ -68,7 +73,10 @@ Deno.serve(async (req) => {
     if (client.status !== "active") return json({ error: "this client's campaign is suspended on the SEO Platform" }, 403);
 
     const body = await req.json().catch(() => ({}));
-    const system = String(body.system || "").slice(0, 6000);
+    // House writing style (the /humanizer skill, short form), added to every
+    // connector request. It never overrides the format the connector asked
+    // for (JSON for titles/metas, numbered lists for alt text).
+    const system = String(body.system || "").slice(0, 6000) + WP_STYLE;
     const user = String(body.user || "");
     if (!user.trim()) return json({ error: "user prompt required" }, 400);
     if (user.length > 30000) return json({ error: "prompt too long" }, 400);
