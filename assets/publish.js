@@ -84,9 +84,12 @@ function pbMode(c) {
 // ── data ───────────────────────────────────────────────────────────────────
 async function pbLoadExtra(c, force) {
   if (!force && PB.extra[c.id]) return PB.extra[c.id];
-  const aud = PK && PK.audit && PK.audit.id;
+  // by the fixes' own ids: the queue can live on another audit run than the
+  // one on screen (a re-run that scored lower keeps it), and without these
+  // times every automatic fix looked "on the site" after any successful send
+  const ids = ((typeof PK !== 'undefined' && PK.fixes) || []).map(f => f.id).filter(Boolean).slice(0, 300);
   const [fx, ps, ev, ch] = await Promise.all([
-    aud ? sb.from('fixes').select('id,updated_at').eq('audit_id', aud) : Promise.resolve({ data: [] }),
+    ids.length ? sb.from('fixes').select('id,updated_at').in('id', ids) : Promise.resolve({ data: [] }),
     sb.from('site_pushes').select('pushed_at,ok,scheduled,published,applied,skipped,error').eq('client_id', c.id).order('pushed_at', { ascending: false }).limit(12),
     sb.from('wp_publish_events').select('topic_id,title,url,published_at,post_type').eq('client_id', c.id).order('published_at', { ascending: false }).limit(40),
     sb.from('plan_changes').select('changed_at,title,from_due,to_due,site_result,undone_at').eq('client_id', c.id).order('changed_at', { ascending: false }).limit(15),
@@ -120,7 +123,7 @@ function pbFixState(f, mode, x) {
   const auto = (mode === 'wp' || mode === 'checking' || mode === 'down') && (PB_ROW.has(f.kind) || PB_PKG.has(f.kind)) && !(PB_ROW.has(f.kind) && PB_ARCHIVE(f.target) && !pbArchiveOk());
   if (auto) {
     const u = x.upd[f.id], ok = x.lastOk;
-    if (ok && (!u || Date.parse(ok.pushed_at) >= Date.parse(u))) return { k: 'applied', label: 'On the site', sub: 'sent ' + pbShort(Date.parse(ok.pushed_at)), cls: 'ok', auto: true };
+    if (ok && u && Date.parse(ok.pushed_at) >= Date.parse(u)) return { k: 'applied', label: 'On the site', sub: 'sent ' + pbShort(Date.parse(ok.pushed_at)), cls: 'ok', auto: true };
     return { k: 'ready', label: 'Ready to apply', cls: 'blue', auto: true };
   }
   return { k: 'handoff', label: mode === 'wp' ? 'Apply by hand' : 'Waiting for hand-off', cls: 'warn' };
