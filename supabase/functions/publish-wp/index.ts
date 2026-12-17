@@ -255,6 +255,7 @@ async function fourgeHandle(body: any, client: any, host: string, supa: any, who
     }
   }
 
+  if (body.review_item) return json({ error: "Preview links work on WordPress sites. For a Fourge site, download the draft as a Word document to share it.", manual: true }, 422);
   if (body.draft_id) return json({ error: "Fourge sites take content through Schedule posts (the whole approved package), not one draft at a time", manual: true }, 422);
   return json({ error: "provide package, fix_id, reschedule or check" }, 400);
 }
@@ -422,6 +423,33 @@ Deno.serve(async (req) => {
     }
 
     // ── Mode 1: push a written content draft (as a DRAFT post/page) ──
+    // ── Client review: one piece as an unpublished WordPress draft, with a
+    // shareable preview link (connector 1.21+). Never publishes, never marks
+    // the deliverable delivered. A page that's already live keeps its live
+    // copy (the connector never swaps live copy for an unapproved draft).
+    if (body.review_item) {
+      const it = body.review_item || {};
+      const topicId = String(it.external_id || "");
+      const { data: tp } = await supa.from("content_topics").select("id, kind, packages(client_id)").eq("id", topicId).maybeSingle();
+      const tOwner: any = tp && (Array.isArray((tp as any).packages) ? (tp as any).packages[0] : (tp as any).packages);
+      if (!tp || tOwner?.client_id !== client_id) return json({ error: "that piece belongs to a different client" }, 403);
+      if ((tp as any).kind === "gbp_post") return json({ error: "Business Profile posts aren't web pages, so there's no preview link", manual: true }, 422);
+      const res = await call("/content", {
+        title: String(it.title || "Untitled"), content: String(it.body_html || ""), status: "draft",
+        post_type: it.post_type === "page" ? "page" : "post", slug: it.slug || "",
+        focus_keyword: it.focus_keyword || "", seo_title: it.seo_title || "", seo_description: it.seo_description || "",
+        image_url: it.image_url || "", image_alt: it.image_alt || "", schema: Array.isArray(it.schema) ? it.schema : [],
+        external_id: topicId,
+      }, 45000);
+      const preview = (res && typeof res.preview_url === "string") ? res.preview_url : null;
+      if (!preview) {
+        const live = res && (res.status === "publish" || res.kept_live_copy);
+        return json({ error: live ? "This page is already live, so it has no preview. Approved changes update the live page." : "The site's connector is older than 1.21 and can't make preview links yet. It updates itself within a day (Fortified 44i), or upload the latest connector.", manual: true }, 422);
+      }
+      await supa.from("content_drafts").update({ preview_url: preview, preview_sent_at: new Date().toISOString() }).eq("topic_id", topicId);
+      return json({ ok: true, preview_url: preview, post_id: res.post_id || null });
+    }
+
     if (body.draft_id) {
       const { data: d, error: dErr } = await supa.from("content_drafts")
         .select("id, title, body, topic_id, packages(client_id), content_topics(target_keyword, kind)").eq("id", body.draft_id).single();

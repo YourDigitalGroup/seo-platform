@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Your Digital Group SEO Connector
  * Description: Securely receives SEO metadata, JSON-LD schema, and content from your agency's SEO platform — one item at a time via REST, or everything at once via a deploy-package file (Settings → SEO Platform → Import package). SEO-focused — it never changes your theme, layout, menus or visual settings; its only visible additions are optional (footer business address, an About box under platform-written posts) and switchable under Settings → SEO Platform. Unapproved content arrives as drafts; approved content publishes on its schedule.
- * Version: 1.20.0
+ * Version: 1.21.0
  * Author: Your Digital Group
  * License: GPL-2.0+
  * Requires at least: 5.0
@@ -38,7 +38,7 @@ if (!defined('WP_HTTP_BLOCK_EXTERNAL')) define('WP_HTTP_BLOCK_EXTERNAL', false);
 
 define('SEOP_NS', 'seo-platform/v1');
 define('SEOP_KEY_OPT', 'seoplatform_api_key');
-define('SEOP_VERSION', '1.20.0');
+define('SEOP_VERSION', '1.21.0');
 // v1.2: built-in AI auto-fix (fills MISSING SEO titles/descriptions and image
 // alts site-wide using the Anthropic API; never overwrites existing values).
 define('SEOP_OPT_AI_KEY',    'seoplatform_anthropic_key');
@@ -279,6 +279,36 @@ add_action('wp_head', function () {
         echo '<meta name="google-site-verification" content="' . esc_attr($t) . '" />' . "\n";
 }, 1);
 
+/* ── v1.21: shareable preview links ──────────────────────────────────────────
+ * A draft or scheduled page the platform sent can be opened by anyone holding
+ * its link (a long random token per post), without a WordPress login, so a
+ * client can review it before it goes live. The page is served noindex and
+ * uncached. Once it's published the normal URL works and the token is moot. */
+function seop_preview_url($id) {
+    $id = (int) $id; if (!$id) return null;
+    $tok = (string) get_post_meta($id, '_seop_preview_token', true);
+    if (!preg_match('/^[a-f0-9]{32}$/', $tok)) { $tok = bin2hex(random_bytes(16)); update_post_meta($id, '_seop_preview_token', $tok); }
+    $q = get_post_type($id) === 'page' ? ['page_id' => $id] : ['p' => $id];
+    return add_query_arg($q + ['seop_preview' => $tok], home_url('/'));
+}
+function seop_preview_requested() { return isset($_GET['seop_preview']) && is_string($_GET['seop_preview']) && preg_match('/^[a-f0-9]{32}$/', $_GET['seop_preview']); }
+add_action('send_headers', function () {
+    if (!seop_preview_requested()) return;
+    nocache_headers();
+    header('X-Robots-Tag: noindex, nofollow', true);
+    if (!defined('DONOTCACHEPAGE')) define('DONOTCACHEPAGE', true);
+});
+add_filter('posts_results', function ($posts, $query) {
+    if (!seop_preview_requested() || !$query->is_main_query() || !is_array($posts) || count($posts) !== 1) return $posts;
+    $p = $posts[0];
+    if (!in_array($p->post_status, ['draft', 'future', 'pending'], true)) return $posts;
+    $tok = (string) get_post_meta($p->ID, '_seop_preview_token', true);
+    if ($tok === '' || !hash_equals($tok, (string) $_GET['seop_preview'])) return $posts;
+    $posts[0]->post_status = 'publish';   // in memory only, for this request
+    add_filter('wp_robots', function ($r) { $r['noindex'] = true; $r['nofollow'] = true; unset($r['index'], $r['follow']); return $r; }, 999);
+    return $posts;
+}, 10, 2);
+
 /* Find a post we previously created for this external id (so re-pushes update, not duplicate). */
 function seop_find_by_external($external_id) {
     if (!$external_id) return 0;
@@ -295,6 +325,14 @@ function seop_resolve_target($target) {
     if (is_string($target) && $target !== '') {
         $id = url_to_postid($target);
         if ($id) return $id;
+        // v1.21: the posts page (Settings > Reading, e.g. /blog/) is a real
+        // page, but url_to_postid() doesn't match it. Its SEO fields live on
+        // that page, which is where Yoast and Rank Math read them from.
+        $pfp = (int) get_option('page_for_posts');
+        if ($pfp) {
+            $strip = function ($u) { return untrailingslashit(strtolower(preg_replace('#^https?://(www\.)?#', '', (string) $u))); };
+            if ($strip($target) === $strip(get_permalink($pfp))) return $pfp;
+        }
         // The homepage often isn't a "page" (latest-posts front) — flag it.
         $norm = untrailingslashit(strtolower(preg_replace('#^https?://(www\.)?#', '', $target)));
         $home = untrailingslashit(strtolower(preg_replace('#^https?://(www\.)?#', '', home_url())));
@@ -591,7 +629,9 @@ function seop_upsert_content($p) {
         update_post_meta($id, '_seoplatform_schema_list', $list);
         update_post_meta($id, '_seoplatform_piece_schema_keys', $keys);
     }
-    return ['ok' => true, 'post_id' => $id, 'status' => $kept_live ? get_post_status($id) : $status,
+    $final = get_post_status($id);
+    return ['ok' => true, 'post_id' => $id, 'status' => $kept_live ? $final : $status,
+        'preview_url' => in_array($final, ['draft', 'future', 'pending'], true) ? seop_preview_url($id) : null,
         'kept_live_copy' => $kept_live, 'was_live' => (bool) $was_live,
         'scheduled_for' => get_post_status($id) === 'future' ? get_post_time('Y-m-d H:i', false, $id) : null,
         'edit_url' => admin_url('post.php?post=' . $id . '&action=edit'),
@@ -1321,6 +1361,9 @@ function seop_apply_package($pkg) {
             'image_url' => $cItem['image_url'] ?? '', 'image_alt' => $cItem['image_alt'] ?? '',
             'schema' => (isset($cItem['schema']) && is_array($cItem['schema'])) ? $cItem['schema'] : [],
         ]);
+        if (!is_wp_error($res) && !empty($res['preview_url'])) {
+            $r['previews'][] = ['external_id' => sanitize_text_field($cItem['external_id'] ?? ''), 'title' => sanitize_text_field($cItem['title'] ?? ''), 'url' => $res['preview_url']];
+        }
         if (is_wp_error($res)) $skip('Content "' . ($cItem['title'] ?? '?') . '"', $res->get_error_message());
         elseif (($res['status'] ?? '') === 'future') { $scheduled++; $ok('Scheduled "' . ($cItem['title'] ?? '?') . '" → publishes ' . ($res['scheduled_for'] ?: 'per campaign')); }
         elseif (($res['status'] ?? '') === 'publish') { $ok('"' . ($cItem['title'] ?? '?') . (empty($res['was_live']) ? '" published — live now' : '" is already live — updated in place')); }

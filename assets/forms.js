@@ -83,6 +83,7 @@ function mfMount() {
   s2.appendChild(cards);
   if (planF) { planF.classList.add('mf-hide'); s2.appendChild(planF); }
   const addon = document.getElementById('m-addon-wrap'); if (addon) { addon.classList.add('mf-check'); s2.appendChild(addon); }
+  const addon2 = document.getElementById('m-addon2-wrap'); if (addon2) { addon2.classList.add('mf-check'); s2.appendChild(addon2); }
   if (tier) tier.addEventListener('change', mfPaint);
   // 3. contract
   const s3 = sec('fa-file-signature', 'Contract', 'Length and where they are in it. The dates follow from these.');
