@@ -43,6 +43,7 @@ function mfStyles() {
   #modal .mf-hide{display:none!important}
   #modal .mf-check{display:flex!important;align-items:center;gap:10px;font-size:14px!important;font-weight:600!important;color:var(--s-ink);cursor:pointer;border:1.5px solid var(--s-border);border-radius:14px;padding:12px 14px;margin:0 0 12px;text-transform:none!important;letter-spacing:0!important}
   #modal .mf-check input{width:18px;height:18px;accent-color:#629AD0}
+  #modal .mf-check[style*="display: none"]{display:none!important}
   #modal .mf-more>summary{cursor:pointer;font-size:13.5px;font-weight:700;color:#629AD0;list-style:none;padding:4px 0 12px} #modal .mf-more>summary::-webkit-details-marker{display:none}
   #modal .mf-more>summary::before{content:"\\f067";font-family:"Font Awesome 6 Free";font-weight:900;font-size:11px;margin-right:8px} #modal .mf-more[open]>summary::before{content:"\\f068"}
   #modal .gen-note{font-size:13px;color:var(--s-mut);background:var(--s-sunk);border-radius:14px;padding:12px 14px;margin:14px 0 0;border:0}
@@ -81,9 +82,11 @@ function mfMount() {
   const cards = document.createElement('div'); cards.className = 'mf-plans'; cards.id = 'mf-plans';
   cards.innerHTML = MF_PLANS.map(p => `<button type="button" class="mf-plan" data-k="${p.k}" onclick="mfPickPlan('${p.k}')"><b>${p.name}</b><div class="p">${p.price}</div><span>${p.line}</span></button>`).join('');
   s2.appendChild(cards);
+  // grab the add-ons before the plan field (their old home) leaves the page, or the id lookups miss them
+  const addon = document.getElementById('m-addon-wrap'), addon2 = document.getElementById('m-addon2-wrap');
   if (planF) { planF.classList.add('mf-hide'); s2.appendChild(planF); }
-  const addon = document.getElementById('m-addon-wrap'); if (addon) { addon.classList.add('mf-check'); s2.appendChild(addon); }
-  const addon2 = document.getElementById('m-addon2-wrap'); if (addon2) { addon2.classList.add('mf-check'); s2.appendChild(addon2); }
+  if (addon) { addon.classList.add('mf-check'); s2.appendChild(addon); }
+  if (addon2) { addon2.classList.add('mf-check'); s2.appendChild(addon2); }
   if (tier) tier.addEventListener('change', mfPaint);
   // 3. contract
   const s3 = sec('fa-file-signature', 'Contract', 'Length and where they are in it. The dates follow from these.');
