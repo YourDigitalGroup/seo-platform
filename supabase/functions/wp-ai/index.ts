@@ -21,7 +21,8 @@
 // ============================================================================
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const WP_STYLE = "\n\nHOUSE WRITING STYLE (never overrides the length or output format above): write like a person who knows this trade, not like AI. " +
+const WP_STYLE = "\n\nFACTS (hard rule): state only what the page content or the request itself says. Never add claims the page doesn't make, such as 24/7, same-day, emergency availability, certified or licensed, years in business, guarantees, pricing, free estimates, financing or \"no hidden fees\". If the page doesn't say it, leave it out." +
+  "\n\nHOUSE WRITING STYLE (never overrides the length or output format above): write like a person who knows this trade, not like AI. " +
   "Say it plainly with simple verbs (is, has, offers). No staged openers (Discover, Looking for, When it comes to, Here's the thing), no \"not just X but Y\", no closing moral, no forced list of three adjectives. " +
   "Avoid AI vocabulary and puffery: additionally, crucial, delve, elevate, enhance, ensure, essential, foster, landscape, meticulous, navigate, pivotal, premier, robust, seamless, showcase, tailored, testament, transformative, unlock, vibrant, nestled, boasts, one-stop shop, look no further, top-notch. " +
   "Use commas and periods instead of dashes. Prefer a concrete detail the customer can use over a general benefit, but never invent a fact.";
