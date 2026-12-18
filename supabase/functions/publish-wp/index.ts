@@ -30,6 +30,8 @@
 //  package import update one post instead of making two.
 // ============================================================================
 import { createClient } from "npm:@supabase/supabase-js@2";
+// @ts-ignore plain JS module, copied from the console (see review.js)
+import { buildReviewItem } from "./review.js";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -293,6 +295,25 @@ Deno.serve(async (req) => {
         host = fixed; (client as any).url = fixed;
         await supa.from("clients").update({ url: fixed }).eq("id", client_id);
       }
+    }
+    // Client preview from the server: builds the same item the console's
+    // Client preview button sends, from the saved draft (the scheduler and
+    // staff tools can refresh a preview without opening the editor).
+    if (body.review_topic && !isFourge) {
+      const tid = String(body.review_topic);
+      const { data: tp } = await supa.from("content_topics")
+        .select("id, title, target_keyword, kind, link_target, location, packages(client_id)").eq("id", tid).maybeSingle();
+      const own: any = tp && (Array.isArray((tp as any).packages) ? (tp as any).packages[0] : (tp as any).packages);
+      if (!tp || own?.client_id !== client_id) return json({ error: "that piece belongs to a different client" }, 403);
+      const { data: dr } = await supa.from("content_drafts").select("body, image_url, image_alt")
+        .eq("topic_id", tid).order("revision", { ascending: false }).limit(1).maybeSingle();
+      if (!dr || !String(dr.body || "").trim()) return json({ error: "this piece isn't written yet" }, 422);
+      const { data: cl } = await supa.from("clients").select("name, url, market, intake").eq("id", client_id).maybeSingle();
+      const t: any = tp;
+      body.review_item = buildReviewItem(
+        { _id: t.id, title: t.title, keyword: t.target_keyword || "", kind: t.kind || "blog", body: dr.body,
+          link: t.link_target || "", town: t.location || "", image: dr.image_url || "", image_alt: dr.image_alt || "" },
+        { url: (cl as any)?.url || client.url, name: (cl as any)?.name || "", market: (cl as any)?.market || "", _intake: (cl as any)?.intake || {} });
     }
     if (isFourge) return await fourgeHandle(body, client, host, supa, who, client_id);
     // Check with no key yet: look at the site and say exactly what's missing.
