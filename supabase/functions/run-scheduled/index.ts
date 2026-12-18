@@ -52,7 +52,7 @@ const json = (b: unknown, s = 200) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 
 const FRESH_HOURS = 20;
-const SCHED_VERSION = "1.8.1";   // echoed in every response so a stale deploy is self-evident
+const SCHED_VERSION = "1.8.2";   // echoed in every response so a stale deploy is self-evident
 const STALE_JOB_MIN = 30;        // a background audit never legitimately runs this long
 const MAX_RATE_RETRIES = 4;
 
@@ -250,11 +250,12 @@ Deno.serve(async (req) => {
         const lIds = (lt || []).map((t: any) => t.id);
         const weak: string[] = [];
         for (let i = 0; i < lIds.length; i += 150) {
-          const { data: dr } = await supa.from("content_drafts").select("topic_id, body, approved, last_instruction").in("topic_id", lIds.slice(i, i + 150));
+          const { data: dr } = await supa.from("content_drafts").select("topic_id, body, approved, last_instruction, template_url").in("topic_id", lIds.slice(i, i + 150));
           const byT = new Map<string, any>(); (dr || []).forEach((d: any) => byT.set(d.topic_id, d));
           lIds.slice(i, i + 150).forEach((id: string) => {
             const d = byT.get(id);
-            if (!d || d.approved || !String(d.body || "").trim()) return;
+            // a page built on the client's own page keeps the template's structure
+            if (!d || d.approved || d.template_url || !String(d.body || "").trim()) return;
             if (String(d.last_instruction || "").startsWith(SECTION_TAG)) return;
             const sec = sectionAnswers(String(d.body));
             if (sec.total && sec.good < Math.ceil(sec.total * 0.8)) weak.push(id);

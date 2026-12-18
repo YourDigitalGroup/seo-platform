@@ -305,14 +305,15 @@ Deno.serve(async (req) => {
         .select("id, title, target_keyword, kind, link_target, location, packages(client_id)").eq("id", tid).maybeSingle();
       const own: any = tp && (Array.isArray((tp as any).packages) ? (tp as any).packages[0] : (tp as any).packages);
       if (!tp || own?.client_id !== client_id) return json({ error: "that piece belongs to a different client" }, 403);
-      const { data: dr } = await supa.from("content_drafts").select("body, image_url, image_alt")
+      const { data: dr } = await supa.from("content_drafts").select("body, image_url, image_alt, template_url")
         .eq("topic_id", tid).order("revision", { ascending: false }).limit(1).maybeSingle();
       if (!dr || !String(dr.body || "").trim()) return json({ error: "this piece isn't written yet" }, 422);
       const { data: cl } = await supa.from("clients").select("name, url, market, intake").eq("id", client_id).maybeSingle();
       const t: any = tp;
       body.review_item = buildReviewItem(
         { _id: t.id, title: t.title, keyword: t.target_keyword || "", kind: t.kind || "blog", body: dr.body,
-          link: t.link_target || "", town: t.location || "", image: dr.image_url || "", image_alt: dr.image_alt || "" },
+          link: t.link_target || "", town: t.location || "", image: dr.image_url || "", image_alt: dr.image_alt || "",
+          template: (dr as any).template_url || "" },
         { url: (cl as any)?.url || client.url, name: (cl as any)?.name || "", market: (cl as any)?.market || "", _intake: (cl as any)?.intake || {} });
     }
     if (isFourge) return await fourgeHandle(body, client, host, supa, who, client_id);
@@ -448,6 +449,13 @@ Deno.serve(async (req) => {
     // shareable preview link (connector 1.21+). Never publishes, never marks
     // the deliverable delivered. A page that's already live keeps its live
     // copy (the connector never swaps live copy for an unapproved draft).
+    // The text pieces of one of the site's pages, for writing a page on its
+    // design (generate-content calls this; connector 1.23+).
+    if (body.template_segments) {
+      const res = await call("/template", { url: String(body.template_segments) }, 30000);
+      if (!res || !Array.isArray(res.segments)) return json({ error: "the site's connector is older than 1.23 and can't read page templates yet", manual: true }, 422);
+      return json({ ok: true, id: res.id, title: res.title, url: res.url, count: res.count, segments: res.segments });
+    }
     if (body.review_item) {
       const it = body.review_item || {};
       const topicId = String(it.external_id || "");
@@ -461,6 +469,7 @@ Deno.serve(async (req) => {
         focus_keyword: it.focus_keyword || "", seo_title: it.seo_title || "", seo_description: it.seo_description || "",
         image_url: it.image_url || "", image_alt: it.image_alt || "", schema: Array.isArray(it.schema) ? it.schema : [],
         external_id: topicId,
+        ...(it.template && it.template.url ? { template: { url: String(it.template.url), segments: Array.isArray(it.template.segments) ? it.template.segments.map(String) : [] } } : {}),
       }, 45000);
       const preview = (res && typeof res.preview_url === "string") ? res.preview_url : null;
       if (!preview) {

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Your Digital Group SEO Connector
  * Description: Securely receives SEO metadata, JSON-LD schema, and content from your agency's SEO platform — one item at a time via REST, or everything at once via a deploy-package file (Settings → SEO Platform → Import package). SEO-focused — it never changes your theme, layout, menus or visual settings; its only visible additions are optional (footer business address, an About box under platform-written posts) and switchable under Settings → SEO Platform. Unapproved content arrives as drafts; approved content publishes on its schedule.
- * Version: 1.22.0
+ * Version: 1.23.0
  * Author: Your Digital Group
  * License: GPL-2.0+
  * Requires at least: 5.0
@@ -38,7 +38,7 @@ if (!defined('WP_HTTP_BLOCK_EXTERNAL')) define('WP_HTTP_BLOCK_EXTERNAL', false);
 
 define('SEOP_NS', 'seo-platform/v1');
 define('SEOP_KEY_OPT', 'seoplatform_api_key');
-define('SEOP_VERSION', '1.22.0');
+define('SEOP_VERSION', '1.23.0');
 // v1.2: built-in AI auto-fix (fills MISSING SEO titles/descriptions and image
 // alts site-wide using the Anthropic API; never overwrites existing values).
 define('SEOP_OPT_AI_KEY',    'seoplatform_anthropic_key');
@@ -139,6 +139,7 @@ add_action('rest_api_init', function () {
     $auth = 'seop_authed';
     register_rest_route(SEOP_NS, '/status',   ['methods' => 'GET',  'permission_callback' => $auth, 'callback' => 'seop_status']);
     register_rest_route(SEOP_NS, '/content',  ['methods' => 'POST', 'permission_callback' => $auth, 'callback' => 'seop_content']);
+    register_rest_route(SEOP_NS, '/template', ['methods' => 'POST', 'permission_callback' => $auth, 'callback' => 'seop_template_rest']);
     register_rest_route(SEOP_NS, '/seo-meta', ['methods' => 'POST', 'permission_callback' => $auth, 'callback' => 'seop_seo_meta']);
     register_rest_route(SEOP_NS, '/schema',   ['methods' => 'POST', 'permission_callback' => $auth, 'callback' => 'seop_schema']);
     // v1.1: the whole deploy package in one call (same JSON as the file upload).
@@ -497,20 +498,34 @@ function seop_schema_real_dates($blob, $pid) {
 /* Create/update a content item. status: draft (default) | publish | future(+date). */
 function seop_upsert_content($p) {
     $title   = isset($p['title']) ? sanitize_text_field($p['title']) : '';
-    $content = isset($p['content']) ? wp_kses_post($p['content']) : '';
-    // The theme renders the post title as the page's H1. An H1 inside the body
-    // makes two, which fails the audit's single-H1 check on every imported
-    // page — demote body H1s to H2 so imports can't regress the on-page score.
-    $content = preg_replace('/<(\/?)h1\b/i', '<$1h2', $content);
+    // v1.23: built on one of the site's own pages. The template's blocks,
+    // photos, buttons and form are copied as they are; only its words are
+    // swapped for the platform's (segments, in page order). The template
+    // carries its own H1 and the theme title stays hidden (its page settings
+    // are copied below), so the H1 rule below doesn't apply.
+    $tpl_id = 0;
+    if (!empty($p['template']) && is_array($p['template'])) {
+        $tpl_id = seop_template_id($p['template']['url'] ?? '');
+        if (!$tpl_id) return new WP_Error('seop_template', 'template page not found on this site: ' . sanitize_text_field((string) ($p['template']['url'] ?? '')), ['status' => 404]);
+        $built = seop_template_fill($tpl_id, (array) ($p['template']['segments'] ?? []));
+        if (is_wp_error($built)) return $built;
+        $content = $built;
+    } else {
+        $content = isset($p['content']) ? wp_kses_post($p['content']) : '';
+        // The theme renders the post title as the page's H1. An H1 inside the body
+        // makes two, which fails the audit's single-H1 check on every imported
+        // page — demote body H1s to H2 so imports can't regress the on-page score.
+        $content = preg_replace('/<(\/?)h1\b/i', '<$1h2', $content);
+    }
     // v1.16: fingerprint of the copy AS SENT (before photos are localized), so
     // a re-import of unchanged copy can leave the post alone.
     $content_hash = md5(wp_json_encode([
-        (string) ($p['title'] ?? ''), (string) ($p['content'] ?? ''), (string) ($p['excerpt'] ?? ''), (string) ($p['slug'] ?? ''),
+        (string) ($p['title'] ?? ''), $tpl_id ? $content : (string) ($p['content'] ?? ''), (string) ($p['excerpt'] ?? ''), (string) ($p['slug'] ?? ''),
     ]));
     // v1.14: photos placed in the platform's editor arrive hosted on the
     // platform — copy them into this site's media library and point the copy
     // at the local files, so live pages never hotlink the platform.
-    $content = seop_localize_images($content, $title);
+    if (!$tpl_id) $content = seop_localize_images($content, $title);
     $excerpt = isset($p['excerpt']) ? sanitize_text_field($p['excerpt']) : '';
     $type    = (isset($p['post_type']) && $p['post_type'] === 'page') ? 'page' : 'post';
     $status  = isset($p['status']) && in_array($p['status'], ['publish', 'draft', 'future'], true) ? $p['status'] : 'draft';
@@ -568,6 +583,7 @@ function seop_upsert_content($p) {
     else           { $id = wp_insert_post(wp_slash($data), true); }
     if (is_wp_error($id)) return $id;
     if ($external) update_post_meta($id, '_seoplatform_external_id', $external);
+    if ($tpl_id && !$kept_live && !$unchanged) seop_template_copy_meta($tpl_id, $id);
     if (!$kept_live) update_post_meta($id, '_seoplatform_content_hash', $content_hash);
     // v1.15.1: a piece published straight from the import (targeted landing
     // pages go live right away) gets the same "went live" ping as a scheduled
@@ -583,7 +599,8 @@ function seop_upsert_content($p) {
     // per image. v1.20: when the platform's image CHANGES, the new one
     // replaces the thumbnail the platform set (a thumbnail someone set by
     // hand in WordPress is never replaced).
-    $img_src = !empty($p['image_url']) ? esc_url_raw($p['image_url']) : '';
+    // a template page keeps the template's own photos and featured image
+    $img_src = (!$tpl_id && !empty($p['image_url'])) ? esc_url_raw($p['image_url']) : '';
     $prev_src = (string) get_post_meta($id, '_seoplatform_image_src', true);
     $swap = $img_src && !$kept_live && has_post_thumbnail($id) && $prev_src !== '' && $prev_src !== $img_src;
     if ($img_src && (!has_post_thumbnail($id) || $swap) && filter_var($p['image_url'], FILTER_VALIDATE_URL)) {
@@ -1369,6 +1386,7 @@ function seop_apply_package($pkg) {
             'seo_title' => $cItem['seo_title'] ?? '', 'seo_description' => $cItem['seo_description'] ?? '',
             'image_url' => $cItem['image_url'] ?? '', 'image_alt' => $cItem['image_alt'] ?? '',
             'schema' => (isset($cItem['schema']) && is_array($cItem['schema'])) ? $cItem['schema'] : [],
+            'template' => (isset($cItem['template']) && is_array($cItem['template'])) ? $cItem['template'] : null,
         ]);
         if (!is_wp_error($res) && !empty($res['preview_url'])) {
             $r['previews'][] = ['external_id' => sanitize_text_field($cItem['external_id'] ?? ''), 'title' => sanitize_text_field($cItem['title'] ?? ''), 'url' => $res['preview_url']];
@@ -2154,7 +2172,8 @@ function seop_update_manifest($fresh = false) {
 }
 add_filter('pre_set_site_transient_update_plugins', function ($t) {
     if (!is_object($t)) return $t;
-    $m = seop_update_manifest(); if (!$m) return $t;
+    // "Check again" under Dashboard > Updates reads the newest release right away
+    $m = seop_update_manifest(!empty($_GET['force-check'])); if (!$m) return $t;
     $file = plugin_basename(__FILE__);
     $row = (object) ['id' => 'seo-platform-connector', 'slug' => 'seo-platform-connector', 'plugin' => $file,
         'new_version' => $m['version'], 'package' => $m['zip'], 'url' => 'https://yourdigitalgroup.com/'];
@@ -2184,3 +2203,120 @@ add_filter('plugins_api', function ($res, $action, $args) {
         'version' => $m ? $m['version'] : SEOP_VERSION, 'author' => 'Your Digital Group', 'download_link' => $m ? $m['zip'] : '',
         'sections' => ['description' => 'Receives SEO metadata, schema and content from the SEO Platform.', 'changelog' => 'Release notes live in the SEO Platform repository.']];
 }, 10, 3);
+
+// ── v1.23: pages built on one of the site's own pages ───────────────────────
+// A page's words are its "segments": every piece of visible text in the
+// block markup, in page order (text between tags, plus image alt text). The
+// platform reads them (/template), writes new ones for the new service and
+// city, and sends them back; the copy keeps every block, photo, button and
+// form of the original and only the words change.
+function seop_template_id($url) {
+    $url = trim((string) $url);
+    if ($url === '') return 0;
+    if ($url[0] === '/') $url = home_url($url);
+    $id = seop_resolve_target($url);
+    if ($id <= 0 || get_post_status($id) !== 'publish') return 0;
+    return in_array(get_post_type($id), ['page', 'post'], true) ? (int) $id : 0;
+}
+// Walks one HTML fragment; $fn($text, $tag, $isAlt) returns the replacement
+// (or null to keep it). Text inside script/style/textarea is never touched.
+function seop_template_walk_html($html, $fn) {
+    $parts = preg_split('/(<[^>]*>)/', (string) $html, -1, PREG_SPLIT_DELIM_CAPTURE);
+    $stack = []; $skip = 0; $out = '';
+    foreach ($parts as $part) {
+        if ($part === '') continue;
+        if ($part[0] === '<') {
+            if (preg_match('#^<\s*(/?)\s*([a-z0-9-]+)#i', $part, $m)) {
+                $tag = strtolower($m[2]); $closing = $m[1] === '/';
+                if (in_array($tag, ['script', 'style', 'textarea'], true)) $skip += $closing ? -1 : 1;
+                $void = in_array($tag, ['img', 'br', 'hr', 'input', 'source', 'meta', 'link'], true) || substr(rtrim($part), -2) === '/>';
+                if ($tag === 'img' && !$closing && !$skip) {
+                    $part = preg_replace_callback('/\balt=("|\')(.*?)\1/is', function ($a) use ($fn) {
+                        $old = html_entity_decode($a[2], ENT_QUOTES, 'UTF-8');
+                        if (!preg_match('/\p{L}/u', $old)) return $a[0];
+                        $new = $fn($old, 'img', true);
+                        return $new === null ? $a[0] : 'alt=' . $a[1] . esc_attr($new) . $a[1];
+                    }, $part);
+                }
+                if (!$void) { if ($closing) array_pop($stack); else $stack[] = $tag; }
+            }
+            $out .= $part; continue;
+        }
+        $txt = html_entity_decode($part, ENT_QUOTES, 'UTF-8');
+        if ($skip || !preg_match('/\p{L}/u', $txt)) { $out .= $part; continue; }
+        $lead = preg_match('/^\s+/u', $txt, $m1) ? $m1[0] : ''; $trail = preg_match('/\s+$/u', $txt, $m2) ? $m2[0] : '';
+        $new = $fn(trim($txt), end($stack) ?: '', false);
+        $out .= $new === null ? $part : $lead . esc_html($new) . $trail;
+    }
+    return $out;
+}
+// Visits every block in page order: its own HTML pieces, then each inner
+// block where it sits. $fn as above, plus the block name.
+function seop_template_walk_blocks(&$blocks, $fn) {
+    foreach ($blocks as &$b) {
+        $name = $b['blockName'] ?: 'html';
+        $map = [];
+        $inner = 0;
+        foreach ($b['innerContent'] as $k => $chunk) {
+            if ($chunk === null) { if (isset($b['innerBlocks'][$inner])) { $one = [$b['innerBlocks'][$inner]]; seop_template_walk_blocks($one, $fn); $b['innerBlocks'][$inner] = $one[0]; } $inner++; continue; }
+            $b['innerContent'][$k] = seop_template_walk_html($chunk, function ($t, $tag, $alt) use ($fn, $name, &$map) {
+                $new = $fn($t, $tag, $alt, $name);
+                if ($new !== null && $new !== $t) $map[$t] = $new;
+                return $new;
+            });
+        }
+        // the same words stored in the block's settings (some blocks keep
+        // their text there too) follow, so the editor doesn't flag the block
+        if ($map && !empty($b['attrs'])) {
+            array_walk_recursive($b['attrs'], function (&$v) use ($map) {
+                if (!is_string($v)) return;
+                $plain = trim(html_entity_decode(wp_strip_all_tags($v), ENT_QUOTES, 'UTF-8'));
+                if ($plain === '' || !isset($map[$plain])) return;
+                if ($plain === trim(html_entity_decode($v, ENT_QUOTES, 'UTF-8'))) { $v = $map[$plain]; return; }
+                // text wrapped in formatting (<strong>…</strong>): swap the words, keep the tags
+                $v = str_replace([esc_html($plain), $plain], [esc_html($map[$plain]), $map[$plain]], $v);
+            });
+        }
+        $b['innerHTML'] = implode('', array_map(function ($c) { return $c === null ? '' : $c; }, $b['innerContent']));
+    }
+}
+function seop_template_segments($tid) {
+    $blocks = parse_blocks((string) get_post_field('post_content', $tid));
+    $segs = [];
+    seop_template_walk_blocks($blocks, function ($t, $tag, $alt, $block = '') use (&$segs) {
+        $segs[] = ['text' => $t, 'tag' => $alt ? 'img-alt' : $tag, 'block' => $block];
+        return null;
+    });
+    return $segs;
+}
+function seop_template_fill($tid, $new) {
+    $new = array_values(array_map(function ($x) { return trim(wp_strip_all_tags((string) $x)); }, $new));
+    $blocks = parse_blocks((string) get_post_field('post_content', $tid));
+    $count = count(seop_template_segments($tid));
+    if ($count !== count($new)) return new WP_Error('seop_template_count', 'the template has ' . $count . ' text pieces but ' . count($new) . ' were sent', ['status' => 409, 'expected' => $count]);
+    $i = 0;
+    seop_template_walk_blocks($blocks, function ($t, $tag, $alt, $block = '') use (&$i, $new) {
+        $v = $new[$i++] ?? null;
+        return ($v === null || $v === '') ? null : $v;
+    });
+    return serialize_blocks($blocks);
+}
+// Page settings follow the template (layout, hidden theme title, block
+// styles), never its SEO fields, ids, locks or history.
+function seop_template_copy_meta($from, $to) {
+    $skip = '/^(_edit_lock|_edit_last|_wp_old_slug|_wp_old_date|_wp_trash_.*|_seoplatform_.*|_thumbnail_id|rank_math_.*|_yoast_wpseo_.*|_aioseo_.*|_genesis_.*title.*|_encloseme|_pingme)$/';
+    foreach ((array) get_post_meta($from) as $k => $vals) {
+        if (preg_match($skip, $k)) continue;
+        delete_post_meta($to, $k);
+        foreach ((array) $vals as $v) add_post_meta($to, $k, maybe_unserialize($v));
+    }
+    $tpl = get_page_template_slug($from);
+    if ($tpl) update_post_meta($to, '_wp_page_template', $tpl);
+}
+function seop_template_rest($request) {
+    $p = $request->get_json_params();
+    $id = seop_template_id($p['url'] ?? '');
+    if (!$id) return new WP_Error('seop_template', 'no published page at that address', ['status' => 404]);
+    $segs = seop_template_segments($id);
+    return ['ok' => true, 'id' => $id, 'title' => get_the_title($id), 'url' => get_permalink($id), 'count' => count($segs), 'segments' => $segs];
+}
