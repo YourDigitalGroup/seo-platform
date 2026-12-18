@@ -52,7 +52,7 @@ const json = (b: unknown, s = 200) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 
 const FRESH_HOURS = 20;
-const SCHED_VERSION = "1.7.1";   // echoed in every response so a stale deploy is self-evident
+const SCHED_VERSION = "1.8.0";   // echoed in every response so a stale deploy is self-evident
 const STALE_JOB_MIN = 30;        // a background audit never legitimately runs this long
 const MAX_RATE_RETRIES = 4;
 
@@ -263,8 +263,35 @@ Deno.serve(async (req) => {
         sectionBacklog = weak.length;
         weak.slice(0, n - batch.length).forEach((id) => batch.push({ id, instruction: SECTION_TAG + " " + SECTION_REWRITE }));
       }
-      const res = { ok: 0, failed: 0 };
+      // Photos: drafts with no image (image_url null, never tried) get a
+      // Pexels photo through generate-content's image_only mode, newest first.
+      // Skips pieces already delivered. 8 a run keeps well under Pexels'
+      // 200 requests an hour alongside new drafts (each picks its own photo).
+      const imgBatch: string[] = [];
+      let imgBacklog = 0;
+      if (pkIds.length) {
+        const { count } = await supa.from("content_drafts").select("id", { count: "exact", head: true }).in("package_id", pkIds).is("image_url", null).neq("body", "");
+        imgBacklog = count || 0;
+        const { data: cand } = await supa.from("content_drafts").select("topic_id").in("package_id", pkIds).is("image_url", null).neq("body", "")
+          .order("created_at", { ascending: false }).limit(60);
+        const cIds = [...new Set((cand || []).map((d: any) => d.topic_id).filter(Boolean))];
+        const done = new Set<string>();
+        if (cIds.length) {
+          const { data: dl } = await supa.from("deliverables").select("topic_id, state, delivered_at").in("topic_id", cIds);
+          (dl || []).forEach((d: any) => { if (d.state === "delivered" || d.delivered_at) done.add(d.topic_id); });
+        }
+        cIds.filter((id: any) => !done.has(id)).slice(0, 8).forEach((id: any) => imgBatch.push(id));
+      }
+      const res = { ok: 0, failed: 0, photos: 0 };
       const work = (async () => {
+        for (const id of imgBatch) {
+          try {
+            const r = await fetch(`${base}/functions/v1/generate-content`, { method: "POST",
+              headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+              body: JSON.stringify({ topic_id: id, image_only: true }), signal: AbortSignal.timeout(60_000) });
+            if (r.ok) res.photos++; else console.error("draft-backlog photo", id, r.status, (await r.text()).slice(0, 200));
+          } catch (e) { console.error("draft-backlog photo", id, String(e).slice(0, 200)); }
+        }
         for (let i = 0; i < batch.length; i += 2) {
           await Promise.allSettled(batch.slice(i, i + 2).map(async (t: any) => {
             try {
@@ -275,11 +302,11 @@ Deno.serve(async (req) => {
             } catch (e) { res.failed++; console.error("draft-backlog", t.id, String(e).slice(0, 200)); }
           }));
         }
-        console.log(`draft-backlog: ${res.ok} drafted, ${res.failed} failed, ${todo.length - batch.length} still waiting`);
+        console.log(`draft-backlog: ${res.ok} drafted, ${res.failed} failed, ${todo.length - batch.length} still waiting, ${res.photos} photos added (${imgBacklog} drafts without one)`);
       })();
       const er0 = (globalThis as any).EdgeRuntime;
       if (er0?.waitUntil) er0.waitUntil(work); else await work;
-      return json({ ok: true, mode, version: SCHED_VERSION, drafting: batch.length, backlog: todo.length, gbp_over_limit: overLimit, sections_to_restructure: sectionBacklog });
+      return json({ ok: true, mode, version: SCHED_VERSION, drafting: batch.length, backlog: todo.length, gbp_over_limit: overLimit, sections_to_restructure: sectionBacklog, photos: imgBatch.length, photo_backlog: imgBacklog });
     }
 
     // Reap audit jobs whose worker was killed mid-run (no finally ever ran).

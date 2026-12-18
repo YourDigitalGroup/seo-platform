@@ -6,7 +6,8 @@
 //  Name the function exactly:  generate-content
 //  Required secret (already set):  ANTHROPIC_API_KEY
 //  Auto-injected by Supabase:      SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
-//  Input:  { "topic_id": "<uuid>", "instruction"?: "<rewrite notes>", "editor_id"?: "<uuid>" }
+//  Input:  { "topic_id": "<uuid>", "instruction"?: "<rewrite notes>", "editor_id"?: "<uuid>", "image_only"?: true }
+//  Optional key: PEXELS_API_KEY (a stock photo is picked for every new draft)
 // ============================================================================
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -41,6 +42,66 @@ const MODEL_API: Record<string, string> = {
 const MAX_TOKENS: Record<string, number> = {
   blog: 4500, pillar: 6500, landing: 3500, service: 3500, gbp_post: 500, faq: 2000,
 };
+
+// ── Automatic photo (Pexels). Every new draft gets a stock photo so nothing
+// ships bare. The search uses the piece's service words without the city
+// ("heat pump repair in Jonesboro, AR" searches "heat pump repair"), and a
+// photo already used anywhere on the same client is skipped so pages don't
+// repeat. A person can still swap it in the draft editor. Best effort: no key,
+// no results or a Pexels error leaves the draft as it was.
+const IMG_STOP = new Set(["in","near","me","the","a","an","and","or","for","of","to","your","you","best","top","how","what","why","when","is","are","do","does","can","should","my","with","on","at","by","from","services","service","company","companies","local"]);
+const STATES = new Set("al ak az ar ca co ct de fl ga hi id il in ia ks ky la me md ma mi mn ms mo mt ne nv nh nj nm ny nc nd oh ok or pa ri sc sd tn tx ut vt va wa wv wi wy".split(" "));
+function imageQuery(text: string, places: string[]): string {
+  const drop = new Set<string>();
+  places.forEach((p) => String(p || "").toLowerCase().split(/[^a-z]+/).forEach((w) => w && drop.add(w)));
+  const words = String(text || "").toLowerCase().replace(/[^a-z0-9\s-]/g, " ").split(/\s+/)
+    .filter((w) => w && !drop.has(w) && !IMG_STOP.has(w) && !STATES.has(w) && !/^\d+$/.test(w));
+  return words.slice(0, 5).join(" ");
+}
+// throws on a Pexels error (rate limit, bad key), so a draft isn't marked tried
+async function pexelsSearch(key: string, q: string, page = 1): Promise<any[]> {
+  if (!q) return [];
+  const r = await fetch(`https://api.pexels.com/v1/search?query=${encodeURIComponent(q)}&per_page=40&page=${page}&orientation=landscape`, { headers: { Authorization: key } });
+  if (!r.ok) throw new Error(`Pexels HTTP ${r.status}: ${(await r.text()).slice(0, 160)}`);
+  const j = await r.json().catch(() => ({}));
+  return Array.isArray(j.photos) ? j.photos : [];
+}
+async function ensureImage(supa: any, draftId: string, topic: any, client: any): Promise<{ image_url: string; image_alt: string } | null> {
+  const { data: d } = await supa.from("content_drafts").select("id, image_url").eq("id", draftId).maybeSingle();
+  if (!d || String(d.image_url || "").trim()) return null;
+  const key = await platformKey("PEXELS_API_KEY");
+  if (!key) return null;
+  const clientId = topic.packages?.client_id;
+  const used = new Set<string>();
+  if (clientId) {
+    const { data: pks } = await supa.from("packages").select("id").eq("client_id", clientId);
+    const ids = (pks || []).map((p: any) => p.id);
+    if (ids.length) {
+      const { data: imgs } = await supa.from("content_drafts").select("image_url").in("package_id", ids).not("image_url", "is", null).limit(5000);
+      (imgs || []).forEach((x: any) => x.image_url && used.add(String(x.image_url).split("?")[0]));
+    }
+  }
+  const places = [topic.location || "", client.market || ""];
+  const q1 = imageQuery(topic.target_keyword || topic.title, places);
+  const q2 = imageQuery(topic.title, places);
+  const tries = [q1, q2, q1.split(" ").slice(0, 2).join(" ")].filter((q, i, a) => q && a.indexOf(q) === i);
+  for (const q of tries) {
+    for (const page of [1, 2]) {
+      const photos = await pexelsSearch(key, q, page);
+      const pick = photos.find((p: any) => { const u = p?.src?.large2x || p?.src?.large; return u && !used.has(String(u).split("?")[0]); });
+      if (pick) {
+        const url = pick.src.large2x || pick.src.large;
+        const alt = String(pick.alt || "").trim() || q;
+        await supa.from("content_drafts").update({ image_url: url, image_alt: alt.slice(0, 200) }).eq("id", draftId);
+        return { image_url: url, image_alt: alt };
+      }
+      if (photos.length < 40) break;
+    }
+  }
+  // nothing usable: mark it tried ("" not null) so the backfill moves on
+  await supa.from("content_drafts").update({ image_url: "" }).eq("id", draftId).is("image_url", null);
+  return null;
+}
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -236,13 +297,13 @@ Deno.serve(async (req) => {
 
   let activeTopic: string | null = null;   // for the catch: never leave a topic stuck in 'drafting'
   try {
-    const { topic_id, instruction, editor_id: bodyEditor } = await req.json().catch(() => ({}));
+    const { topic_id, instruction, editor_id: bodyEditor, image_only } = await req.json().catch(() => ({}));
     // the audit trail records the real caller; only the service role may name one
     const editor_id = who.userId ?? bodyEditor ?? null;
     if (!topic_id) return json({ error: "topic_id is required" }, 400);
 
     const ANTHROPIC_KEY = (await platformKey("ANTHROPIC_API_KEY"));
-    if (!ANTHROPIC_KEY) return json({ error: "ANTHROPIC_API_KEY is not set" }, 500);
+    if (!ANTHROPIC_KEY && !image_only) return json({ error: "ANTHROPIC_API_KEY is not set" }, 500);
 
     const supa = createClient(
       Deno.env.get("SUPABASE_URL")!,
@@ -258,6 +319,13 @@ Deno.serve(async (req) => {
     if (tErr || !topic) return json({ error: "topic not found", detail: tErr?.message }, 404);
 
     const client = (topic as any).packages?.clients ?? {};
+    // Photo only (scheduler backfill): give an existing draft a photo, no rewrite.
+    if (image_only) {
+      const { data: dr } = await supa.from("content_drafts").select("id").eq("topic_id", topic_id).order("revision", { ascending: false }).limit(1).maybeSingle();
+      if (!dr) return json({ error: "no draft for this topic" }, 404);
+      const img = await ensureImage(supa, dr.id, topic, client);
+      return json({ ok: true, draft_id: dr.id, image: img });
+    }
     const biz = client.name || client.url || "the business";
     const market = client.market || "";
     const keyword = topic.target_keyword || topic.title;
@@ -383,7 +451,11 @@ Deno.serve(async (req) => {
     });
     await supa.from("content_topics").update({ status: "drafted" }).eq("id", topic_id);
 
-    return json({ ok: true, draft_id, revision: newRev, model: apiModel, kind: topic.kind, chars: body.length, usage });
+    // 6. A photo for a draft that has none (a rewrite keeps the one it has)
+    let image: any = null;
+    try { if (draft_id) image = await ensureImage(supa, draft_id, topic, client); } catch (e) { console.error("auto image", String(e).slice(0, 200)); }
+
+    return json({ ok: true, draft_id, revision: newRev, model: apiModel, kind: topic.kind, chars: body.length, usage, image });
   } catch (e) {
     console.error("generate-content fatal", e);
     // don't leave the topic stuck in 'drafting' (the console would re-send it)
