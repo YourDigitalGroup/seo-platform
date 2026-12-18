@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Your Digital Group SEO Connector
  * Description: Securely receives SEO metadata, JSON-LD schema, and content from your agency's SEO platform — one item at a time via REST, or everything at once via a deploy-package file (Settings → SEO Platform → Import package). SEO-focused — it never changes your theme, layout, menus or visual settings; its only visible additions are optional (footer business address, an About box under platform-written posts) and switchable under Settings → SEO Platform. Unapproved content arrives as drafts; approved content publishes on its schedule.
- * Version: 1.23.0
+ * Version: 1.23.1
  * Author: Your Digital Group
  * License: GPL-2.0+
  * Requires at least: 5.0
@@ -38,7 +38,7 @@ if (!defined('WP_HTTP_BLOCK_EXTERNAL')) define('WP_HTTP_BLOCK_EXTERNAL', false);
 
 define('SEOP_NS', 'seo-platform/v1');
 define('SEOP_KEY_OPT', 'seoplatform_api_key');
-define('SEOP_VERSION', '1.23.0');
+define('SEOP_VERSION', '1.23.1');
 // v1.2: built-in AI auto-fix (fills MISSING SEO titles/descriptions and image
 // alts site-wide using the Anthropic API; never overwrites existing values).
 define('SEOP_OPT_AI_KEY',    'seoplatform_anthropic_key');
@@ -544,6 +544,12 @@ function seop_upsert_content($p) {
         $data['post_date_gmt'] = gmdate('Y-m-d H:i:s', $gmt);
         $data['post_date']     = get_date_from_gmt($data['post_date_gmt']);
     }
+    // v1.23.1: a template page is the site's own markup (embedded icons, block
+    // settings). WordPress's content filter, which runs for API callers that
+    // can't post raw HTML, would strip parts of it (data: icons), so it saves
+    // unfiltered. Only the words were changed, and those are escaped above.
+    $kses_off = false;
+    if ($tpl_id && has_filter('content_save_pre', 'wp_filter_post_kses')) { kses_remove_filters(); $kses_off = true; }
     $existing = seop_find_by_external($external);
     $kept_live = false; $unchanged = false;
     $was_live = $existing && get_post_status($existing) === 'publish';
@@ -581,9 +587,10 @@ function seop_upsert_content($p) {
         }
     }
     else           { $id = wp_insert_post(wp_slash($data), true); }
+    if ($kses_off) kses_init_filters();
     if (is_wp_error($id)) return $id;
     if ($external) update_post_meta($id, '_seoplatform_external_id', $external);
-    if ($tpl_id && !$kept_live && !$unchanged) seop_template_copy_meta($tpl_id, $id);
+    if ($tpl_id && !$kept_live && !$unchanged) { seop_template_copy_meta($tpl_id, $id); update_post_meta($id, '_seoplatform_template_id', $tpl_id); }
     if (!$kept_live) update_post_meta($id, '_seoplatform_content_hash', $content_hash);
     // v1.15.1: a piece published straight from the import (targeted landing
     // pages go live right away) gets the same "went live" ping as a scheduled
@@ -2308,11 +2315,34 @@ function seop_template_copy_meta($from, $to) {
     foreach ((array) get_post_meta($from) as $k => $vals) {
         if (preg_match($skip, $k)) continue;
         delete_post_meta($to, $k);
-        foreach ((array) $vals as $v) add_post_meta($to, $k, maybe_unserialize($v));
+        foreach ((array) $vals as $v) add_post_meta($to, $k, wp_slash(maybe_unserialize($v)));   // stored exactly as the template has it
     }
     $tpl = get_page_template_slug($from);
     if ($tpl) update_post_meta($to, '_wp_page_template', $tpl);
 }
+// v1.23.1: the block styles of the template (layout, spacing, background
+// photos). The block plugin prints them only for the page it saved them for,
+// so a page built on the template prints the template's current styles.
+add_action('wp_footer', function () {
+    if (!is_singular()) return;
+    $pid = (int) get_queried_object_id();
+    $tid = (int) get_post_meta($pid, '_seoplatform_template_id', true);
+    if (!$tid) return;
+    $css = '';
+    // Otter (the block plugin these templates use) can build a page's block
+    // styles from the page's own blocks; the template's saved styles are the
+    // fallback (same blocks, same ids, so the same rules apply).
+    try {
+        $cls = '\\ThemeIsle\\GutenbergBlocks\\CSS\\Block_Frontend';
+        if (class_exists($cls) && method_exists($cls, 'instance')) {
+            $bf = $cls::instance();
+            if (method_exists($bf, 'get_page_css_inline')) $css = (string) $bf->get_page_css_inline($pid);
+        }
+    } catch (\Throwable $e) { $css = ''; }
+    if (trim($css) === '') $css = (string) get_post_meta($tid, '_themeisle_gutenberg_block_styles', true);
+    if (trim($css) === '') return;
+    echo "\n<style id=\"seop-template-css\" media=\"all\">" . str_ireplace('</style', '', $css) . "</style>\n";
+}, 5);
 function seop_template_rest($request) {
     $p = $request->get_json_params();
     $id = seop_template_id($p['url'] ?? '');
