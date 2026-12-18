@@ -153,6 +153,15 @@ see `docs/FOURGE_IMPORTER_PROMPT.md` for the spec.
 - Use HTTPS so the key isn't exposed in transit.
 - Regenerate the key anytime from the settings screen.
 
+## v1.23.1 — template pages fixes
+
+- Template pages save unfiltered (the site's own markup), so embedded `data:`
+  icons in forms survive; the new words are escaped.
+- The block plugin prints its styles only for the page it saved them for: a
+  page built on a template now prints the template's current block styles
+  (layout, spacing, background photos) in the footer.
+- Copied page settings are stored exactly as the template has them.
+
 ## v1.23 — pages built on the client's own pages
 
 - **Template pages.** `/template` (POST `{url}`) lists a published page's
