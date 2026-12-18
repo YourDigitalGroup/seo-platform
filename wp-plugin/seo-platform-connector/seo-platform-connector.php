@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Your Digital Group SEO Connector
  * Description: Securely receives SEO metadata, JSON-LD schema, and content from your agency's SEO platform — one item at a time via REST, or everything at once via a deploy-package file (Settings → SEO Platform → Import package). SEO-focused — it never changes your theme, layout, menus or visual settings; its only visible additions are optional (footer business address, an About box under platform-written posts) and switchable under Settings → SEO Platform. Unapproved content arrives as drafts; approved content publishes on its schedule.
- * Version: 1.21.0
+ * Version: 1.22.0
  * Author: Your Digital Group
  * License: GPL-2.0+
  * Requires at least: 5.0
@@ -38,7 +38,7 @@ if (!defined('WP_HTTP_BLOCK_EXTERNAL')) define('WP_HTTP_BLOCK_EXTERNAL', false);
 
 define('SEOP_NS', 'seo-platform/v1');
 define('SEOP_KEY_OPT', 'seoplatform_api_key');
-define('SEOP_VERSION', '1.21.0');
+define('SEOP_VERSION', '1.22.0');
 // v1.2: built-in AI auto-fix (fills MISSING SEO titles/descriptions and image
 // alts site-wide using the Anthropic API; never overwrites existing values).
 define('SEOP_OPT_AI_KEY',    'seoplatform_anthropic_key');
@@ -599,6 +599,15 @@ function seop_upsert_content($p) {
     } elseif ($img_src && has_post_thumbnail($id) && $prev_src === '') {
         // adopt: remember which platform image this thumbnail came from
         update_post_meta($id, '_seoplatform_image_src', $img_src);
+    }
+    // v1.22: pages show the photo in the page itself. Most themes never print
+    // a page's featured image, so on a page it was invisible. The platform's
+    // photo goes in after the first paragraph, served from the site's own
+    // media library. Skipped when the copy already has an image or the live
+    // copy was kept. Filter 'seop_page_lead_image' (return false) turns it off.
+    if ($img_src && !$kept_live && get_post_type($id) === 'page' && has_post_thumbnail($id)
+        && apply_filters('seop_page_lead_image', true, $id)) {
+        seop_page_lead_image($id, (int) get_post_thumbnail_id($id), (string) ($p['image_alt'] ?? $title));
     }
     if (!empty($p['seo_title']) || !empty($p['seo_description'])) {
         seop_write_meta($id, $p['seo_title'] ?? null, $p['seo_description'] ?? null, null);
@@ -2103,3 +2112,75 @@ function seop_settings_page() {
     echo '<p><button class="button" name="seop_regen" value="1">Regenerate API key</button></p></form>';
     echo '</div>';
 }
+
+// ── v1.22: photo inside a page's copy ───────────────────────────────────────
+function seop_page_lead_image($id, $att, $alt) {
+    global $wpdb;
+    if (!$att) return;
+    $post = get_post($id); if (!$post) return;
+    $html = (string) $post->post_content;
+    if (stripos($html, '<img') !== false) return;   // the copy has its own image
+    $img = wp_get_attachment_image($att, 'large', false, ['class' => 'wp-image-' . $att, 'alt' => sanitize_text_field($alt), 'loading' => 'eager']);
+    if (!$img) return;
+    $fig = '<figure class="wp-block-image size-large seop-lead-image">' . $img . '</figure>';
+    $pos = stripos($html, '</p>');
+    $html = $pos === false ? $fig . "\n" . $html : substr($html, 0, $pos + 4) . "\n" . $fig . "\n" . substr($html, $pos + 4);
+    // a direct write: no revision, and none of the save hooks fire again
+    $wpdb->update($wpdb->posts, ['post_content' => $html], ['ID' => $id]);
+    clean_post_cache($id);
+}
+
+// ── v1.22: keeps itself current through WordPress's own plugin updates ──────
+// Reads the same manifest Fortified 44i uses (version, zip URL, SHA-256), so
+// sites without Fortified update too: the connector appears under Dashboard →
+// Updates, and automatic updates are switched on for it. The zip's SHA-256 is
+// checked before WordPress installs it. Respects DISALLOW_FILE_MODS (WordPress
+// won't install anything) and the 'seop_self_update' filter (return false).
+if (!defined('SEOP_UPDATE_MANIFEST')) {
+    define('SEOP_UPDATE_MANIFEST', 'https://raw.githubusercontent.com/YourDigitalGroup/seo-platform/main/wp-plugin/connector-latest.json');
+}
+function seop_update_manifest($fresh = false) {
+    if (!apply_filters('seop_self_update', true)) return null;
+    $m = $fresh ? false : get_site_transient('seop_update_manifest');
+    if (!is_array($m)) {
+        $r = wp_remote_get(SEOP_UPDATE_MANIFEST, ['timeout' => 10]);
+        $m = (!is_wp_error($r) && wp_remote_retrieve_response_code($r) === 200) ? json_decode(wp_remote_retrieve_body($r), true) : null;
+        $ok = is_array($m) && !empty($m['version']) && !empty($m['zip']) && preg_match('/^[0-9.]+$/', (string) $m['version'])
+            && strpos((string) $m['zip'], 'https://raw.githubusercontent.com/YourDigitalGroup/seo-platform/') === 0;
+        $m = $ok ? ['version' => (string) $m['version'], 'zip' => (string) $m['zip'], 'sha256' => strtolower((string) ($m['sha256'] ?? ''))] : ['version' => '', 'zip' => '', 'sha256' => ''];
+        set_site_transient('seop_update_manifest', $m, $ok ? 6 * HOUR_IN_SECONDS : HOUR_IN_SECONDS);
+    }
+    return !empty($m['version']) ? $m : null;
+}
+add_filter('pre_set_site_transient_update_plugins', function ($t) {
+    if (!is_object($t)) return $t;
+    $m = seop_update_manifest(); if (!$m) return $t;
+    $file = plugin_basename(__FILE__);
+    $row = (object) ['id' => 'seo-platform-connector', 'slug' => 'seo-platform-connector', 'plugin' => $file,
+        'new_version' => $m['version'], 'package' => $m['zip'], 'url' => 'https://yourdigitalgroup.com/'];
+    if (!isset($t->response) || !is_array($t->response)) $t->response = [];
+    if (!isset($t->no_update) || !is_array($t->no_update)) $t->no_update = [];
+    if (version_compare($m['version'], SEOP_VERSION, '>')) { $t->response[$file] = $row; unset($t->no_update[$file]); }
+    else { $row->new_version = SEOP_VERSION; $t->no_update[$file] = $row; unset($t->response[$file]); }
+    return $t;
+});
+add_filter('auto_update_plugin', function ($update, $item) {
+    return (is_object($item) && isset($item->plugin) && $item->plugin === plugin_basename(__FILE__) && apply_filters('seop_self_update', true)) ? true : $update;
+}, 10, 2);
+add_filter('upgrader_pre_download', function ($reply, $package) {
+    $m = seop_update_manifest();
+    if (!$m || $package !== $m['zip']) return $reply;
+    if (empty($m['sha256'])) return new WP_Error('seop_sha', 'SEO Connector update skipped: the release has no checksum.');
+    require_once ABSPATH . 'wp-admin/includes/file.php';
+    $tmp = download_url($package, 300);
+    if (is_wp_error($tmp)) return $tmp;
+    if (!hash_equals($m['sha256'], (string) hash_file('sha256', $tmp))) { @unlink($tmp); return new WP_Error('seop_sha', 'SEO Connector update failed its checksum and was not installed.'); }
+    return $tmp;
+}, 10, 2);
+add_filter('plugins_api', function ($res, $action, $args) {
+    if ($action !== 'plugin_information' || !is_object($args) || ($args->slug ?? '') !== 'seo-platform-connector') return $res;
+    $m = seop_update_manifest();
+    return (object) ['name' => 'Your Digital Group SEO Connector', 'slug' => 'seo-platform-connector',
+        'version' => $m ? $m['version'] : SEOP_VERSION, 'author' => 'Your Digital Group', 'download_link' => $m ? $m['zip'] : '',
+        'sections' => ['description' => 'Receives SEO metadata, schema and content from the SEO Platform.', 'changelog' => 'Release notes live in the SEO Platform repository.']];
+}, 10, 3);

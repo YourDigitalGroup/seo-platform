@@ -224,7 +224,11 @@ function ctPaint() {
   const whenOf = t => { const d = dueAtOf(t); if (d) return Date.parse(d); const k = t._id || t.title; if (t.kind === 'gbp_post') return gSched[k] ? gSched[k].when.getTime() : null; return sched[k] ? Date.parse(sched[k]) : null; };
   // this month's pieces (website content; GBP posts get their own calendar)
   const all = (PK.topics || []).map((t, i) => ({ t, i, m: ctMonthOf(t), st: ctState(t, c, x) })).filter(o => !ctInTray(o.t));
-  const inMonth = all.filter(o => o.t.kind !== 'gbp_post' && (o.m === m || (!o.m && m === nowM)));
+  // Pieces from later months that are already written (or being written) show
+  // in the current month too, tagged with the month they count toward: work
+  // made early for review (a new template's first city) shouldn't hide.
+  const early = o => m === nowM && o.m > nowM && ['writing', 'review', 'approved'].includes(o.st.col);
+  const inMonth = all.filter(o => o.t.kind !== 'gbp_post' && (o.m === m || (!o.m && m === nowM) || early(o)));
   const topics = all.filter(o => o.st.col === 'topic' && (o.m === m || (!o.m && m === nowM)));   // website pieces and Business Profile posts
   const cols = { writing: [], review: [], approved: [], live: [] };
   inMonth.forEach(o => { if (cols[o.st.col]) cols[o.st.col].push(o); });
@@ -252,7 +256,7 @@ function ctPaint() {
     const status = o.st.col === 'live' ? (o.st.live ? `<span class="ct-chip ok"><i class="fa-regular fa-circle-check"></i> Live</span>${o.st.url ? ` <a href="${esc(o.st.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">View</a>` : ''}` : `<span class="ct-chip blue"><i class="fa-regular fa-clock"></i> Scheduled on site</span>`) : o.st.col === 'writing' ? (o.st.inLine ? `<span class="ct-chip">In line to write</span><button class="ct-btn ghost sm" onclick="event.stopPropagation();ctWriteTopic(${o.i})">Write now</button>` : '<span class="ct-chip"><i class="fa-solid fa-circle-notch fa-spin"></i> Writing</span>') : '';
     return `<div class="ct-item${age.includes('red') ? ' old' : ''}" ${o.st.col === 'writing' ? 'style="cursor:default"' : `onclick="ctOpen(${o.i})" title="Open the editor"`}>
       <div class="ty" style="color:${ty[2]}"><i class="fa-solid ${ty[1]}"></i> ${esc(ty[0])}</div><b>${esc(t.title)}</b>
-      <div class="mt">${when ? `<span><i class="fa-regular fa-calendar"></i> ${esc(ctDay(when))}</span>` : ''}${age}${score}${flagged ? '<span class="ct-chip red">Needs a fix</span>' : ''}${status}</div></div>`;
+      <div class="mt">${when ? `<span><i class="fa-regular fa-calendar"></i> ${esc(ctDay(when))}</span>` : ''}${o.m && o.m !== m ? `<span class="ct-chip" title="Made early. It still counts toward Month ${o.m}.">Month ${o.m}</span>` : ''}${age}${score}${flagged ? '<span class="ct-chip red">Needs a fix</span>' : ''}${status}</div></div>`;
   };
   const col = k => { const d = CT_COLS.find(z => z.k === k), list = cols[k];
     return `<div class="ct-col ${k}"><h4><i class="fa-solid ${d.icon}"></i> ${d.label}<span>${list.length}</span></h4>${list.length ? list.sort((a, b) => (whenOf(a.t) || 9e15) - (whenOf(b.t) || 9e15)).map(card).join('') : `<div class="ct-empty">${k === 'review' ? 'Nothing waiting on you' : 'None'}</div>`}</div>`; };

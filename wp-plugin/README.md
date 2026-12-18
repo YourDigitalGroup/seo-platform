@@ -153,6 +153,22 @@ see `docs/FOURGE_IMPORTER_PROMPT.md` for the spec.
 - Use HTTPS so the key isn't exposed in transit.
 - Regenerate the key anytime from the settings screen.
 
+## v1.22 — photos on pages, and the connector updates itself
+
+- **Pages show their photo.** Most themes never print a page's featured
+  image, so the photo the platform picked was invisible on landing and
+  service pages. The connector now also places it in the page copy after the
+  first paragraph, served from the site's own media library. It's skipped when
+  the copy already has an image or the live copy was kept. Filter
+  `seop_page_lead_image` (return false) turns it off.
+- **Updates itself, with or without Fortified 44i.** The connector reads
+  `connector-latest.json` through WordPress's own plugin updates: it shows
+  under Dashboard → Updates, automatic updates are on for it, and the zip's
+  SHA-256 is checked before WordPress installs it. Respects
+  DISALLOW_FILE_MODS. Filter `seop_self_update` (return false) turns it off.
+  Sites we don't host only need one manual upload of 1.22.0; after that they
+  stay current.
+
 ## v1.19 — reschedule from the campaign calendar
 
 New authenticated route `POST /wp-json/seo-platform/v1/reschedule` with
