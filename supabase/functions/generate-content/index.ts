@@ -84,19 +84,30 @@ async function ensureImage(supa: any, draftId: string, topic: any, client: any):
   const places = [topic.location || "", client.market || ""];
   const q1 = imageQuery(topic.target_keyword || topic.title, places);
   const q2 = imageQuery(topic.title, places);
-  const tries = [q1, q2, q1.split(" ").slice(0, 2).join(" ")].filter((q, i, a) => q && a.indexOf(q) === i);
+  // Score each result by how much of the search its own description covers
+  // ("heat pump repair" prefers a photo described as a heat pump over a
+  // boiler), so the best match wins, not just Pexels' first hit.
+  const score = (p: any, q: string) => {
+    const alt = String(p?.alt || "").toLowerCase(), ws = q.split(" ").filter(Boolean);
+    let n = ws.filter((w) => alt.includes(w.replace(/s$/, ""))).length;
+    if (q && alt.includes(q)) n += 2;
+    return n;
+  };
+  const free = (p: any) => { const u = p?.src?.large2x || p?.src?.large; return u && !used.has(String(u).split("?")[0]); };
+  let best: any = null, bestN = -1;
+  const tries = [q1, q1 && q1 + " technician", q2, q1.split(" ").slice(0, 2).join(" ")].filter((q, i, a) => q && a.indexOf(q) === i);
   for (const q of tries) {
-    for (const page of [1, 2]) {
-      const photos = await pexelsSearch(key, q, page);
-      const pick = photos.find((p: any) => { const u = p?.src?.large2x || p?.src?.large; return u && !used.has(String(u).split("?")[0]); });
-      if (pick) {
-        const url = pick.src.large2x || pick.src.large;
-        const alt = String(pick.alt || "").trim() || q;
-        await supa.from("content_drafts").update({ image_url: url, image_alt: alt.slice(0, 200) }).eq("id", draftId);
-        return { image_url: url, image_alt: alt };
-      }
-      if (photos.length < 40) break;
-    }
+    const photos = (await pexelsSearch(key, q)).filter(free);
+    photos.forEach((p: any, i: number) => { const n = score(p, q1 || q) - i * 0.01; if (n > bestN) { bestN = n; best = p; } });
+    if (best && bestN >= (q1 || q).split(" ").length) break;   // every service word is in the photo's description
+  }
+  if (best) {
+    const url = best.src.large2x || best.src.large;
+    // alt text names the page's subject; stock descriptions can name other
+    // places ("...in a New Delhi workshop") that don't belong on the page
+    const alt = String(topic.title || q1 || "").replace(/\s+/g, " ").trim().slice(0, 125);
+    await supa.from("content_drafts").update({ image_url: url, image_alt: alt }).eq("id", draftId);
+    return { image_url: url, image_alt: alt };
   }
   // nothing usable: mark it tried ("" not null) so the backfill moves on
   await supa.from("content_drafts").update({ image_url: "" }).eq("id", draftId).is("image_url", null);

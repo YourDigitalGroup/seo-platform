@@ -52,7 +52,7 @@ const json = (b: unknown, s = 200) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 
 const FRESH_HOURS = 20;
-const SCHED_VERSION = "1.8.0";   // echoed in every response so a stale deploy is self-evident
+const SCHED_VERSION = "1.8.1";   // echoed in every response so a stale deploy is self-evident
 const STALE_JOB_MIN = 30;        // a background audit never legitimately runs this long
 const MAX_RATE_RETRIES = 4;
 
@@ -265,8 +265,9 @@ Deno.serve(async (req) => {
       }
       // Photos: drafts with no image (image_url null, never tried) get a
       // Pexels photo through generate-content's image_only mode, newest first.
-      // Skips pieces already delivered. 8 a run keeps well under Pexels'
-      // 200 requests an hour alongside new drafts (each picks its own photo).
+      // Skips pieces already delivered. 5 a run (each up to 4 searches, most
+      // need 1) stays near Pexels' 200 requests an hour alongside new drafts;
+      // a rate-limited pick isn't marked tried, so it comes round again.
       const imgBatch: string[] = [];
       let imgBacklog = 0;
       if (pkIds.length) {
@@ -280,7 +281,7 @@ Deno.serve(async (req) => {
           const { data: dl } = await supa.from("deliverables").select("topic_id, state, delivered_at").in("topic_id", cIds);
           (dl || []).forEach((d: any) => { if (d.state === "delivered" || d.delivered_at) done.add(d.topic_id); });
         }
-        cIds.filter((id: any) => !done.has(id)).slice(0, 8).forEach((id: any) => imgBatch.push(id));
+        cIds.filter((id: any) => !done.has(id)).slice(0, 5).forEach((id: any) => imgBatch.push(id));
       }
       const res = { ok: 0, failed: 0, photos: 0 };
       const work = (async () => {
