@@ -49,6 +49,7 @@ const MAX_TOKENS: Record<string, number> = {
 // photo already used anywhere on the same client is skipped so pages don't
 // repeat. A person can still swap it in the draft editor. Best effort: no key,
 // no results or a Pexels error leaves the draft as it was.
+const ABROAD = /\b(india|delhi|mumbai|bangalore|bengaluru|kolkata|chennai|hyderabad|pune|jaipur|pakistan|karachi|lahore|bangladesh|dhaka|nepal|kathmandu|sri lanka|china|beijing|shanghai|hong kong|taiwan|japan|tokyo|korea|seoul|vietnam|hanoi|saigon|thailand|bangkok|indonesia|jakarta|bali|malaysia|kuala lumpur|philippines|singapore|nigeria|lagos|ghana|accra|kenya|nairobi|ethiopia|egypt|cairo|morocco|south africa|johannesburg|cape town|brazil|brasil|rio de janeiro|sao paulo|são paulo|mexico city|colombia|bogota|peru|lima|argentina|buenos aires|chile|santiago|turkey|istanbul|iran|tehran|iraq|dubai|uae|saudi|qatar|israel|russia|moscow|ukraine|kyiv|poland|warsaw|germany|berlin|munich|france|paris|italy|rome|milan|spain|madrid|barcelona|portugal|lisbon|netherlands|amsterdam|london|uk|england|scotland|ireland|dublin|australia|sydney|melbourne|new zealand|canada|toronto|vancouver)\b/i;
 const IMG_STOP = new Set(["in","near","me","the","a","an","and","or","for","of","to","your","you","best","top","how","what","why","when","is","are","do","does","can","should","my","with","on","at","by","from","services","service","company","companies","local"]);
 const STATES = new Set("al ak az ar ca co ct de fl ga hi id il in ia ks ky la me md ma mi mn ms mo mt ne nv nh nj nm ny nc nd oh ok or pa ri sc sd tn tx ut vt va wa wv wi wy".split(" "));
 function imageQuery(text: string, places: string[]): string {
@@ -67,8 +68,10 @@ async function pexelsSearch(key: string, q: string, page = 1): Promise<any[]> {
   return Array.isArray(j.photos) ? j.photos : [];
 }
 async function ensureImage(supa: any, draftId: string, topic: any, client: any): Promise<{ image_url: string; image_alt: string } | null> {
-  const { data: d } = await supa.from("content_drafts").select("id, image_url").eq("id", draftId).maybeSingle();
+  const { data: d } = await supa.from("content_drafts").select("id, image_url, template_url").eq("id", draftId).maybeSingle();
   if (!d || String(d.image_url || "").trim()) return null;
+  // a page built on the client's own page keeps that page's own photos
+  if (d.template_url || topic.template_url) { await supa.from("content_drafts").update({ image_url: "" }).eq("id", draftId).is("image_url", null); return null; }
   const key = await platformKey("PEXELS_API_KEY");
   if (!key) return null;
   const clientId = topic.packages?.client_id;
@@ -93,7 +96,9 @@ async function ensureImage(supa: any, draftId: string, topic: any, client: any):
     if (q && alt.includes(q)) n += 2;
     return n;
   };
-  const free = (p: any) => { const u = p?.src?.large2x || p?.src?.large; return u && !used.has(String(u).split("?")[0]); };
+  // Photos for US local businesses: skip any whose description places it
+  // abroad (stock libraries tag the city or country a photo was taken in).
+  const free = (p: any) => { const u = p?.src?.large2x || p?.src?.large; return u && !used.has(String(u).split("?")[0]) && !ABROAD.test(String(p?.alt || "")); };
   let best: any = null, bestN = -1;
   const tries = [q1, q1 && q1 + " technician", q2, q1.split(" ").slice(0, 2).join(" ")].filter((q, i, a) => q && a.indexOf(q) === i);
   for (const q of tries) {
@@ -155,6 +160,92 @@ const HUMAN_STYLE =
   `- Bold only what a reader must not miss; no bold labels on every list item. No emojis. Headings in sentence case.\n` +
   `- Don't announce the document ("In this article we'll cover…", "the table below shows…"). No chatbot residue (greetings, "I hope this helps").\n` +
   `- Prefer a concrete detail the reader can use (what happens, what it costs them in time, what to check) over a general benefit, but never invent a fact to do it.\n`;
+
+// ── Pages built on one of the client's own pages (targeted landing pages) ──
+// The site's connector (1.23+) lists the template page's visible text as
+// numbered pieces in page order. The model writes one new piece for each,
+// for the new service and city; the connector puts them back into a copy of
+// the template, so the new page keeps every block, photo, button and form.
+// The draft body holds one paragraph per piece so people can review and edit
+// it like any other draft.
+function tplRender(pieces: { text: string; tag: string }[], seo: { slug: string; title_tag: string; meta_description: string }, h1: string): string {
+  const lines = pieces.map((p) => {
+    const t = String(p.text || "").replace(/\s*\n\s*/g, " ").trim();
+    const m = /^h([1-6])$/.exec(p.tag || "");
+    if (m) return "#".repeat(Number(m[1])) + " " + t;
+    if (p.tag === "li") return "- " + t;
+    if (p.tag === "img-alt") return "Photo description: " + t;
+    return t;
+  });
+  return `SLUG: ${seo.slug}\nTITLE TAG: ${seo.title_tag}\nMETA DESCRIPTION: ${seo.meta_description}\nH1: ${h1}\n\n` + lines.join("\n\n");
+}
+function tplPieces(body: string): string[] {
+  const lines = String(body || "").split(/\r?\n/); let i = 0;
+  while (i < lines.length && (/^(SLUG|TITLE TAG|META DESCRIPTION|H1)\s*:/i.test(lines[i]) || (!lines[i].trim() && i < 6))) i++;
+  return lines.slice(i).join("\n").split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean)
+    .map((x) => x.replace(/^#{1,6}\s+/, "").replace(/^-\s+/, "").replace(/^Photo description:\s*/i, "").replace(/\s*\n\s*/g, " "));
+}
+async function tplWrite(o: {
+  supa: any; topic: any; client: any; clientId: string; tplUrl: string; keyword: string; biz: string; brief: string;
+  key: string; ws: string; apiModel: string; instruction?: string | null; current?: string | null; tplDraft?: boolean;
+}): Promise<{ body: string; usage: any } | { error: string; status: number }> {
+  const base = Deno.env.get("SUPABASE_URL")!, svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const r = await fetch(`${base}/functions/v1/publish-wp`, { method: "POST",
+    headers: { Authorization: `Bearer ${svc}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ client_id: o.clientId, template_segments: o.tplUrl }), signal: AbortSignal.timeout(45_000) });
+  const tj = await r.json().catch(() => ({}));
+  if (!r.ok || !Array.isArray(tj.segments) || !tj.segments.length) {
+    return { error: `couldn't read the template page ${o.tplUrl} from the site: ${String(tj.detail || tj.error || r.status).slice(0, 200)}`, status: 502 };
+  }
+  const segs: { text: string; tag: string; block: string }[] = tj.segments;
+  const n = segs.length;
+  const list = segs.map((x, i) => `${i + 1}. [${x.tag || "text"}${x.block ? " in " + String(x.block).replace(/^core\//, "") : ""}] ${String(x.text).replace(/\s+/g, " ")}`).join("\n");
+  const cur = o.tplDraft && o.current ? tplPieces(o.current) : [];
+  const t = o.topic;
+  let prompt =
+    `You are writing a page for ${o.biz}'s website. It is built on one of their existing pages, "${tj.title}" (${o.tplUrl}), which is the design they use for service-area pages. ` +
+    `The new page keeps that page's layout, photos, buttons and form exactly; only the words change. The template's visible text is listed below as ${n} numbered pieces in page order, each with the HTML element it sits in.\n\n` +
+    `Write the page for: "${t.title}" (target search: "${o.keyword}"${t.location ? `, city: ${t.location}` : ""}).\n\n` +
+    `RULES:\n` +
+    `- Return exactly ${n} pieces, in the same order, one for each numbered piece.\n` +
+    `- Each piece plays the same role as the original: a heading stays a heading of similar length, a list item stays a short list item, a button label stays a short button label, an image description (img-alt) describes the same photo.\n` +
+    `- Everything about the original service or city is rewritten for the new service and city. Pieces that aren't (form field labels such as "Full Name" or "Email", "Submit", form success and error messages, generic buttons such as "Contact Us Now" or "Apply Now") come back exactly as they are.\n` +
+    `- Consecutive pieces inside one paragraph (split by a link or bold text) must still read as one sentence when joined in order, and a linked piece still has to fit its link (a link about financing still talks about financing).\n` +
+    `- Write it fresh. This page must not read like the original with the names swapped: new sentences, same meaning where the meaning still fits.\n` +
+    `- Facts: only claims the template page makes or the business facts below (phone numbers, address, hours, 24/7 service, guarantees, warranties, pricing, financing, certifications, years in business). Never invent new ones. If the template claims something that can't apply to the new service, leave that claim out of the rewritten piece rather than stretch it.\n` +
+    `- Keep each piece close to the original's length (within about a third), so the design still fits.\n` +
+    `- Image descriptions: keep what the photo shows; only change a city or service named in them.\n` +
+    `- Also write the page's slug (lowercase words joined by hyphens, in the same pattern as ${o.tplUrl}), title tag (under 60 characters) and meta description (140 to 155 characters).\n\n` +
+    HUMAN_STYLE + o.brief +
+    (cur.length === n && o.instruction ? `\n\nTHE CURRENT VERSION OF THE NEW PAGE (same numbering):\n${cur.map((x, i) => `${i + 1}. ${x}`).join("\n")}\n\nRevise it according to these instructions: ${o.instruction}\n` : (o.instruction ? `\n\nAlso follow these instructions: ${o.instruction}\n` : "")) +
+    `\n\nTEMPLATE PIECES:\n${list}\n\n` +
+    `Output JSON only, no commentary: {"slug":"...","title_tag":"...","meta_description":"...","pieces":["piece 1", "piece 2", ...]}`;
+  let usage: any = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const aRes = await fetch(ANTHROPIC_URL, { method: "POST",
+      headers: { "x-api-key": o.key, "anthropic-version": ANTHROPIC_VERSION, "content-type": "application/json", ...(o.ws ? { "anthropic-workspace-id": o.ws } : {}) },
+      body: JSON.stringify({ model: o.apiModel, max_tokens: 12000, messages: [{ role: "user", content: prompt }] }),
+      signal: AbortSignal.timeout(130_000) });
+    if (!aRes.ok) return { error: `Anthropic API ${aRes.status}: ${(await aRes.text()).slice(0, 300)}`, status: 502 };
+    const data = await aRes.json();
+    usage = data.usage ?? usage;
+    if (data.stop_reason === "max_tokens") return { error: "the page ran past the output limit", status: 502 };
+    const txt = (data.content ?? []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n");
+    const raw = txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1);
+    let j: any = null; try { j = JSON.parse(raw); } catch { j = null; }
+    const pieces: string[] = Array.isArray(j?.pieces) ? j.pieces.map((x: unknown) => String(x ?? "").replace(/\s*\n\s*/g, " ").trim()) : [];
+    if (pieces.length === n && pieces.every((x) => x)) {
+      const h1i = segs.findIndex((x) => x.tag === "h1");
+      const body = tplRender(pieces.map((text, i) => ({ text, tag: segs[i].tag })), {
+        slug: String(j.slug || "").trim() || "/" + String(t.title).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "/",
+        title_tag: String(j.title_tag || t.title).trim(), meta_description: String(j.meta_description || "").trim(),
+      }, h1i >= 0 ? pieces[h1i] : String(t.title));
+      return { body, usage };
+    }
+    prompt += `\n\nYour last answer had ${pieces.length} pieces (or wasn't valid JSON). It must have exactly ${n}. Answer again with valid JSON only.`;
+  }
+  return { error: `the model didn't return ${n} pieces for the template`, status: 502 };
+}
 
 // Build the writing brief for a given topic kind.
 // v2: HARD RULES from the delivery-QA critique — fact provenance is a legal
@@ -325,7 +416,7 @@ Deno.serve(async (req) => {
     // 1. Load the topic + business context (package -> client)
     const { data: topic, error: tErr } = await supa
       .from("content_topics")
-      .select("id, package_id, title, target_keyword, kind, model, location, packages(client_id, clients(name, url, market, intake))")
+      .select("id, package_id, title, target_keyword, kind, model, location, template_url, packages(client_id, clients(name, url, market, intake))")
       .eq("id", topic_id).single();
     if (tErr || !topic) return json({ error: "topic not found", detail: tErr?.message }, 404);
 
@@ -352,12 +443,38 @@ Deno.serve(async (req) => {
     let prompt = buildPrompt(topic.kind, topic.title, keyword, biz, market, (topic as any).location || null);
     prompt += clientBrief(client.intake || {});
     const { data: existing } = await supa
-      .from("content_drafts").select("id, revision, body")
+      .from("content_drafts").select("id, revision, body, template_url")
       .eq("topic_id", topic_id).order("revision", { ascending: false }).limit(1).maybeSingle();
     if (instruction && existing?.body) {
       prompt += `\n\nHere is the current draft:\n\n${existing.body}\n\nRevise it according to these instructions: ${instruction}\n\n` +
         (PHOTO_MD.test(existing.body) ? "The draft contains photos the strategist placed, written as ![alt text](url) on their own lines. Keep every one of them exactly as written (same alt text and URL), in the same section, unless the instructions say to remove a photo.\n\n" : "") +
         `Output only the revised content.`;
+    }
+
+    // 2b. Built on one of the client's own pages: its own writing path
+    const tplUrl = String((topic as any).template_url || "").trim();
+    if (tplUrl && topic.kind !== "gbp_post") {
+      const tw = await tplWrite({ supa, topic, client, clientId: (topic as any).packages?.client_id, tplUrl, keyword, biz,
+        brief: clientBrief(client.intake || {}), key: ANTHROPIC_KEY, ws: await platformKey("ANTHROPIC_WORKSPACE_ID"), apiModel,
+        instruction: instruction ?? null, current: existing?.body ?? null, tplDraft: !!(existing as any)?.template_url });
+      if ("error" in tw) {
+        await supa.from("content_topics").update({ status: "queued" }).eq("id", topic_id);
+        return json({ error: tw.error }, tw.status);
+      }
+      const newRev = existing ? existing.revision + 1 : 1;
+      let draft_id = existing?.id;
+      if (existing) {
+        await supa.from("content_drafts").update({ body: tw.body, model: modelEnum, revision: newRev, kind: topic.kind, title: topic.title,
+          approved: false, template_url: tplUrl, last_instruction: instruction ?? null, edited_by: editor_id ?? null, updated_at: new Date().toISOString() }).eq("id", existing.id);
+      } else {
+        const { data: ins, error: dErr } = await supa.from("content_drafts").insert({ package_id: topic.package_id, topic_id, kind: topic.kind, title: topic.title,
+          body: tw.body, model: modelEnum, revision: 1, template_url: tplUrl, last_instruction: instruction ?? null, edited_by: editor_id ?? null }).select("id").single();
+        if (dErr || !ins) return json({ error: "failed to save draft", detail: dErr?.message }, 500);
+        draft_id = ins.id;
+      }
+      await supa.from("content_revisions").insert({ draft_id, revision: newRev, source: "rewrite", instruction: instruction ?? null, model: modelEnum, body: tw.body, created_by: editor_id ?? null });
+      await supa.from("content_topics").update({ status: "drafted" }).eq("id", topic_id);
+      return json({ ok: true, draft_id, revision: newRev, model: apiModel, kind: topic.kind, chars: tw.body.length, usage: tw.usage, template: tplUrl });
     }
 
     // 3. Call the Anthropic API
@@ -443,7 +560,7 @@ Deno.serve(async (req) => {
         body, model: modelEnum, revision: newRev, kind: topic.kind, title: topic.title,
         // new copy needs a fresh human approval — an approved flag must not
         // carry over to text nobody has reviewed (the report counts approved)
-        approved: false,
+        approved: false, template_url: null,
         last_instruction: instruction ?? null, edited_by: editor_id ?? null, updated_at: new Date().toISOString(),
       }).eq("id", existing.id);
     } else {

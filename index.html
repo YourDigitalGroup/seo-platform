@@ -67,7 +67,7 @@ body{
   --sb-active:rgba(75,155,215,0.22); --sb-active-fg:#2F6FA8; --sb-border:rgba(43,72,99,0.12);
 }
 body[data-theme="dark"]{
-  /* V5.102.0: one blue family (hue 220): near-black navy page, every surface a lighter step of it */
+  /* V5.103.0: one blue family (hue 220): near-black navy page, every surface a lighter step of it */
   --s-canvas:#060C18; --s-card:#101828; --s-sunk:#0B1221; --s-sunk2:#162034;
   --s-border:#202B41; --s-div:#161F31;
   --s-head:#F0F3F9; --s-ink:#D7DDEA; --s-mut:#919DB6; --s-mut1:#B6C0D2;
@@ -1114,6 +1114,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
   body:not(.sh-off) .dm-preview>div{flex:1;min-width:0} body:not(.sh-off) .dm-preview a{word-break:break-all;color:#2F6FA8} body:not(.sh-off) .dm-preview span{color:var(--s-mut,#6B7280);font-size:12px}
   body:not(.sh-off) .dm-preview>i{color:#629AD0}
   .dm-preview{display:flex;gap:10px;align-items:center;margin:10px 0 0;padding:10px 14px;border-radius:10px;background:#E8F1FA;font-size:13px} .dm-preview>div{flex:1;min-width:0} .dm-preview a{word-break:break-all}
+.dm-preview{flex-wrap:wrap} body:not(.sh-off) .dm-tpl{flex-basis:100%;font-size:12.5px;line-height:1.5;color:var(--s-mut,#5b6577);margin:0 0 6px}body:not(.sh-off) .dm-tpl i{color:#629AD0;margin-right:4px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -1141,7 +1142,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.102.0</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.103.0</div>
   </div>
   </div>
 </div>
@@ -1238,7 +1239,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.102.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.103.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1286,7 +1287,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.102.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.103.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1455,7 +1456,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.102.0 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.103.0 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1473,7 +1474,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.102.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.103.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1554,7 +1555,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.102.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.103.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -2348,7 +2349,7 @@ async function replanCampaign(c){
   const span=horizonOf(c), cur=cycleOf(c);
   // 'skipped' rows normally live in the past (mid-campaign imports); one at or
   // past the current month means the campaign month moved earlier — re-fund it.
-  const replannable=d=>(d.state==='planned'||d.state==='skipped') && !d.topic_id && !d.extra && (d.month_offset||1)>=cur;   // extras (V5.102.0) are never re-planned away
+  const replannable=d=>(d.state==='planned'||d.state==='skipped') && !d.topic_id && !d.extra && (d.month_offset||1)>=cur;   // extras (V5.103.0) are never re-planned away
   const keep=all.filter(d=>!replannable(d)), drop=all.filter(replannable);
   if(drop.length){
     const {error}=await sb.from('deliverables').delete().in('id',drop.map(d=>d.id));
@@ -2915,7 +2916,7 @@ async function loadLiveAudit(){
     const pkIds=[...new Set([pk.package_id, ...((allPk||[]).map(x=>x.id))])];
     let [tr, drf] = await Promise.all([
       sb.from('content_topics').select('*').in('package_id', pkIds),
-      sb.from('content_drafts').select('id,topic_id,body,revision,approved,image_url,image_alt,generated_body,approval_type,last_instruction,preview_url,preview_sent_at').in('package_id', pkIds),
+      sb.from('content_drafts').select('id,topic_id,body,revision,approved,image_url,image_alt,generated_body,approval_type,last_instruction,preview_url,preview_sent_at,template_url').in('package_id', pkIds),
     ]);
     // content_approval_type.sql / platform_extras.sql not run yet: older shapes
     if(drf.error) drf = await sb.from('content_drafts').select('id,topic_id,body,revision,approved,image_url,image_alt').in('package_id', pkIds);
@@ -2925,7 +2926,7 @@ async function loadLiveAudit(){
     pk.topics=(tr.data||[]).filter(t=>t.status!=='retired').map(t=>{ const d=byTopic[t.id];
       return { _id:t.id, title:t.title, keyword:t.target_keyword||'', kind:t.kind||'blog', model:M2K[t.model]||'sonnet',
         status: d?(t.status==='approved'?'approved':'drafted'):(t.status||'queued'), source:t.source||'', body:d?d.body:'', revision:d?d.revision:1,
-        link:t.link_target||'', town:t.location||'', image:(d&&d.image_url)||'', image_alt:(d&&d.image_alt)||'',
+        link:t.link_target||'', town:t.location||'', template:(d&&d.template_url)||'', image:(d&&d.image_url)||'', image_alt:(d&&d.image_alt)||'',
         generated:(d&&d.generated_body)||null, approval:(d&&d.approval_type)||null, topicOk:t.topic_approved_at||null, lastInstr:(d&&d.last_instruction)||'', preview:(d&&d.preview_url)||null, previewAt:(d&&d.preview_sent_at)||null }; });
   }
 }
@@ -4065,7 +4066,16 @@ function reviewItemFor(t){
   return { external_id:t._id, title:d.h1||t.title, body_html:html, schema:contentSchema(t, d, bodyMd, null),
     slug:d.slug, seo_title:d.seo_title, seo_description:d.seo_desc,
     post_type:(t.kind==='landing'||t.kind==='service'||t.kind==='pillar')?'page':'post',
-    focus_keyword:t.keyword||'', image_url:t.image||null, image_alt:t.image_alt||null };
+    focus_keyword:t.keyword||'', image_url:t.image||null, image_alt:t.image_alt||null,
+    ...(t.template?{template:{url:t.template, segments:templateSegments(t.body)}}:{}) };
+}
+// A draft written on one of the site's pages holds one paragraph per text
+// piece of that page, in order (headings marked #, list items -, photo
+// descriptions "Photo description:"). Back to the plain pieces the site needs.
+function templateSegments(md){
+  const d=splitDraft(md);
+  return String(d.body||'').split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean)
+    .map(x=>x.replace(/^#{1,6}\s+/,'').replace(/^-\s+/,'').replace(/^Photo description:\s*/i,'').replace(/\s*\n\s*/g,' '));
 }
 function dmPaintPreview(t){
   const c=activeClient||{}, btn=document.getElementById('dm-preview-btn'), box=document.getElementById('dm-preview');
@@ -4073,9 +4083,11 @@ function dmPaintPreview(t){
   const ok=wp&&t&&t._id&&t.kind!=='gbp_post'&&canEditContent();
   if(btn){ btn.style.display=ok?'':'none'; btn.disabled=false; btn.innerHTML='<i class="fa-solid fa-eye"></i> '+(t&&t.preview?'Update client preview':'Client preview'); }
   if(!box) return;
-  if(!t||!t.preview){ box.style.display='none'; box.innerHTML=''; return; }
+  const tplNote=t&&t.template?`<div class="dm-tpl"><i class="fa-solid fa-table-columns"></i> Built on the site's page <b>${esc(t.template)}</b>: same layout, photos and form, new words. Each paragraph here is one piece of that page, so keep the number of paragraphs the same when editing.</div>`:'';
+  if(!t||(!t.preview&&!tplNote)){ box.style.display='none'; box.innerHTML=''; return; }
   box.style.display='';
-  box.innerHTML=`<i class="fa-solid fa-link"></i><div><b>Client preview link</b>${t.previewAt?` <span>sent ${esc(new Date(t.previewAt).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}</span>`:''}<br><a href="${esc(t.preview)}" target="_blank" rel="noopener">${esc(t.preview)}</a></div>
+  if(!t.preview){ box.innerHTML=tplNote; return; }
+  box.innerHTML=tplNote+`<i class="fa-solid fa-link"></i><div><b>Client preview link</b>${t.previewAt?` <span>sent ${esc(new Date(t.previewAt).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}</span>`:''}<br><a href="${esc(t.preview)}" target="_blank" rel="noopener">${esc(t.preview)}</a></div>
     <button class="dm-btn" onclick="dmCopyPreview()"><i class="fa-regular fa-copy"></i> Copy</button>`;
 }
 async function dmClientPreview(){
@@ -6390,10 +6402,10 @@ function addTopic(){
 }
 async function reloadDrafts(){
   if(OFFLINE || !PK.package_id) return;
-  let { data:drf, error:drfErr } = await sb.from('content_drafts').select('id,topic_id,body,revision,approved,generated_body,approval_type,last_instruction,preview_url,preview_sent_at').in('package_id', PK.package_ids||[PK.package_id]);
+  let { data:drf, error:drfErr } = await sb.from('content_drafts').select('id,topic_id,body,revision,approved,generated_body,approval_type,last_instruction,preview_url,preview_sent_at,template_url').in('package_id', PK.package_ids||[PK.package_id]);
   if(drfErr) ({ data:drf } = await sb.from('content_drafts').select('id,topic_id,body,revision,approved').in('package_id', PK.package_ids||[PK.package_id]));
   const byTopic={}; (drf||[]).forEach(d=>{ const c=byTopic[d.topic_id]; if(!c||(d.revision||1)>(c.revision||1)) byTopic[d.topic_id]=d; });
-  PK.topics.forEach(t=>{ const d=byTopic[t._id]; if(d){ t.body=d.body; t.revision=d.revision; if('last_instruction' in d) t.lastInstr=d.last_instruction||''; if('preview_url' in d){ t.preview=d.preview_url||null; t.previewAt=d.preview_sent_at||null; }
+  PK.topics.forEach(t=>{ const d=byTopic[t._id]; if(d){ t.body=d.body; t.revision=d.revision; if('last_instruction' in d) t.lastInstr=d.last_instruction||''; if('preview_url' in d){ t.preview=d.preview_url||null; t.previewAt=d.preview_sent_at||null; } if('template_url' in d) t.template=d.template_url||'';
     if('generated_body' in d){ t.generated=d.generated_body||null; t.approval=d.approval_type||null; }
     if(t.status!=='approved') t.status='drafted'; } });
 }
@@ -6780,7 +6792,7 @@ async function generatePackage(){
       const n=data.counts||{content_topics:(PK&&PK.topics?PK.topics.length:0)};
       const fixIds = Array.isArray(data.fix_ids) ? data.fix_ids : [];
       showToast(`Audit complete — ${n.competitors||0} competitors · ${n.opportunities||0} opportunities · ${n.findings||0} findings · ${fixIds.length} fixes · ${n.content_topics||0} content pieces`, false, true);
-      // Fixes are written automatically; content topics wait for approval (V5.102.0). Kick off the fix
+      // Fixes are written automatically; content topics wait for approval (V5.103.0). Kick off the fix
       // artifacts in parallel so the package opens fully drafted. Then build the
       // client progress report. Each step is non-blocking on the others' results.
       // Auto-fill any contracted content slots the audit couldn't fund from
@@ -6788,7 +6800,7 @@ async function generatePackage(){
       const autoAdded = await autoFillTopics();
       if(activeClient!==c) return;
       const tasks = [];
-      // V5.102.0: new topics wait for a person to approve them (Write content →
+      // V5.103.0: new topics wait for a person to approve them (Write content →
       // Topics to approve); nothing is written until then.
       if((n.content_topics||0)+autoAdded > 0) setTimeout(()=>showToast(`${(n.content_topics||0)+autoAdded} new topic${((n.content_topics||0)+autoAdded)===1?' is':'s are'} waiting for approval on Write content`, false, true), 2500);
       // v1.8.1+: run-audit dispatches fix-writing server-side; we just watch
@@ -8397,6 +8409,7 @@ function buildDeployPackage(){
       post_type:(t.kind==='landing'||t.kind==='service'||t.kind==='pillar')?'page':'post',
       kind:t.kind, focus_keyword:t.keyword||'', location:t.town||null,
       image_url:t.image||null, image_alt:t.image_alt||null, link_target:t.link||null,
+      ...(t.template?{template:{url:t.template, segments:templateSegments(t.body)}}:{}),
       approved, status:approved?(now?'publish':'schedule'):'draft', schedule:now?null:when,
       // qa = open questions only (Fourge holds anything listed here as a
       // draft); style notes travel separately and never block publishing
@@ -8600,20 +8613,20 @@ async function init(){
 init();
 
 </script>
-<script src="assets/setup-coach.js?v=5.102.0"></script>
-<script src="assets/setup-flow.js?v=5.102.0"></script>
-<script src="assets/calendar.js?v=5.102.0"></script>
-<script src="assets/client-shell.js?v=5.102.0"></script>
-<script src="assets/content-studio.js?v=5.102.0"></script>
-<script src="assets/publish.js?v=5.102.0"></script>
-<script src="assets/dashboards.js?v=5.102.0"></script>
-<script src="assets/report-renew.js?v=5.102.0"></script>
-<script src="assets/topbar.js?v=5.102.0"></script>
-<script src="assets/shell.js?v=5.102.0"></script>
-<script src="assets/admin-pages.js?v=5.102.0"></script>
-<script src="assets/forms.js?v=5.102.0"></script>
-<script src="assets/links.js?v=5.102.0"></script>
-<script src="assets/coach-pages.js?v=5.102.0"></script>
-<script src="assets/assistant.js?v=5.102.0"></script>
+<script src="assets/setup-coach.js?v=5.103.0"></script>
+<script src="assets/setup-flow.js?v=5.103.0"></script>
+<script src="assets/calendar.js?v=5.103.0"></script>
+<script src="assets/client-shell.js?v=5.103.0"></script>
+<script src="assets/content-studio.js?v=5.103.0"></script>
+<script src="assets/publish.js?v=5.103.0"></script>
+<script src="assets/dashboards.js?v=5.103.0"></script>
+<script src="assets/report-renew.js?v=5.103.0"></script>
+<script src="assets/topbar.js?v=5.103.0"></script>
+<script src="assets/shell.js?v=5.103.0"></script>
+<script src="assets/admin-pages.js?v=5.103.0"></script>
+<script src="assets/forms.js?v=5.103.0"></script>
+<script src="assets/links.js?v=5.103.0"></script>
+<script src="assets/coach-pages.js?v=5.103.0"></script>
+<script src="assets/assistant.js?v=5.103.0"></script>
 </body>
 </html>

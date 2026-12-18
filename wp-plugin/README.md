@@ -153,6 +153,20 @@ see `docs/FOURGE_IMPORTER_PROMPT.md` for the spec.
 - Use HTTPS so the key isn't exposed in transit.
 - Regenerate the key anytime from the settings screen.
 
+## v1.23 — pages built on the client's own pages
+
+- **Template pages.** `/template` (POST `{url}`) lists a published page's
+  visible text as numbered pieces in page order (text between tags, plus image
+  alt text), with the element and block each sits in. `/content` and the
+  package import take `template: {url, segments}`: the new page is a copy of
+  that page's blocks with only the words swapped, piece for piece, and its
+  page settings (layout, hidden theme title, block styles) copied too. Text the
+  blocks also keep in their settings is swapped along with it, so the block
+  editor doesn't flag the copy. A template page keeps the template's own photos
+  and featured image. A piece count that doesn't match the template is refused
+  (409) rather than guessed.
+- "Check again" under Dashboard → Updates reads the newest release at once.
+
 ## v1.22 — photos on pages, and the connector updates itself
 
 - **Pages show their photo.** Most themes never print a page's featured

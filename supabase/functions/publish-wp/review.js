@@ -1,6 +1,6 @@
 // ============================================================================
 //  review.js — builds a "Client preview" item on the server, from a saved draft.
-//  GENERATED from index.html (md2html, splitDraft, contentSchema,
+//  GENERATED from index.html (md2html, splitDraft, contentSchema, templateSegments,
 //  reviewItemFor) by copying them verbatim, so the page sent from the
 //  platform is the same one the console's Client preview button sends.
 //  Regenerate when those functions change:
@@ -119,6 +119,11 @@ function contentSchema(t, d, bodyMd, when){
   if(qa.length>=2) out.push({'@context':'https://schema.org','@type':'FAQPage',mainEntity:qa.slice(0,10).map(x=>({'@type':'Question',name:x.q,acceptedAnswer:{'@type':'Answer',text:x.a}}))});
   return out;
 }
+function templateSegments(md){
+  const d=splitDraft(md);
+  return String(d.body||'').split(/\n\s*\n/).map(x=>x.trim()).filter(Boolean)
+    .map(x=>x.replace(/^#{1,6}\s+/,'').replace(/^-\s+/,'').replace(/^Photo description:\s*/i,'').replace(/\s*\n\s*/g,' '));
+}
 function reviewItemFor(t){
   const d=splitDraft(t.body);
   const bodyMd=String(d.body||'').replace(/^\s*#\s+[^\n]*\n+/,'');
@@ -130,7 +135,8 @@ function reviewItemFor(t){
   return { external_id:t._id, title:d.h1||t.title, body_html:html, schema:contentSchema(t, d, bodyMd, null),
     slug:d.slug, seo_title:d.seo_title, seo_description:d.seo_desc,
     post_type:(t.kind==='landing'||t.kind==='service'||t.kind==='pillar')?'page':'post',
-    focus_keyword:t.keyword||'', image_url:t.image||null, image_alt:t.image_alt||null };
+    focus_keyword:t.keyword||'', image_url:t.image||null, image_alt:t.image_alt||null,
+    ...(t.template?{template:{url:t.template, segments:templateSegments(t.body)}}:{}) };
 }
 
 // t: { _id, title, keyword, kind, body, link, town, image, image_alt }

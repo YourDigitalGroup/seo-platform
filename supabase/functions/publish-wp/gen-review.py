@@ -17,5 +17,5 @@ def fn(name):
 out = open(os.path.join(root, 'review.js')).read()
 head = out[:out.index('function md2html(')]
 tail = out[out.index('\n// t: { _id'):]
-open(os.path.join(root, 'review.js'), 'w').write(head + '\n'.join(fn(n) for n in ['md2html', 'splitDraft', 'contentSchema', 'reviewItemFor']) + '\n' + tail)
+open(os.path.join(root, 'review.js'), 'w').write(head + '\n'.join(fn(n) for n in ['md2html', 'splitDraft', 'contentSchema', 'templateSegments', 'reviewItemFor']) + '\n' + tail)
 print('review.js regenerated')
