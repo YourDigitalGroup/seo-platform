@@ -153,6 +153,13 @@ see `docs/FOURGE_IMPORTER_PROMPT.md` for the spec.
 - Use HTTPS so the key isn't exposed in transit.
 - Regenerate the key anytime from the settings screen.
 
+## v1.23.3
+
+- Template pages: when Otter's animation script doesn't load (client previews
+  of drafts, where Otter treats the page as unpublished), animated sections
+  show without the animation instead of staying hidden. Published pages are
+  unchanged: Otter loads its scripts there as usual.
+
 ## v1.23.2
 
 - A connector update that changes how template pages are built re-applies on

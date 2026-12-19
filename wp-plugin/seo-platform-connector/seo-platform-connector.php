@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Your Digital Group SEO Connector
  * Description: Securely receives SEO metadata, JSON-LD schema, and content from your agency's SEO platform — one item at a time via REST, or everything at once via a deploy-package file (Settings → SEO Platform → Import package). SEO-focused — it never changes your theme, layout, menus or visual settings; its only visible additions are optional (footer business address, an About box under platform-written posts) and switchable under Settings → SEO Platform. Unapproved content arrives as drafts; approved content publishes on its schedule.
- * Version: 1.23.2
+ * Version: 1.23.3
  * Author: Your Digital Group
  * License: GPL-2.0+
  * Requires at least: 5.0
@@ -38,7 +38,7 @@ if (!defined('WP_HTTP_BLOCK_EXTERNAL')) define('WP_HTTP_BLOCK_EXTERNAL', false);
 
 define('SEOP_NS', 'seo-platform/v1');
 define('SEOP_KEY_OPT', 'seoplatform_api_key');
-define('SEOP_VERSION', '1.23.2');
+define('SEOP_VERSION', '1.23.3');
 // v1.2: built-in AI auto-fix (fills MISSING SEO titles/descriptions and image
 // alts site-wide using the Anthropic API; never overwrites existing values).
 define('SEOP_OPT_AI_KEY',    'seoplatform_anthropic_key');
@@ -2341,6 +2341,10 @@ add_action('wp_footer', function () {
         }
     } catch (\Throwable $e) { $css = ''; }
     if (trim($css) === '') $css = (string) get_post_meta($tid, '_themeisle_gutenberg_block_styles', true);
+    // v1.23.3: Otter hides animated sections until its animation script marks
+    // them ready. When that script didn't load (client previews of drafts),
+    // show them without the animation instead of leaving them blank.
+    if (!wp_script_is('otter-animation-frontend', 'enqueued')) $css .= "\n.animated:not(.o-anim-ready){visibility:visible!important;animation:none!important}";
     if (trim($css) === '') return;
     echo "\n<style id=\"seop-template-css\" media=\"all\">" . str_ireplace('</style', '', $css) . "</style>\n";
 }, 5);
