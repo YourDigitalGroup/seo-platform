@@ -153,6 +153,13 @@ see `docs/FOURGE_IMPORTER_PROMPT.md` for the spec.
 - Use HTTPS so the key isn't exposed in transit.
 - Regenerate the key anytime from the settings screen.
 
+## v1.23.2
+
+- A connector update that changes how template pages are built re-applies on
+  the next send (the "unchanged copy" check counts the connector version for
+  template pages), and the template link is always kept.
+- The update manifest is cached 2 hours instead of 6.
+
 ## v1.23.1 — template pages fixes
 
 - Template pages save unfiltered (the site's own markup), so embedded `data:`

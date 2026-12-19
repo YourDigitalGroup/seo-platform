@@ -284,15 +284,28 @@ function buildPrompt(kind: string, title: string, keyword: string, biz: string, 
     `TITLE TAG: <50-60 char title tag>\n` +
     `META DESCRIPTION: <140-155 char meta description with a call to action>\n` +
     `H1: <the H1, worded differently from the title tag>\n`;
+  // FAQs (President's brief, 2026-12): longer, query-style questions and
+  // answers, plus comparison questions. People ask AI assistants full
+  // questions with their situation in them, and comparison/alternatives
+  // content is what AI answers cite most (Rock The Rankings, 220k answers).
   const faqRule = (n: number, geoNote = "") =>
-    `End with an FAQ section of ${n} question/answer pairs.${geoNote} Phrase questions the way a customer speaks (vary the openers — not all "What is…"). The first 40–60 words of each answer must be a complete, direct, standalone answer; never answer with "contact us to learn more".`;
+    `End with an FAQ section of ${n} question/answer pairs.${geoNote} ` +
+    `QUESTIONS: write each as the full question a customer would type into ChatGPT or Google, usually 10 to 20 words, with their situation in it ("My furnace is 15 years old and keeps short cycling, is it worth repairing or should I replace it?"), not a two-word stub. Vary the openers; not all "What is…". ` +
+    `COMPARISON QUESTIONS: at least ${n >= 5 ? 2 : 1} of the ${n} must compare options the customer is choosing between: one approach, product type or service against another ("X vs Y", "which is better for…", "is X worth it over Y", "what are the alternatives to…"). Answer them honestly and in balance: say who each option suits, the real trade-offs (cost, lifespan, upkeep, time), and when the other option is the better choice. Compare kinds of options, never named competitor businesses, and don't state prices or specs you weren't given. ` +
+    `ANSWERS: 80 to 130 words each. The first 40 to 60 words are a complete, direct, standalone answer to the question; the rest adds the specific detail a buyer needs (what it depends on, what to check, what happens next). Never answer with "contact us to learn more".`;
+  // Comparison / alternatives pieces ("best … options", "… vs …", "alternatives
+  // to …"): useful only when they're honest, so the business is not
+  // automatically the winner and every option gets real pros and cons.
+  const comparing = /\b(vs\.?|versus|compared?|comparison|alternatives?|best\b.*\boptions?|or replace|which is better)\b/i.test(`${title} ${keyword}`);
+  const compareRule = comparing ?
+    ` COMPARISON PIECE: this is a comparison of the options a buyer is choosing between. Cover each option in its own section with what it is, who it suits, its real advantages and drawbacks, and typical cost or lifespan factors in general terms (never invented numbers). Include one Markdown comparison table. End the comparison with plain guidance on which option fits which situation, including when a different option than the business's main offer is the better fit. Compare kinds of options, never named competitor businesses, and never claim the business is "the best".` : "";
   const kindBrief: Record<string, string> = {
-    blog:    `Write a 600–800 word blog post titled "${title}" targeting the keyword "${keyword}". ${faqRule(3)}`,
-    pillar:  `Write a comprehensive cornerstone/pillar article titled "${title}" targeting "${keyword}". 1200–1600 words, definition-first opening, question-based H2s, and at least one Markdown comparison table where the topic supports it (e.g. options, models, tiers). ${faqRule(6)}`,
+    blog:    `Write a 700–950 word blog post titled "${title}" targeting the keyword "${keyword}".${compareRule} ${faqRule(4)}`,
+    pillar:  `Write a comprehensive cornerstone/pillar article titled "${title}" targeting "${keyword}". 1200–1600 words, definition-first opening, question-based H2s, and at least one Markdown comparison table where the topic supports it (e.g. options, models, tiers).${compareRule} ${faqRule(6)}`,
     landing: `Write a conversion-focused landing page titled "${title}" for "${keyword}"${town ? `, specifically for ${town}` : ""}. ANTI-DOORWAY REQUIREMENTS: this page must be genuinely specific to its location — reference the town by name inside headings and body, speak to its proximity to the business's base only in safe generic terms ("a short drive away", never invented minutes), and DO NOT use a templated "Why [City] Businesses Choose Us" skeleton — structure this page differently from any sibling city page. Include benefit sections and one clear call to action. ${faqRule(5, town ? ` The FAQs must be ${town}-specific (e.g. service-area or response questions a ${town} customer would ask), not generic definitions.` : "")}`,
     service: `Write a service page titled "${title}" for "${keyword}". 600+ words, H1 containing the keyword naturally, benefit-led sections with substance (what the service includes, who it's for, how engagement works), and a contact CTA. No geo-templating. Include a Markdown comparison table if the topic has natural options to compare. ${faqRule(5)}`,
     gbp_post:`Write ONE Google Business Profile post about "${title}". STRICT SHAPE: 100–200 words of plain text and NEVER more than 1,400 characters including spaces (Google rejects posts over 1,500), no headings, no lists, no markdown syntax, exactly one call to action. Never produce an article — a GBP post is a short update. Skip the DELIVERABLE HEADER block for this kind.`,
-    faq:     `Write an FAQ set of 5–7 question/answer pairs about "${keyword}" for the page "${title}". Each answer: first 40–60 words fully answer the question standalone, then at most 2 more sentences. Format as ## question then the answer.`,
+    faq:     `Write an FAQ set about "${keyword}" for the page "${title}". ${faqRule(6)} Format as ## question then the answer.`,
   };
   return `${base}\n${HUMAN_STYLE}\n${kindBrief[kind] ?? kindBrief.blog}`;
 }

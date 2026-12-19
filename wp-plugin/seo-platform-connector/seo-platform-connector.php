@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Your Digital Group SEO Connector
  * Description: Securely receives SEO metadata, JSON-LD schema, and content from your agency's SEO platform — one item at a time via REST, or everything at once via a deploy-package file (Settings → SEO Platform → Import package). SEO-focused — it never changes your theme, layout, menus or visual settings; its only visible additions are optional (footer business address, an About box under platform-written posts) and switchable under Settings → SEO Platform. Unapproved content arrives as drafts; approved content publishes on its schedule.
- * Version: 1.23.1
+ * Version: 1.23.2
  * Author: Your Digital Group
  * License: GPL-2.0+
  * Requires at least: 5.0
@@ -38,7 +38,7 @@ if (!defined('WP_HTTP_BLOCK_EXTERNAL')) define('WP_HTTP_BLOCK_EXTERNAL', false);
 
 define('SEOP_NS', 'seo-platform/v1');
 define('SEOP_KEY_OPT', 'seoplatform_api_key');
-define('SEOP_VERSION', '1.23.1');
+define('SEOP_VERSION', '1.23.2');
 // v1.2: built-in AI auto-fix (fills MISSING SEO titles/descriptions and image
 // alts site-wide using the Anthropic API; never overwrites existing values).
 define('SEOP_OPT_AI_KEY',    'seoplatform_anthropic_key');
@@ -521,7 +521,7 @@ function seop_upsert_content($p) {
     // a re-import of unchanged copy can leave the post alone.
     $content_hash = md5(wp_json_encode([
         (string) ($p['title'] ?? ''), $tpl_id ? $content : (string) ($p['content'] ?? ''), (string) ($p['excerpt'] ?? ''), (string) ($p['slug'] ?? ''),
-    ]));
+    ] + ($tpl_id ? [4 => 'tpl:' . SEOP_VERSION] : [])));   // v1.23.2: a connector fix to template pages re-applies on the next send
     // v1.14: photos placed in the platform's editor arrive hosted on the
     // platform — copy them into this site's media library and point the copy
     // at the local files, so live pages never hotlink the platform.
@@ -590,7 +590,8 @@ function seop_upsert_content($p) {
     if ($kses_off) kses_init_filters();
     if (is_wp_error($id)) return $id;
     if ($external) update_post_meta($id, '_seoplatform_external_id', $external);
-    if ($tpl_id && !$kept_live && !$unchanged) { seop_template_copy_meta($tpl_id, $id); update_post_meta($id, '_seoplatform_template_id', $tpl_id); }
+    if ($tpl_id && !$kept_live && !$unchanged) seop_template_copy_meta($tpl_id, $id);
+    if ($tpl_id && !$kept_live) update_post_meta($id, '_seoplatform_template_id', $tpl_id);
     if (!$kept_live) update_post_meta($id, '_seoplatform_content_hash', $content_hash);
     // v1.15.1: a piece published straight from the import (targeted landing
     // pages go live right away) gets the same "went live" ping as a scheduled
@@ -2173,7 +2174,7 @@ function seop_update_manifest($fresh = false) {
         $ok = is_array($m) && !empty($m['version']) && !empty($m['zip']) && preg_match('/^[0-9.]+$/', (string) $m['version'])
             && strpos((string) $m['zip'], 'https://raw.githubusercontent.com/YourDigitalGroup/seo-platform/') === 0;
         $m = $ok ? ['version' => (string) $m['version'], 'zip' => (string) $m['zip'], 'sha256' => strtolower((string) ($m['sha256'] ?? ''))] : ['version' => '', 'zip' => '', 'sha256' => ''];
-        set_site_transient('seop_update_manifest', $m, $ok ? 6 * HOUR_IN_SECONDS : HOUR_IN_SECONDS);
+        set_site_transient('seop_update_manifest', $m, $ok ? 2 * HOUR_IN_SECONDS : HOUR_IN_SECONDS);
     }
     return !empty($m['version']) ? $m : null;
 }
