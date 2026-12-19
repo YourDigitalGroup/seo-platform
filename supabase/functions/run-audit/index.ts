@@ -1862,6 +1862,16 @@ async function runAuditPipeline(body: any): Promise<Response> {
         if (sells) infoPool.push(`${s0} buying guide`, `how to choose the right ${s0}`, `${s0} price guide`, `${s0} sizes and specs explained`, `how long does ${s0} last`);
         if (serves) infoPool.push(`how much does ${s0} cost`, `signs you need ${s0}`, `how to choose a ${s0} company`, `questions to ask before hiring for ${s0}`);
       });
+      // Comparison / alternatives angles: the page type AI answers cite most
+      // (best-of and alternatives pages, 2.6x more brand mentions in a study
+      // of 220k AI answers). Written as honest comparisons (generate-content's
+      // COMPARISON PIECE rule), never a list where the business always wins.
+      const comparePool: string[] = [];
+      svcBase.slice(0, 4).forEach((svc: any) => {
+        const s0 = String(svc).toLowerCase();
+        if (sells) comparePool.push(`best ${s0} options compared`, `${s0} alternatives compared`);
+        if (serves) comparePool.push(primaryCity ? `best ${s0} options in ${primaryCity}` : `best ${s0} options compared`, `${s0} options compared by cost and lifespan`);
+      });
 
       // ── RECONCILIATION (rule 6.1): regeneration replaces, never appends.
       // Every prior topic for this CLIENT (all cycles) claims its keyword so
@@ -1999,8 +2009,8 @@ async function runAuditPipeline(body: any): Promise<Response> {
       };
       const pickFor = (kind: string): string | null => {
         if (kind === "gbp_post") return nextFrom(intakeKw, localServices, oppKwPool, coreUnowned, strikingPool, seedPool, infoPool);
-        if (kind === "blog") return nextFrom(intakeKw, questionPool, gapPool, coreUnowned, oppKwPool, strikingPool, infoPool, seedPool);
-        if (kind === "pillar") return nextFrom(intakeKw, oppKwPool, gapPool, coreUnowned, questionPool, strikingPool, seedPool, infoPool);
+        if (kind === "blog") return nextFrom(intakeKw, questionPool, comparePool, gapPool, coreUnowned, oppKwPool, strikingPool, infoPool, seedPool);
+        if (kind === "pillar") return nextFrom(intakeKw, comparePool, oppKwPool, gapPool, coreUnowned, questionPool, strikingPool, seedPool, infoPool);
         if (kind === "faq") return nextFrom(intakeKw, questionPool, coreUnowned, oppKwPool, gapPool, strikingPool, seedPool, infoPool);
         if (kind === "landing") return nextFrom(intakeLanding, townPages, coreUnowned, strikingPool, seedPool);
         return nextFrom(intakeKw, coreUnowned, oppKwPool, gapPool, strikingPool, seedPool, infoPool);

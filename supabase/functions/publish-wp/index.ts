@@ -467,6 +467,8 @@ Deno.serve(async (req) => {
         title: String(it.title || "Untitled"), content: String(it.body_html || ""), status: "draft",
         post_type: it.post_type === "page" ? "page" : "post", slug: it.slug || "",
         focus_keyword: it.focus_keyword || "", seo_title: it.seo_title || "", seo_description: it.seo_description || "",
+        // the page's summary: themes and feeds show it, and it mirrors the meta description
+        excerpt: it.seo_description || "",
         image_url: it.image_url || "", image_alt: it.image_alt || "", schema: Array.isArray(it.schema) ? it.schema : [],
         external_id: topicId,
         ...(it.template && it.template.url ? { template: { url: String(it.template.url), segments: Array.isArray(it.template.segments) ? it.template.segments.map(String) : [] } } : {}),
