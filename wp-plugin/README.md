@@ -153,6 +153,12 @@ see `docs/FOURGE_IMPORTER_PROMPT.md` for the spec.
 - Use HTTPS so the key isn't exposed in transit.
 - Regenerate the key anytime from the settings screen.
 
+## v1.23.4
+
+- Template pages: on client preview links animated sections always show (Otter
+  can queue its animation script there without printing it), and elsewhere
+  the fallback applies whenever the script isn't queued.
+
 ## v1.23.3
 
 - Template pages: when Otter's animation script doesn't load (client previews
