@@ -1067,7 +1067,7 @@ const SF_MONTH1 = () => {
 function sfStepState(id) {
   const c = activeClient || {}, su = sfSetup(), ch = sfChecks();
   const plat = sfVal('site_platform');
-  const nonWp = plat && plat !== 'wordpress';
+  const nonWp = plat && plat !== 'wordpress' && plat !== 'fourge';   // a Fourge site is published to, like WordPress
   switch (id) {
     case 'read': return ch.read ? 'ok' : 'todo';
     case 'facts': return ch.facts ? 'ok' : ((typeof intakeMissing === 'function' && intakeMissing().length) ? 'warn' : 'todo');
@@ -1099,11 +1099,13 @@ function sfFirstOpenStep() {
 }
 async function sfCheckWp() {
   const c = activeClient; if (!c || SF.wpChecking) return;
-  if (!c.wp_api_key) { SF.wp = { connected: false, reason: 'no connector key yet' }; if (SF.mode === 'guide') sfRenderGuide(); return; }
+  const fourge = typeof flIs === 'function' && flIs(c);   // without a key yet: publish-wp asks the site to connect
+  if (!c.wp_api_key && !fourge) { SF.wp = { connected: false, reason: 'no connector key yet' }; if (SF.mode === 'guide') sfRenderGuide(); return; }
   SF.wpChecking = true; if (SF.mode === 'guide') sfRenderGuide();
   let res;
   try { res = await sfInvoke('publish-wp', { client_id: c.id, check: true }); }
   catch (e) { res = { connected: false, reason: e.message }; }
+  if (fourge && res && res.connected && !c.wp_api_key) await flConnect(c);
   if (activeClient === c) { SF.wp = res; SF.wpFor = c.id; }
   SF.wpChecking = false;
   if (SF.mode === 'guide' && activeClient === c) sfRenderGuide();
@@ -1170,13 +1172,13 @@ function sfGuideBody(s) {
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="sf-mini" onclick="sfToTab(1,'bizfacts')"><i class="fa-solid fa-pen"></i> Open Business Facts</button>${markBtn('facts', 'Facts are right')}</div>`;
   }
   if (s.id === 'connect') {
-    const plat = iv.site_platform || '';
-    const nonWp = plat && plat !== 'wordpress';
+    const plat = iv.site_platform || '', fourge = plat === 'fourge';
+    const nonWp = plat && plat !== 'wordpress' && !fourge;
     let wpRow;
-    if (nonWp) wpRow = sfRow('ok', 'Website: ' + esc((SF_PLATFORMS.find(p => p[0] === plat) || [])[1] || plat), 'Not WordPress, so content is placed by hand. You\'ll get a reminder email for each piece.', '');
+    if (nonWp) wpRow = sfRow('ok', 'Website: ' + esc((SF_PLATFORMS.find(p => p[0] === plat) || [])[1] || plat), 'Content is placed by hand. You\'ll get a reminder email for each piece.', '');
     else if (SF.wpChecking) wpRow = sfRow('wait', 'Checking the website connection', '', '');
-    else if (SF.wp && SF.wp.connected) wpRow = sfRow('ok', 'Website connected', `SEO Platform Connector ${esc(SF.wp.version || '')} answered. Posts can be scheduled from here with no WordPress login.`, `<button class="sf-mini" onclick="sfCheckWp()">Check again</button>`);
-    else wpRow = sfRow(ch.connect_manual ? 'ok' : 'bad', 'Website not connected yet', esc(String((SF.wp && SF.wp.reason) || '').trim().replace(/\.+$/, '').replace(/^./, m => m.toUpperCase()).replace(/.$/, m => m + '. ')) + 'On our hosting the connector installs itself through Fortified 44i (SiteVitals) within a day. Otherwise upload it once from the Fixes &amp; Deploy tab.',
+    else if (SF.wp && SF.wp.connected) wpRow = sfRow('ok', 'Website connected', fourge ? `Fourge ${esc(SF.wp.version || '')} answered. Posts are scheduled from here, and can be edited here or in the site's own admin.` : `SEO Platform Connector ${esc(SF.wp.version || '')} answered. Posts can be scheduled from here with no WordPress login.`, `<button class="sf-mini" onclick="sfCheckWp()">Check again</button>`);
+    else wpRow = sfRow(ch.connect_manual ? 'ok' : 'bad', 'Website not connected yet', esc(String((SF.wp && SF.wp.reason) || '').trim().replace(/\.+$/, '').replace(/^./, m => m.toUpperCase()).replace(/.$/, m => m + '. ')) + (fourge ? 'A Fourge site connects by itself, usually within the hour. Check again asks it right away.' : 'On our hosting the connector installs itself through Fortified 44i (SiteVitals) within a day. Otherwise upload it once from the Fixes &amp; Deploy tab.'),
       `<button class="sf-mini" onclick="sfCheckWp()">Check again</button>${ch.connect_manual ? '' : `<button class="sf-mini" onclick="sfMark('connect_manual',true)">Skip for now</button>`}`);
     return `<p class="sf-why">The connector lets the platform schedule posts and SEO fixes on the site. Search Console lets you verify, submit sitemaps and report.</p>
       <div class="sf-chk">${wpRow}
@@ -1215,12 +1217,12 @@ function sfGuideBody(s) {
   }
   if (s.id === 'publish') {
     const plat = iv.site_platform || '';
-    const nonWp = plat && plat !== 'wordpress';
+    const nonWp = plat && plat !== 'wordpress' && plat !== 'fourge';
     const lp = SF.lastPush;
     const appr = (PK.topics || []).filter(t => t.status === 'approved' && t.body && t.kind !== 'gbp_post').length;
     if (nonWp) return `<p class="sf-why">This site isn't WordPress, so pieces are placed by hand. Each one shows up in your Monday email and an hour before it's due, with a link to copy it.</p>
       <div>${markBtn('publish_manual', 'Got it')}</div>`;
-    return `<p class="sf-why">Sends the approved content and the SEO fixes to the site. Each post is scheduled for its date and publishes itself. Nobody logs in to WordPress. Design changes still happen on the site.</p>
+    return `<p class="sf-why">Sends the approved content and the SEO fixes to the site. Each post is scheduled for its date and publishes itself. Nobody logs in to ${plat === 'fourge' ? 'the site' : 'WordPress'}. Design changes still happen on the site.</p>
       <div class="sf-chk">
         ${sfRow(SF.wp && SF.wp.connected ? 'ok' : 'bad', SF.wp && SF.wp.connected ? 'Site connected' : 'Site not connected yet', SF.wp && SF.wp.connected ? '' : 'Finish step 3 first, or download the deploy file from the Fixes &amp; Deploy tab and import it once.', '')}
         ${lp ? sfRow(lp.ok ? 'ok' : 'bad', lp.ok ? `Last sent ${esc(sfFmtLong(lp.pushed_at))}` : `Last attempt failed ${esc(sfFmtLong(lp.pushed_at))}`,

@@ -28,6 +28,10 @@
 //  hosts) — the request carries the site's write key. external_id is the
 //  TOPIC id, the same id the console's deploy package uses, so a push and a
 //  package import update one post instead of making two.
+//
+//  Fourge sites connect by themselves (the fourge-link function). For them the
+//  words, dates and approvals in a package come from the database, not from the
+//  browser that sent it: an open tab can be older than an edit made in Fourge.
 // ============================================================================
 import { createClient } from "npm:@supabase/supabase-js@2";
 // @ts-ignore plain JS module, copied from the console (see review.js)
@@ -157,6 +161,33 @@ async function fourgePost(host: string, key: string, payload: unknown, mode = "a
   }
   return last;
 }
+// One of a Fourge site's other endpoints (admin/api.php?action=…), same key and
+// the same rule for redirects.
+async function fourgeAsk(host: string, key: string, action: string, payload: unknown, hop = 0): Promise<FStep> {
+  const r = await fetch(`https://${host}/admin/api.php?action=${action}`, {
+    method: "POST", headers: { "Authorization": `Bearer ${key}`, "X-SEO-PKG-TOKEN": key, "Content-Type": "application/json" },
+    body: JSON.stringify(payload), redirect: "manual", signal: AbortSignal.timeout(20000),
+  });
+  if (r.status >= 300 && r.status < 400) {
+    const to = redirectHost(r.headers.get("location") || "", host);
+    if (hop === 0 && to && sameSite(host, to)) return fourgeAsk(to, key, action, payload, 1);
+    throw new Error(`the site redirected to ${to || "another address"}`);
+  }
+  let j: any = null; try { j = JSON.parse(await r.text()); } catch { /* a web page */ }
+  return { status: r.status, j };
+}
+// The function that keeps Fourge sites and this database in step. null when it
+// isn't deployed or doesn't answer: everything here works without it, as before.
+async function fourgeLink(payload: unknown): Promise<any> {
+  try {
+    const r = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/fourge-link`, {
+      method: "POST", headers: { Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`, "Content-Type": "application/json" },
+      body: JSON.stringify(payload), signal: AbortSignal.timeout(75000),
+    });
+    const j = await r.json().catch(() => null);
+    return r.ok && j?.ok ? j : null;
+  } catch { return null; }
+}
 function fourgeLines(rep: any) {
   const applied: string[] = [], skipped: string[] = [], manual: string[] = [];
   let scheduled = 0, published = 0;
@@ -183,11 +214,25 @@ async function fourgeHandle(body: any, client: any, host: string, supa: any, who
     : r.status === 404 || !r.j ? "this Fourge site has no SEO package endpoint yet (update Fourge, or check the client URL)"
     : `the site answered HTTP ${r.status}${r.j?.error ? ": " + r.j.error : ""}`;
 
-  // the calendar moved a piece: re-send the client's posts with the new date
-  if (body.reschedule) return json({ ok: true, result: "old_connector", platform: "fourge" });
+  // the calendar moved a piece: only its date changes on the site
+  if (body.reschedule) {
+    const at = new Date(String(body.reschedule.at || "")), topic = String(body.reschedule.topic_id || "");
+    if (!topic || isNaN(at.getTime())) return json({ error: "topic_id and at are required" }, 400);
+    try {
+      const r = await fourgeAsk(host, key, "seo_pkg_reschedule", { external_id: topic, schedule: at.toISOString() });
+      if (r.status === 200 && r.j?.ok && r.j.result) return json({ ok: true, result: r.j.result, platform: "fourge" });
+      if (r.status === 401 || r.status === 403) return json({ ok: false, result: "failed", detail: why(r), platform: "fourge" });
+      return json({ ok: true, result: "old_connector", platform: "fourge" });   // before Fourge 1.14.192: re-send the client's posts with the new date
+    } catch (e) { return json({ ok: false, result: "failed", detail: `couldn't reach the site (${String((e as Error)?.message || e).slice(0, 120)})`, platform: "fourge" }); }
+  }
 
   if (body.check) {
-    if (!key) return json({ ok: true, connected: false, platform: "fourge", code: "no_key", reason: "No Fourge SEO package key is saved for this client yet.", fix: "In the site's Fourge admin: SEO Platform: Import package > Automated delivery > Generate / rotate key. Paste it on this card." });
+    if (!key) {
+      // not connected yet: ask the site to connect, then look again
+      const c = await fourgeLink({ action: "connect", client_id });
+      if (c?.connected) { const { data: now } = await supa.from("clients").select("wp_api_key, wp_connected").eq("id", client_id).single(); if (now?.wp_api_key) return fourgeHandle(body, { ...client, ...now }, host, supa, who, client_id); }
+      return json({ ok: true, connected: false, platform: "fourge", code: c?.reason || "no_key", reason: c?.message || "This site isn't connected yet.", fix: "" });
+    }
     try {
       const r = await fourgePost(host, key, fmt({}), "preview", 20000);
       if (r.status >= 200 && r.status < 300 && r.j?.ok) {
@@ -196,7 +241,7 @@ async function fourgeHandle(body: any, client: any, host: string, supa: any, who
         if (!client.wp_connected) await supa.from("clients").update({ wp_connected: true }).eq("id", client_id);
         return json({ ok: true, connected: true, platform: "fourge", version, cms_version: version, seo_plugin: null });
       }
-      return json({ ok: true, connected: false, platform: "fourge", reason: why(r), fix: r.status === 401 || r.status === 403 ? "The key was rotated or mistyped. Generate a new one in the site's Fourge admin and paste it here." : "Make sure the site is on a current Fourge version and the client URL is the site's real address." });
+      return json({ ok: true, connected: false, platform: "fourge", reason: why(r), code: r.status === 401 || r.status === 403 ? "key_rejected" : "", fix: r.status === 401 || r.status === 403 ? "The site has a newer key. Press Connect on this card." : "Make sure the site is on a current Fourge version and the client URL is the site's real address." });
     } catch (e) {
       return json({ ok: true, connected: false, platform: "fourge", reason: `couldn't reach the site (${String(e).slice(0, 120)})` });
     }
@@ -206,6 +251,13 @@ async function fourgeHandle(body: any, client: any, host: string, supa: any, who
     const pkg = body.package;
     if (!pkg || typeof pkg !== "object" || !["ydg-deploy-package", "44i-deploy-package"].includes(String(pkg.format || ""))) return json({ error: "not a deploy package" }, 400);
     if (Array.isArray(pkg.content)) pkg.content = pkg.content.filter((c: any) => c && c.approved !== false);
+    // The pieces as the database has them now. What only the browser builds
+    // (their schema) stays as it was sent.
+    const fresh = await fourgeLink({ action: "items", client_id });
+    if (Array.isArray(fresh?.items)) {
+      const sent = new Map((pkg.content || []).map((c: any) => [String(c.external_id || ""), c]));
+      pkg.content = fresh.items.map((c: any) => ({ ...(sent.get(c.external_id) as any || {}), ...c }));
+    }
     pkg.format = "ydg-deploy-package"; pkg.format_version = 1;
     const log = { client_id, pushed_by: who.userId };
     try {
@@ -280,7 +332,7 @@ Deno.serve(async (req) => {
     if (!client.wp_api_key && !body.check) {
       if (body.reschedule) return json({ ok: true, result: "not_connected" });
       return json({ error: isFourge
-        ? "Fourge site not connected: in the site's Fourge admin, generate the SEO package key and save it on the client"
+        ? "This Fourge site isn't connected yet: press Connect on the client's Set up tab"
         : "WordPress not connected — install the connector plugin on the site and save its API key on the client" }, 400);
     }
 

@@ -65,7 +65,7 @@ A CLIENT'S TABS
 
 WEBSITE CONNECTIONS
 - WordPress: install the SEO connector plugin (latest 1.20.0). It registers its own key; then Check again on Set up turns green. If Check again fails, it says why (plugin not installed, installed but never registered its key, site blocking requests).
-- Fourge sites: in the Fourge admin, SEO Platform, Import package, Automated delivery, Generate or rotate key (Fourge super admins). Paste that key on the client's Set up tab.
+- Fourge sites (Fourge 1.14.192 and later) connect by themselves, by their address: nobody copies a key. The client's website address here has to be the site's own address. It usually happens within the hour; Connect now on the client's Set up tab asks the site right away, and says what is wrong if it can't. After that both sides stay the same: pieces, dates and approvals can be changed in the console or in the site's own admin (SEO, SEO Package), and the other side has them. An older Fourge site has to be updated first (click the version number in its admin), or takes a key by hand on the same card.
 - Other platforms (Squarespace, Wix and so on) cannot be reached; the strategist uses the hand-off cards and "Copy request for their web person".
 - Site still being built: "Skip for now" on the website step; it is tracked and shows on My Day if it waits too long.
 

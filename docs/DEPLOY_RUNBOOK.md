@@ -244,6 +244,31 @@ Not done on purpose: HowTo and FAQ rich results no longer show in Google
 still read by AI engines, which is why it's kept. Google-Extended controls
 Gemini training only; AI Overviews use Googlebot.
 
+## 1a-4i. Fourge sites connect by themselves  (V5.108.0, Fourge 1.14.192)
+
+In this order:
+
+1. Deploy the Edge Function `fourge-link` with **Verify JWT off** (a site has no
+   Supabase login; the function checks who is calling itself). Its files:
+   `index.ts`, `core.js`, `draft.js`.
+2. Deploy `publish-wp` and `assistant` again (Verify JWT stays on for both).
+   `publish-wp` works without `fourge-link` too, exactly as before.
+3. Paste `supabase/migrations/fourge_link.sql` and Run: an hourly job that asks
+   the Fourge clients that aren't connected yet. Verify:
+   `select jobname, schedule from cron.job where jobname = 'seop-hourly-fourge-connect';`
+4. Merge the console (V5.108.0), then update the Fourge sites to 1.14.192.
+
+A site only gets connected when its address is a client's website address here
+and the site itself, called back at that address, recognizes the key it offered.
+Nothing is imported or published by connecting. `clients.wp_api_key` holds the
+key, as for WordPress.
+
+`draft.js` is copied from `index.html` (md2html, splitDraft, qaScan). When those
+change: `python3 supabase/functions/fourge-link/gen-draft.py`, then deploy again.
+Tests: `node supabase/functions/fourge-link/test.mjs`; together with a real copy
+of a Fourge site: `SL_PLATFORM=<this repo>/supabase/functions/fourge-link/test-fourge.mjs
+php tests/api/seo_link.php` in FoundryCMS.
+
 ## 1a-5. Plan add-ons  (Supabase → SQL Editor)
 
 Paste `supabase/migrations/addons.sql` and Run (idempotent; AFTER
