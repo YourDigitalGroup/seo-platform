@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Your Digital Group SEO Connector
  * Description: Securely receives SEO metadata, JSON-LD schema, and content from your agency's SEO platform — one item at a time via REST, or everything at once via a deploy-package file (Settings → SEO Platform → Import package). SEO-focused — it never changes your theme, layout, menus or visual settings; its only visible additions are optional (footer business address, an About box under platform-written posts) and switchable under Settings → SEO Platform. Unapproved content arrives as drafts; approved content publishes on its schedule.
- * Version: 1.23.4
+ * Version: 1.24.0
  * Author: Your Digital Group
  * License: GPL-2.0+
  * Requires at least: 5.0
@@ -38,7 +38,7 @@ if (!defined('WP_HTTP_BLOCK_EXTERNAL')) define('WP_HTTP_BLOCK_EXTERNAL', false);
 
 define('SEOP_NS', 'seo-platform/v1');
 define('SEOP_KEY_OPT', 'seoplatform_api_key');
-define('SEOP_VERSION', '1.23.4');
+define('SEOP_VERSION', '1.24.0');
 // v1.2: built-in AI auto-fix (fills MISSING SEO titles/descriptions and image
 // alts site-wide using the Anthropic API; never overwrites existing values).
 define('SEOP_OPT_AI_KEY',    'seoplatform_anthropic_key');
@@ -96,7 +96,7 @@ register_activation_hook(__FILE__, function () {
  * connector now reaches every WordPress site we host (installed by the
  * Fortified 44i plugin), most of which are not SEO clients. Until the site
  * is engaged it changes nothing visitors see or receive: no schema, headers,
- * footer link, about-page sentence, llms.txt, script delay, gzip, WebP or
+ * footer link, about-page sentence, llms.txt, script delay, WebP or
  * share images. It only registers itself, keeps itself current and prints
  * Google's verification tag the platform asks for. It becomes engaged, for
  * good, the first time the platform proves it owns the site: a successful
@@ -1372,7 +1372,7 @@ function seop_apply_package($pkg) {
     // v1.13: site-experience switches chosen in the platform.
     if (!empty($pkg['features']) && is_array($pkg['features'])) {
         $cur = get_option(SEOP_OPT_FEATURES); $cur = is_array($cur) ? $cur : [];
-        foreach (['delay_scripts', 'gzip', 'webp', 'og_images', 'footer_nap', 'eeat_box'] as $k)
+        foreach (['delay_scripts', 'webp', 'og_images', 'footer_nap', 'eeat_box'] as $k)
             if (array_key_exists($k, $pkg['features'])) $cur[$k] = !empty($pkg['features'][$k]) ? 1 : 0;
         if (!empty($pkg['features']['brand_color']) && preg_match('/^#[0-9a-f]{6}$/i', (string) $pkg['features']['brand_color'])) $cur['brand_color'] = (string) $pkg['features']['brand_color'];
         update_option(SEOP_OPT_FEATURES, $cur);
@@ -1824,9 +1824,8 @@ function seop_ping_published($post) {
  * v1.13 — SITE EXPERIENCE FEATURES (each one switchable; the deploy package's
  * `features` block or Settings → SEO Platform sets them)
  *   · Performance: third-party chat widgets and reCAPTCHA load on the
- *     visitor's first interaction (scroll / tap / key / mouse), HTML is
- *     gzip-compressed when the server doesn't already, and new uploads get
- *     WebP sub-sizes so WordPress' responsive srcset serves WebP.
+ *     visitor's first interaction (scroll / tap / key / mouse), and new
+ *     uploads get WebP sub-sizes so WordPress' responsive srcset serves WebP.
  *   · Branded share image for every page without one (1200×630 PNG: page
  *     title + business name, cached in uploads/seop-og/).
  *   · Business name, address and phone in the footer — only when the page
@@ -1837,7 +1836,7 @@ function seop_ping_published($post) {
 define('SEOP_OPT_FEATURES', 'seoplatform_features');
 function seop_feature($k) {
     if ($k !== 'brand_color' && !seop_engaged()) return 0;   // v1.18: dormant
-    $defaults = ['delay_scripts' => 1, 'gzip' => 1, 'webp' => 1, 'og_images' => 1, 'footer_nap' => 1, 'eeat_box' => 1, 'brand_color' => '#1F2A44'];
+    $defaults = ['delay_scripts' => 1, 'webp' => 1, 'og_images' => 1, 'footer_nap' => 1, 'eeat_box' => 1, 'brand_color' => '#1F2A44'];
     $f = get_option(SEOP_OPT_FEATURES);
     $f = is_array($f) ? array_merge($defaults, $f) : $defaults;
     return $f[$k] ?? null;
@@ -1857,16 +1856,13 @@ add_filter('image_editor_output_format', function ($formats) {
 });
 
 // ── One output buffer for the HTML-level features (delay scripts, footer NAP)
-// plus gzip underneath it when the server isn't compressing.
+// v1.24: the connector never compresses pages. Compression is the web
+// server's job: a host that caches pages (WP Engine, Cloudflare) can store
+// bytes compressed here without their Content-Encoding label, and visitors
+// then see garbage. Don't add ob_gzhandler back. An old saved or incoming
+// 'gzip' switch is ignored.
 add_action('template_redirect', function () {
     if (!seop_is_public_html_request() || is_user_logged_in()) return;
-    $gzip = seop_feature('gzip') && !ini_get('zlib.output_compression') && !headers_sent()
-        && function_exists('ob_gzhandler') && extension_loaded('zlib')
-        && stripos((string) ($_SERVER['HTTP_ACCEPT_ENCODING'] ?? ''), 'gzip') !== false
-        // caching / optimization plugins compress (or cache) the page themselves
-        && !defined('WP_ROCKET_VERSION') && !defined('W3TC') && !defined('LSCWP_V') && !defined('WPFC_WP_CONTENT_BASENAME')
-        && !defined('AUTOPTIMIZE_PLUGIN_VERSION') && !class_exists('SiteGround_Optimizer\\Loader\\Loader') && !defined('BREEZE_VERSION');
-    if ($gzip) ob_start('ob_gzhandler');
     if (seop_feature('delay_scripts') || seop_feature('footer_nap')) ob_start('seop_html_buffer');
 }, 1);
 
@@ -2031,7 +2027,7 @@ function seop_settings_page() {
     $aiReport = null;
     if (isset($_POST['seop_feat_save']) && check_admin_referer('seop_feat')) {
         $cur = [];
-        foreach (['delay_scripts', 'gzip', 'webp', 'og_images', 'footer_nap', 'eeat_box'] as $k) $cur[$k] = empty($_POST['seop_f_' . $k]) ? 0 : 1;
+        foreach (['delay_scripts', 'webp', 'og_images', 'footer_nap', 'eeat_box'] as $k) $cur[$k] = empty($_POST['seop_f_' . $k]) ? 0 : 1;
         $c = sanitize_text_field(wp_unslash($_POST['seop_f_brand_color'] ?? ''));
         $cur['brand_color'] = preg_match('/^#[0-9a-f]{6}$/i', $c) ? $c : '#1F2A44';
         update_option(SEOP_OPT_FEATURES, $cur);
@@ -2111,7 +2107,6 @@ function seop_settings_page() {
     // v1.13: site-experience switches
     $labels = [
         'delay_scripts' => 'Load chat widgets and reCAPTCHA on the visitor\'s first interaction (faster first paint)',
-        'gzip' => 'Compress pages (gzip) when the server doesn\'t already',
         'webp' => 'Create WebP versions of new uploads (served automatically via srcset)',
         'og_images' => 'Branded share image for pages without one',
         'footer_nap' => 'Business name, address and phone in the footer (only when the page doesn\'t show the address)',
