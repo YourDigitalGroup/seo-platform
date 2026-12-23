@@ -1,6 +1,6 @@
 {
   "plugin": "seo-platform-connector/seo-platform-connector.php",
-  "version": "1.23.4",
-  "zip": "https://raw.githubusercontent.com/YourDigitalGroup/seo-platform/main/wp-plugin/dist/seo-platform-connector-1.23.4.zip",
-  "sha256": "4eb9b3325d4cd9a8df1c611b9432c28f393409dcf4f6c8b9c70490781a4ae68c"
+  "version": "1.24.0",
+  "zip": "https://raw.githubusercontent.com/YourDigitalGroup/seo-platform/main/wp-plugin/dist/seo-platform-connector-1.24.0.zip",
+  "sha256": "51b8745e1d52949182484016218fc9835c4e49cc45f173a13c1b0e2cde4b6cfe"
 }

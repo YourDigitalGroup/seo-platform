@@ -1142,7 +1142,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.108.0</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.109.0</div>
   </div>
   </div>
 </div>
@@ -1239,7 +1239,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.108.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.109.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1287,7 +1287,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.108.0</span>
+        <span>44i, Inc. · Internal Ops Console · V5.109.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1456,7 +1456,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.108.0 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.109.0 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1474,7 +1474,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.108.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.109.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1555,7 +1555,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.108.0</span>
+      <span>44i, Inc. · Internal Ops Console · V5.109.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -8455,9 +8455,9 @@ function buildDeployPackage(){
     security_headers:{ raw:headers },
     content, manual_tasks:manual,
     // Site-experience switches for the connector (1.13+): faster loading
-    // (third-party widgets on first interaction, gzip, WebP uploads), branded
+    // (third-party widgets on first interaction, WebP uploads), branded
     // share images, footer NAP when the page lacks it, and the E-E-A-T box.
-    features:{ delay_scripts:true, gzip:true, webp:true, og_images:true, footer_nap:true, eeat_box:true },
+    features:{ delay_scripts:true, webp:true, og_images:true, footer_nap:true, eeat_box:true },
     // Search Console ownership tag (connector 1.15+ prints it on the home page)
     ...(c.gsc_token?{ site_verification:{ google:c.gsc_token } }:{}),
     // WordPress connector 1.12+: importing the file sets the plugin's API key
@@ -8613,21 +8613,21 @@ async function init(){
 init();
 
 </script>
-<script src="assets/setup-coach.js?v=5.108.0"></script>
-<script src="assets/setup-flow.js?v=5.108.0"></script>
-<script src="assets/calendar.js?v=5.108.0"></script>
-<script src="assets/client-shell.js?v=5.108.0"></script>
-<script src="assets/content-studio.js?v=5.108.0"></script>
-<script src="assets/publish.js?v=5.108.0"></script>
-<script src="assets/dashboards.js?v=5.108.0"></script>
-<script src="assets/report-renew.js?v=5.108.0"></script>
-<script src="assets/topbar.js?v=5.108.0"></script>
-<script src="assets/shell.js?v=5.108.0"></script>
-<script src="assets/admin-pages.js?v=5.108.0"></script>
-<script src="assets/forms.js?v=5.108.0"></script>
-<script src="assets/links.js?v=5.108.0"></script>
-<script src="assets/coach-pages.js?v=5.108.0"></script>
-<script src="assets/assistant.js?v=5.108.0"></script>
-<script src="assets/fourge-link.js?v=5.108.0"></script>
+<script src="assets/setup-coach.js?v=5.109.0"></script>
+<script src="assets/setup-flow.js?v=5.109.0"></script>
+<script src="assets/calendar.js?v=5.109.0"></script>
+<script src="assets/client-shell.js?v=5.109.0"></script>
+<script src="assets/content-studio.js?v=5.109.0"></script>
+<script src="assets/publish.js?v=5.109.0"></script>
+<script src="assets/dashboards.js?v=5.109.0"></script>
+<script src="assets/report-renew.js?v=5.109.0"></script>
+<script src="assets/topbar.js?v=5.109.0"></script>
+<script src="assets/shell.js?v=5.109.0"></script>
+<script src="assets/admin-pages.js?v=5.109.0"></script>
+<script src="assets/forms.js?v=5.109.0"></script>
+<script src="assets/links.js?v=5.109.0"></script>
+<script src="assets/coach-pages.js?v=5.109.0"></script>
+<script src="assets/assistant.js?v=5.109.0"></script>
+<script src="assets/fourge-link.js?v=5.109.0"></script>
 </body>
 </html>
