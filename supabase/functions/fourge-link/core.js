@@ -32,7 +32,8 @@
 // ============================================================================
 import { GBP_MAX, md2html, qaScan, splitDraft } from "./draft.js";
 
-export const VERSION = "1.0.0";
+export const VERSION = "1.0.1";
+const CONNECTS = "1.14.192";                                         // the first Fourge that connects by itself
 const DAY = 864e5;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KEY = /^[A-Za-z0-9]{24,128}$/;
@@ -103,9 +104,17 @@ async function register(ctx, key, b) {
   return out(200, { client: { id: c.id, name: c.name } });
 }
 
+// The version a site's admin runs. Its version.json only says it is a Fourge
+// site: updates leave that file as it was when the site was built.
+async function runs(ctx, origin) {
+  try { return (/\bCMS_VERSION\s*=\s*["'](\d+\.\d+\.\d+)/.exec(await (await ctx.fetch(`${origin}/admin/`, { signal: AbortSignal.timeout(15000) })).text()) || [])[1] || ""; } catch { return ""; }
+}
+const older = (a, b) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); return false; };
+
 // Ask a client's site to connect. It does the asking back (register), so all
 // this learns is whether it is connected now, and if not, what to do about it.
-async function connectOne(ctx, c) {
+// person: someone waits for the answer, so it is worth a closer look.
+async function connectOne(ctx, c, person) {
   const host = hostOf(c.url), no = (reason, message) => ({ connected: false, reason, message });
   if (!publicHost(ctx, host)) return no("address", "This client has no public website address yet.");
   const full = String(c.url || "").trim().replace(/^https?:\/\//i, "").replace(/\/.*$/, "").toLowerCase();
@@ -117,7 +126,10 @@ async function connectOne(ctx, c) {
   if (!j || j.fourge !== true) {
     let v = "";
     try { const x = await ctx.fetch(`${origin}/admin/version.json`, { signal: AbortSignal.timeout(10000) }); v = String((await x.json()).version || ""); } catch { /* not a Fourge site, or an old one */ }
-    return v ? no("old", `${full} runs Fourge ${v}. It connects by itself from 1.14.192 on: update the site by clicking its version number.`) : no("not_fourge", `${full} didn't answer as a Fourge site.`);
+    if (!v) return no("not_fourge", `${full} didn't answer as a Fourge site.`);
+    if (person) v = await runs(ctx, origin);
+    if (person && v && !older(v, CONNECTS)) return no("server", `${full} runs Fourge ${v}, but its server part didn't answer. Sign in to its admin and click the version number, which updates that part too. If it still doesn't connect, its host may be blocking the SEO platform.`);
+    return no("old", `${full} runs ${person && v ? `Fourge ${v}` : "an older Fourge"}. It connects by itself from ${CONNECTS} on: update the site by clicking its version number.`);
   }
   if (j.connected) return { connected: true, reason: "", message: "", version: String(j.version || "") };
   const say = {
@@ -400,7 +412,7 @@ export async function fromStaff(ctx, b, service) {
   }
   const c = UUID.test(String(b.client_id || "")) ? (await q(ctx.db.from("clients").select(CLIENT).eq("id", b.client_id).limit(1)))[0] : null;
   if (!c) return out(404, { error: "client not found" });
-  if (act === "connect") return out(200, await connectOne(ctx, c));
+  if (act === "connect") return out(200, await connectOne(ctx, c, true));
   if (act === "items" && service) {
     // Pieces someone placed on the site by hand stay as they are: only what the
     // site itself reported live, and what hasn't gone out yet.
