@@ -102,7 +102,8 @@ The jobs the console uses:
 | `run-audit` | Audits a client |
 | `generate-content` | Writes drafts |
 | `generate-fixes` | Writes site fixes |
-| `publish-wp` | Publishes to a client's WordPress site |
+| `publish-wp` | Publishes to a client's WordPress or Fourge site |
+| `fourge-link` | A Fourge site and its client, kept in step: connecting, the plan, and edits, dates and approvals made on either side (described at the top of its `core.js`) |
 | `generate-report` | Builds a client report |
 | `reputation` | Reviews |
 | `gsc-manage` | Search Console |

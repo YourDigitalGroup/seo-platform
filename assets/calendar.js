@@ -641,7 +641,7 @@ async function calSyncSite(d, from) {
     const host = String((ci.url || (activeClient && activeClient.id === d.client_id && activeClient.url) || 'the site')).replace(/^https?:\/\//, '');
     const was = from.due_at ? calFmt(Date.parse(from.due_at)) : '';
     switch (r && r.result) {
-      case 'moved': res = { state: 'ok', msg: `Updated the scheduled post on ${host}${was ? ` (was ${was})` : ''}.` }; break;
+      case 'moved': res = { state: 'ok', msg: `Updated the scheduled post on ${host}${was ? ` (was ${was})` : ''}.`, on: r.platform === 'fourge' ? 'scheduled' : undefined }; break;
       case 'live': res = { state: 'ok', msg: 'Already live on the site, so only the plan changed.' }; break;
       case 'not_on_site': case 'not_scheduled': res = { state: 'na', msg: 'Not on the site yet. It goes out on the new date.' }; break;
       case 'not_connected': res = { state: 'na', msg: 'This site is updated by hand, so the reminder follows the new date.' }; break;
@@ -654,7 +654,7 @@ async function calSyncSite(d, from) {
       default: res = { state: 'failed', msg: `Couldn't reach the site to change the date${r && r.detail ? ` (${r.detail})` : ''}. Try again in a minute.` };
     }
   }
-  const sync = res.msg ? { state: res.state, at: new Date().toISOString(), msg: res.msg } : null;
+  const sync = res.msg ? { state: res.state, at: new Date().toISOString(), msg: res.msg, ...(res.on ? { on: res.on } : {}) } : null;
   d.site_sync = sync; calSyncPK(d);
   await sb.from('deliverables').update({ site_sync: sync }).eq('id', d.id);
   return res;

@@ -95,7 +95,7 @@ function csItems(c) {
   // 2 website connection
   let site;
   if (wp && wp.connected) site = csStale(wp) ? { state: 'wait', text: `Connected, but the connector is out of date (${wp.version || 'unknown'}).`, owner: 'Fortified 44i' } : { state: 'ok', text: 'Connected. We can publish, schedule and apply fixes.', owner: 'us' };
-  else if (plat === 'fourge' && !c.wp_api_key) site = { state: 'bad', text: 'Fourge site: save its SEO package key to publish from here.', owner: 'us' };
+  else if (plat === 'fourge' && !c.wp_api_key) site = { state: 'wait', text: 'Fourge site: it connects by itself, usually within the hour. Connect now asks it right away.', owner: 'us' };
   else if (plat && plat !== 'wordpress' && plat !== 'fourge') site = { state: 'ok', text: `Built on ${csPlatName(plat)}: manual hand-off.`, owner: 'us' };
   else if (wp === undefined && c.wp_api_key) site = { state: 'todo', text: 'Checking the site…', owner: 'us' };
   else site = Object.assign({ state: 'bad', text: 'Not connected yet.', owner: 'us' }, waiting('site', 'their web person') || {});
@@ -434,7 +434,7 @@ function csSiteCard(c) {
   const facts = wp && wp.connected ? `<div class="su2-facts"><span>Platform <b>${wp.platform === 'fourge' ? 'Fourge' : 'WordPress'}</b></span><span>${wp.platform === 'fourge' ? 'Fourge' : 'Connector'} <b>${esc(wp.version || '?')}</b></span>${wp.seo_plugin ? `<span>SEO plugin <b>${esc(wp.seo_plugin)}</b></span>` : ''}<span>Checked <b>${esc(csDate(wp.at))}</b></span></div>` : plat ? `<div class="su2-facts"><span>Platform <b>${esc(csPlatName(plat))}</b> (from the intake)</span></div>` : '';
   const platSel = `<select class="su2-btn ghost sm" style="appearance:auto" onchange="csSetPlatform(this.value)"><option value="">${plat ? 'Change platform…' : 'What is it built on?'}</option>${['wordpress', 'squarespace', 'wix', 'shopify', 'fourge', 'other'].map(p => `<option value="${p}">${csPlatName(p)}</option>`).join('')}</select>`;
   if (!wp && c.wp_api_key) return `<div class="su2-site todo"><span class="big"><i class="fa-solid fa-circle-notch fa-spin"></i></span><div><h4>Checking ${esc(host)}…</h4><p>Asking the site's connector if it's there and up to date.</p></div></div>`;
-  if (wp && wp.connected && !csStale(wp)) return `<div class="su2-site ok"><span class="big"><i class="fa-solid fa-circle-check"></i></span><div style="flex:1"><h4>Connected</h4><p>We can publish, schedule and apply fixes on ${esc(host)}. Moving dates on the calendar updates the site too.</p><a href="#" class="su2-link" onclick="event.preventDefault();csRecheck()"><i class="fa-solid fa-rotate"></i> Test the connection again</a>${facts}</div></div>`;
+  if (wp && wp.connected && !csStale(wp)) return `<div class="su2-site ok"><span class="big"><i class="fa-solid fa-circle-check"></i></span><div style="flex:1"><h4>Connected</h4><p>We can publish, schedule and apply fixes on ${esc(host)}. Moving dates on the calendar updates the site too.${wp.platform === 'fourge' ? ' Words, dates and approvals changed in the site\'s own admin show up here.' : ''}</p><a href="#" class="su2-link" onclick="event.preventDefault();csRecheck()"><i class="fa-solid fa-rotate"></i> Test the connection again</a>${facts}</div></div>`;
   if (wp && wp.connected) return `<div class="su2-site wait"><span class="big"><i class="fa-solid fa-arrows-rotate"></i></span><div style="flex:1"><h4>Connector is out of date (${esc(wp.version || '?')})</h4><p>Publishing still works. On our servers it updates itself through Fortified 44i (latest is ${CS_LATEST_CONNECTOR}). If it's still old tomorrow, tell Scott.</p><button class="su2-btn ghost sm" onclick="csRecheck()"><i class="fa-solid fa-rotate"></i> Check again</button>${facts}</div></div>`;
   if (plat === 'fourge') return csFourgeCard(c, wp, host, platSel);
   if (plat && plat !== 'wordpress') return `<div class="su2-site manual"><span class="big"><i class="fa-solid fa-hand"></i></span><div style="flex:1"><h4>Built on ${esc(csPlatName(plat))}: manual hand-off</h4><p>You get copy-ready text and a reminder for each piece instead of one-click publishing. Dates on the calendar still move the reminders.</p>${platSel}${facts}</div></div>`;
@@ -477,18 +477,7 @@ function csDiag(wp) {
 // The client's own web team is still building the site: move on without it.
 function csSkipSite() { csSetConn('site', { requested_at: new Date().toISOString(), by: me.name, skipped: true }); showToast('Skipped for now. Content goes out as a hand-off until the site is connected; press Check again any time.', false, true); }
 function csMark(key) { csSetConn(key, { requested_at: new Date().toISOString(), by: me.name }); }
-// Fourge sites connect with the SEO package key generated in the site's own
-// Fourge admin (never shown again there; we only ever show its last 4).
-function csFourgeCard(c, wp, host, platSel) {
-  const failed = wp && !wp.connected && c.wp_api_key ? csDiag(wp) || `<p style="color:#C0392B;font-weight:700">${esc(wp.reason || 'The site did not accept the key.')}</p>` : csDiag(wp);
-  const have = c.wp_api_key ? `<p class="cs-fk-have"><i class="fa-solid fa-key"></i> Key on file ····${esc(String(c.wp_api_key).slice(-4))}</p>` : '';
-  return `<div class="su2-site ${failed ? 'wait' : 'bad'}"><span class="big"><i class="fa-solid fa-plug"></i></span><div style="flex:1"><h4>${c.wp_api_key ? 'Fourge site: key not working' : 'Fourge site: add its key'}</h4>
-    <p>Fourge sites take everything from here (posts, schedules, SEO fixes) once the site's SEO package key is saved. In the site's Fourge admin, go to <b>SEO Platform: Import package</b>, then <b>Automated delivery</b>, and press <b>Generate / rotate key</b> (super admins only). Paste it below. It's shown once there, so paste it straight in.</p>
-    ${failed}${have}
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="cs-fk" type="password" autocomplete="off" placeholder="Paste the SEO package key" style="flex:1;min-width:220px;padding:9px 12px;border:1px solid var(--s-border);border-radius:999px;background:var(--s-card);color:var(--s-ink)" onkeydown="if(event.key==='Enter')csSaveSiteKey()">
-      <button class="su2-btn" onclick="csSaveSiteKey()"><i class="fa-solid fa-key"></i> ${c.wp_api_key ? 'Replace key' : 'Save key'}</button></div>
-    <div style="margin-top:10px">${platSel}</div></div></div>`;
-}
+// A Fourge site on an older version still takes a key by hand (the card itself is csFourgeCard in fourge-link.js).
 async function csSaveSiteKey() {
   const c = activeClient; if (!c) return;
   const el = document.getElementById('cs-fk'), key = (el && el.value || '').trim();
@@ -511,6 +500,7 @@ async function csSetPlatform(p) {
   if (error) { showToast('Could not save: ' + error.message, true); return; }
   showToast(`Platform set to ${csPlatName(p)}`, false, true);
   csPaint();
+  if (p === 'fourge' && !c.wp_api_key && typeof flConnectNow === 'function') flConnectNow();
 }
 async function csGa4Received() {
   const c = activeClient; if (!c) return;

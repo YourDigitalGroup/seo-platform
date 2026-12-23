@@ -131,14 +131,17 @@ function pbFixState(f, mode, x) {
 // when the copy was last changed in the platform (saved edit or approval)
 function pbEditedAt(t, c) {
   const dr = typeof CT !== 'undefined' && CT.extra[c.id] && CT.extra[c.id].drafts && CT.extra[c.id].drafts[t._id];
-  return Math.max(Date.parse(t._savedAt || 0) || 0, Date.parse((dr && dr.updated_at) || 0) || 0, Date.parse((dr && dr.approved_at) || 0) || 0);
+  // text that came from the client's Fourge site is on it already
+  return Math.max(Date.parse(t._savedAt || 0) || 0, Date.parse((dr && !dr.site && dr.updated_at) || 0) || 0, Date.parse((dr && dr.approved_at) || 0) || 0);
 }
 function pbContentState(t, c, mode, x, sched) {
   const ev = x.live[t._id], dl = typeof deliveredAt === 'function' ? deliveredAt(t) : '';
   const d = typeof ctDeliv === 'function' ? ctDeliv(t) : null;
   const wpMode = mode === 'wp' || mode === 'down' || mode === 'checking';
   // edited in the platform after the last successful send: the site has old copy
-  const stale = wpMode && x.lastOk && pbEditedAt(t, c) > Date.parse(x.lastOk.pushed_at) + 60e3;
+  // (a Fourge site asks for what changed every hour, so there it has the new copy two hours later whatever happened)
+  const at = pbEditedAt(t, c), asks = typeof flOn === 'function' && flOn(c);
+  const stale = wpMode && x.lastOk && at > Date.parse(x.lastOk.pushed_at) + 60e3 && !(asks && Date.now() - at > 72e5);
   if (dl || (ev && ev.published_at && Date.parse(ev.published_at) <= Date.now())) {
     const live = { k: 'live', label: 'Live', cls: 'ok', url: (ev && ev.url) || (d && d.asset_url) || '', at: dl && dl !== '1' ? dl : ev && ev.published_at };
     return stale ? Object.assign(live, { k: 'unsent', label: 'Live, edits not sent yet', cls: 'warn' }) : live;
@@ -146,6 +149,7 @@ function pbContentState(t, c, mode, x, sched) {
   const when = (typeof dueAtOf === 'function' && dueAtOf(t)) || sched[t._id || t.title] || null;
   if (mode === 'wp' || mode === 'down' || mode === 'checking') {
     if (ev && ev.published_at && !stale) return { k: 'scheduled', label: 'Scheduled on site for ' + pbShort(Date.parse(ev.published_at)), cls: 'blue', url: ev.url, at: ev.published_at };
+    if (asks && !stale && flWaits(d)) return { k: 'scheduled', label: when ? 'Scheduled on site for ' + pbShort(Date.parse(when)) : 'On the site', cls: 'blue', at: when };
     const appr = typeof CT !== 'undefined' && CT.extra[c.id] && CT.extra[c.id].drafts[t._id] && CT.extra[c.id].drafts[t._id].approved_at;
     if (x.lastOk && !stale && (!appr || Date.parse(x.lastOk.pushed_at) >= Date.parse(appr))) return { k: 'scheduled', label: when ? 'Scheduled on site for ' + pbShort(Date.parse(when)) : 'Sent to the site', cls: 'blue', at: when };
     if (mode === 'down') return { k: 'attention', label: 'Needs attention', sub: 'the site isn\'t answering', cls: 'red', at: when };

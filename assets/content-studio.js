@@ -53,11 +53,12 @@ async function ctLoadExtra(c, force) {
   if (!force && CT.extra[c.id]) return CT.extra[c.id];
   const ids = (PK && (PK.package_ids || (PK.package_id ? [PK.package_id] : []))) || [];
   const [dr, ev] = await Promise.all([
-    ids.length ? sb.from('content_drafts').select('topic_id,revision,created_at,updated_at,approved_at').in('package_id', ids) : Promise.resolve({ data: [] }),
+    ids.length ? sb.from('content_drafts').select('id,topic_id,revision,created_at,updated_at,approved_at').in('package_id', ids) : Promise.resolve({ data: [] }),
     sb.from('wp_publish_events').select('topic_id,url,published_at').eq('client_id', c.id).not('topic_id', 'is', null),
   ]);
   const drafts = {}; (dr.data || []).forEach(d => { const x = drafts[d.topic_id]; if (!x || (d.revision || 1) > (x.revision || 1)) drafts[d.topic_id] = d; });
   const live = {}; (ev.data || []).forEach(e => { const x = live[e.topic_id]; if (!x || Date.parse(e.published_at || 0) > Date.parse(x.published_at || 0)) live[e.topic_id] = e; });
+  if (typeof flMarkDrafts === 'function') try { await flMarkDrafts(c, drafts); } catch (_) {}   // last changed in Fourge: the site has it
   return (CT.extra[c.id] = { drafts, live });
 }
 const ctWpOn = c => !!(c && ((typeof CS !== 'undefined' && CS.wp[c.id] && CS.wp[c.id].connected) || (!(typeof CS !== 'undefined' && CS.wp[c.id]) && c.wp_api_key)));
@@ -66,6 +67,7 @@ function ctState(t, c, x) {
   if (dl || (ev && (!ev.published_at || Date.parse(ev.published_at) <= Date.now()))) return { col: 'live', live: true, url: ev && ev.url, at: (dl && dl !== '1' ? dl : ev && ev.published_at) };
   if (t.status === 'approved') {
     if (ev && ev.published_at) return { col: 'live', scheduled: true, url: ev.url, at: ev.published_at };
+    if (typeof flWaits === 'function' && flWaits(ctDeliv(t))) return { col: 'live', scheduled: true };
     const push = typeof CS !== 'undefined' && CS.extra[c.id] && CS.extra[c.id].lastPush;
     const appr = x.drafts[t._id] && x.drafts[t._id].approved_at;
     if (t.kind !== 'gbp_post' && ctWpOn(c) && push && push.ok && (!appr || Date.parse(push.pushed_at) >= Date.parse(appr))) return { col: 'live', scheduled: true };
