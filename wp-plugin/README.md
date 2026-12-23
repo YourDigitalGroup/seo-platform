@@ -89,8 +89,7 @@ WordPress site automatically — without ever touching the site's appearance.
   Settings → SEO Platform → Site features, or from the deploy file's
   `features` block; all on by default):
   - **Faster pages**: chat widgets and reCAPTCHA load on the visitor's first
-    interaction; HTML is gzip-compressed when the server doesn't already
-    (skipped when a caching plugin is active); new uploads get WebP
+    interaction; new uploads get WebP
     sub-sizes, served through WordPress' responsive srcset.
   - **Branded share images**: a 1200×630 card (page title, business name,
     city) for every page without an image — wired into Yoast, Rank Math, or
@@ -152,6 +151,18 @@ see `docs/FOURGE_IMPORTER_PROMPT.md` for the spec.
 - Per-site random API key; every request is checked with a constant-time compare.
 - Use HTTPS so the key isn't exposed in transit.
 - Regenerate the key anytime from the settings screen.
+
+## v1.24.0
+
+- **The connector no longer compresses pages.** Since 1.13 it gzipped HTML
+  when PHP wasn't doing so. On a host that caches pages (WP Engine behind
+  Cloudflare), the compressed bytes were cached without their
+  Content-Encoding label, so visitors saw garbage on most pages. Compression
+  is the web server's job. The feature is gone from the connector, its
+  settings and the deploy package; an old saved or incoming `gzip` switch is
+  ignored.
+- Before a release, test on a real WordPress install (request pages with
+  `Accept-Encoding: gzip` and check the first bytes), not only against stubs.
 
 ## v1.23.4
 
