@@ -18,6 +18,7 @@
 const FL = { base: null };   // base: the open draft's text as it was last read from or saved to the database
 const flIs = c => !!c && String((c._intake || {}).site_platform || '').toLowerCase() === 'fourge';
 const flOn = c => flIs(c) && !!c.wp_api_key;
+const flTwoWay = wp => !!wp && !csOlder(wp.version, '1.14.192');   // the first Fourge that sends its own edits here
 const flSame = (a, b) => String(a || '').replace(/\s+/g, ' ').trim() === String(b || '').replace(/\s+/g, ' ').trim();
 const flWhen = iso => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 

@@ -237,7 +237,8 @@ async function fourgeHandle(body: any, client: any, host: string, supa: any, who
       const r = await fourgePost(host, key, fmt({}), "preview", 20000);
       if (r.status >= 200 && r.status < 300 && r.j?.ok) {
         let version: string | null = null;
-        try { const v = await fetch(`${site}/admin/version.json`, { signal: AbortSignal.timeout(10000) }); version = (await v.json())?.version || null; } catch { /* optional */ }
+        // from the admin page: the site's version.json stays as it was when the site was built
+        try { const v = await fetch(`${site}/admin/`, { signal: AbortSignal.timeout(15000) }); version = (/\bCMS_VERSION\s*=\s*["'](\d+\.\d+\.\d+)/.exec(await v.text()) || [])[1] || null; } catch { /* optional */ }
         if (!client.wp_connected) await supa.from("clients").update({ wp_connected: true }).eq("id", client_id);
         return json({ ok: true, connected: true, platform: "fourge", version, cms_version: version, seo_plugin: null });
       }
