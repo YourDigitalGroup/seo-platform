@@ -13,6 +13,9 @@
 //      whose sections don't open with a direct answer) — writes drafts for topics
 //               that have none yet (oldest campaign month first), a few per
 //               run; pg_cron repeats it until the backlog is empty.
+//      1.9: photos only go to drafts that can still use one, and once an hour
+//      pieces whose date has passed are looked up on the client's site, for
+//      sites that don't report what went live (both in backlog.js).
 //    · weekly → { "mode": "weekly-reports" } rebuilds the client progress
 //               report for every active client's latest package, so the
 //               white-label deliverable is never more than 7 days stale.
@@ -42,6 +45,7 @@
 //    POST /functions/v1/run-scheduled  { "mode": "daily-audits", "limit": 5 }
 // ============================================================================
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { checkLive, pickPhotos } from "./backlog.js";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -52,7 +56,7 @@ const json = (b: unknown, s = 200) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 
 const FRESH_HOURS = 20;
-const SCHED_VERSION = "1.8.2";   // echoed in every response so a stale deploy is self-evident
+const SCHED_VERSION = "1.9.0";   // echoed in every response so a stale deploy is self-evident
 const STALE_JOB_MIN = 30;        // a background audit never legitimately runs this long
 const MAX_RATE_RETRIES = 4;
 
@@ -264,34 +268,29 @@ Deno.serve(async (req) => {
         sectionBacklog = weak.length;
         weak.slice(0, n - batch.length).forEach((id) => batch.push({ id, instruction: SECTION_TAG + " " + SECTION_REWRITE }));
       }
-      // Photos: drafts with no image (image_url null, never tried) get a
-      // Pexels photo through generate-content's image_only mode, newest first.
-      // Skips pieces already delivered. 5 a run (each up to 4 searches, most
-      // need 1) stays near Pexels' 200 requests an hour alongside new drafts;
-      // a rate-limited pick isn't marked tried, so it comes round again.
-      const imgBatch: string[] = [];
-      let imgBacklog = 0;
-      if (pkIds.length) {
-        const { count } = await supa.from("content_drafts").select("id", { count: "exact", head: true }).in("package_id", pkIds).is("image_url", null).neq("body", "");
-        imgBacklog = count || 0;
-        const { data: cand } = await supa.from("content_drafts").select("topic_id").in("package_id", pkIds).is("image_url", null).neq("body", "")
-          .order("created_at", { ascending: false }).limit(60);
-        const cIds = [...new Set((cand || []).map((d: any) => d.topic_id).filter(Boolean))];
-        const done = new Set<string>();
-        if (cIds.length) {
-          const { data: dl } = await supa.from("deliverables").select("topic_id, state, delivered_at").in("topic_id", cIds);
-          (dl || []).forEach((d: any) => { if (d.state === "delivered" || d.delivered_at) done.add(d.topic_id); });
-        }
-        cIds.filter((id: any) => !done.has(id)).slice(0, 5).forEach((id: any) => imgBatch.push(id));
-      }
+      // Photos: drafts that never got one get a Pexels photo through
+      // generate-content's image_only mode (pickPhotos says which). 5 a run
+      // (each up to 4 searches, most need 1) stays near Pexels' 200 requests
+      // an hour alongside new drafts; a rate-limited pick isn't marked tried,
+      // so it comes round again.
+      let imgBatch: string[] = [], imgBacklog = 0;
+      try { const p = await pickPhotos(supa, pkIds, 5); imgBatch = p.ids; imgBacklog = p.backlog; }
+      catch (e) { console.error("draft-backlog photos", String(e).slice(0, 200)); }
+      // The first run of every hour also looks for pieces that went live.
+      const liveCheck = new Date().getUTCMinutes() < 5;
       const res = { ok: 0, failed: 0, photos: 0 };
+      const live = liveCheck ? checkLive({ db: supa, fetch, now: () => Date.now() })
+        .then((r: any) => console.log(`live check: ${r.checked} looked up, ${r.live} found live, ${r.problems} published but not reachable`))
+        .catch((e: any) => console.error("live check", String(e).slice(0, 300))) : Promise.resolve();
       const work = (async () => {
         for (const id of imgBatch) {
           try {
             const r = await fetch(`${base}/functions/v1/generate-content`, { method: "POST",
               headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
               body: JSON.stringify({ topic_id: id, image_only: true }), signal: AbortSignal.timeout(60_000) });
-            if (r.ok) res.photos++; else console.error("draft-backlog photo", id, r.status, (await r.text()).slice(0, 200));
+            const txt = await r.text();
+            let img: any = null; try { img = JSON.parse(txt).image; } catch { /* not JSON */ }
+            if (r.ok && img) res.photos++; else if (r.ok) console.log("draft-backlog photo", id, "no photo this time"); else console.error("draft-backlog photo", id, r.status, txt.slice(0, 200));
           } catch (e) { console.error("draft-backlog photo", id, String(e).slice(0, 200)); }
         }
         for (let i = 0; i < batch.length; i += 2) {
@@ -304,11 +303,12 @@ Deno.serve(async (req) => {
             } catch (e) { res.failed++; console.error("draft-backlog", t.id, String(e).slice(0, 200)); }
           }));
         }
-        console.log(`draft-backlog: ${res.ok} drafted, ${res.failed} failed, ${todo.length - batch.length} still waiting, ${res.photos} photos added (${imgBacklog} drafts without one)`);
+        console.log(`draft-backlog: ${res.ok} drafted, ${res.failed} failed, ${todo.length - batch.length} still waiting, ${res.photos} of ${imgBatch.length} photos added (${imgBacklog} drafts were without one)`);
+        await live;
       })();
       const er0 = (globalThis as any).EdgeRuntime;
       if (er0?.waitUntil) er0.waitUntil(work); else await work;
-      return json({ ok: true, mode, version: SCHED_VERSION, drafting: batch.length, backlog: todo.length, gbp_over_limit: overLimit, sections_to_restructure: sectionBacklog, photos: imgBatch.length, photo_backlog: imgBacklog });
+      return json({ ok: true, mode, version: SCHED_VERSION, drafting: batch.length, backlog: todo.length, gbp_over_limit: overLimit, sections_to_restructure: sectionBacklog, photos: imgBatch.length, photo_backlog: imgBacklog, live_check: liveCheck });
     }
 
     // Reap audit jobs whose worker was killed mid-run (no finally ever ran).
