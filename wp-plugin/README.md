@@ -152,6 +152,23 @@ see `docs/FOURGE_IMPORTER_PROMPT.md` for the spec.
 - Use HTTPS so the key isn't exposed in transit.
 - Regenerate the key anytime from the settings screen.
 
+## v1.24.1
+
+- **Sites that aren't SEO clients are left alone.** The weekly auto-fix used to
+  run on every site the connector was installed on, an hour after install. On
+  sites no client uses, the platform refused the AI calls, but the run still
+  named up to 20 library images after their files and published a Privacy
+  Policy page when it found none. It now runs only once the site is engaged.
+- On a site the platform says no client uses, and that never belonged to one,
+  the connector clears the alt text that run added: only alt text that still
+  equals the file name, newest first, no more than the run reported. Pages it
+  created are not touched.
+- Such a site asks the platform once a day whether it has become a client,
+  instead of every minute it has visitors. Opening WP Admin asks again after
+  ten minutes; so does any other failed registration.
+- When testing dormant behavior, run the scheduled jobs too
+  (`wp cron event run seop_ai_autofix_event`), not only page views.
+
 ## v1.24.0
 
 - **The connector no longer compresses pages.** Since 1.13 it gzipped HTML

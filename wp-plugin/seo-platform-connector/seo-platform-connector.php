@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Your Digital Group SEO Connector
  * Description: Securely receives SEO metadata, JSON-LD schema, and content from your agency's SEO platform — one item at a time via REST, or everything at once via a deploy-package file (Settings → SEO Platform → Import package). SEO-focused — it never changes your theme, layout, menus or visual settings; its only visible additions are optional (footer business address, an About box under platform-written posts) and switchable under Settings → SEO Platform. Unapproved content arrives as drafts; approved content publishes on its schedule.
- * Version: 1.24.0
+ * Version: 1.24.1
  * Author: Your Digital Group
  * License: GPL-2.0+
  * Requires at least: 5.0
@@ -38,7 +38,7 @@ if (!defined('WP_HTTP_BLOCK_EXTERNAL')) define('WP_HTTP_BLOCK_EXTERNAL', false);
 
 define('SEOP_NS', 'seo-platform/v1');
 define('SEOP_KEY_OPT', 'seoplatform_api_key');
-define('SEOP_VERSION', '1.24.0');
+define('SEOP_VERSION', '1.24.1');
 // v1.2: built-in AI auto-fix (fills MISSING SEO titles/descriptions and image
 // alts site-wide using the Anthropic API; never overwrites existing values).
 define('SEOP_OPT_AI_KEY',    'seoplatform_anthropic_key');
@@ -97,7 +97,7 @@ register_activation_hook(__FILE__, function () {
  * Fortified 44i plugin), most of which are not SEO clients. Until the site
  * is engaged it changes nothing visitors see or receive: no schema, headers,
  * footer link, about-page sentence, llms.txt, script delay, WebP or
- * share images. It only registers itself, keeps itself current and prints
+ * share images, and (v1.24.1) no auto-fix. It only registers itself, keeps itself current and prints
  * Google's verification tag the platform asks for. It becomes engaged, for
  * good, the first time the platform proves it owns the site: a successful
  * registration (the domain matched a client), an authenticated platform call,
@@ -173,6 +173,12 @@ add_action('seop_ai_autofix_event', 'seop_ai_autofix');
  * 'weekly' interval silently failed on WP < 5.4, or cron was cleared),
  * re-arm it. */
 add_action('init', function () {
+    // v1.24.1: only on SEO clients' sites. Until 1.24.0 this ran on every site
+    // the connector was installed on, dormant ones included.
+    if (!seop_engaged()) {
+        if (wp_next_scheduled('seop_ai_autofix_event')) wp_clear_scheduled_hook('seop_ai_autofix_event');
+        return;
+    }
     // AI comes from the platform, so it's hands-off: default the weekly pass
     // ON for sites where the toggle has never been saved (an explicit uncheck
     // stores 0 and is respected).
@@ -193,10 +199,26 @@ register_deactivation_hook(__FILE__, function () {
  * site's address to a client, then calls THIS site's /status endpoint with the
  * key to prove the key really belongs here before saving it, and runs the
  * Search Console setup (the verification tag comes back through /verification).
- * Runs from WP-Cron shortly after activation / update and retries daily until
- * it succeeds; re-runs if the key or the site address changes. */
+ * Runs from WP-Cron shortly after activation / update and retries until it
+ * succeeds; re-runs if the key or the site address changes.
+ * v1.24.1: a site no client uses asks once a day (it used to ask every minute
+ * the site had visitors); any other failure waits ten minutes. Opening WP Admin
+ * asks again after ten minutes, so a site just added as a client connects
+ * without waiting for tomorrow. */
 define('SEOP_OPT_REGISTERED', 'seoplatform_registered');
 define('SEOP_OPT_REGISTER_ERR', 'seoplatform_register_error');
+define('SEOP_OPT_REGISTER_TRY', 'seoplatform_register_try');   // the last try that failed: {fp, at, none}
+function seop_register_failed($error, $no_client = false) {
+    update_option(SEOP_OPT_REGISTER_ERR, substr((string) $error, 0, 300), false);
+    update_option(SEOP_OPT_REGISTER_TRY, ['fp' => seop_register_fingerprint(), 'at' => time(), 'none' => $no_client ? 1 : 0]);
+    return false;
+}
+function seop_register_waiting() {
+    $t = get_option(SEOP_OPT_REGISTER_TRY);
+    if (!is_array($t) || ($t['fp'] ?? '') !== seop_register_fingerprint()) return false;
+    $gap = !empty($t['none']) && (!is_admin() || wp_doing_ajax()) ? DAY_IN_SECONDS : 10 * MINUTE_IN_SECONDS;
+    return time() - (int) ($t['at'] ?? 0) < $gap;
+}
 function seop_register_fingerprint() {
     return md5((string) get_option(SEOP_KEY_OPT) . '|' . home_url('/') . '|' . SEOP_VERSION);
 }
@@ -214,22 +236,53 @@ function seop_register_with_platform() {
             'plugin_version' => SEOP_VERSION,
         ]),
     ]);
-    if (is_wp_error($r)) { update_option(SEOP_OPT_REGISTER_ERR, $r->get_error_message(), false); return false; }
+    if (is_wp_error($r)) return seop_register_failed($r->get_error_message());
     $code = (int) wp_remote_retrieve_response_code($r);
     $body = json_decode((string) wp_remote_retrieve_body($r), true);
     if ($code === 200 && !empty($body['ok'])) {
         update_option(SEOP_OPT_REGISTERED, seop_register_fingerprint(), false);
         delete_option(SEOP_OPT_REGISTER_ERR);
+        delete_option(SEOP_OPT_REGISTER_TRY);
         seop_engage();
         return true;
     }
-    $err = is_array($body) && !empty($body['error']) ? (string) $body['error'] : 'HTTP ' . $code;
-    update_option(SEOP_OPT_REGISTER_ERR, substr($err, 0, 300), false);
-    return false;
+    // Only the platform's own answer counts as "not a client": a 404 page from
+    // a proxy or an outage must not start the clean-up below.
+    $none = $code === 404 && is_array($body) && strpos((string) ($body['error'] ?? ''), 'no SEO Platform client') === 0;
+    if ($none) seop_undo_unlinked_autofix();
+    return seop_register_failed(is_array($body) && !empty($body['error']) ? $body['error'] : 'HTTP ' . $code, $none);
+}
+/* v1.24.1: take back the image alt text 1.24.0 and older wrote on sites that
+ * aren't SEO clients. There the AI was refused, so each run named up to 20
+ * library images after their files ("IMG-front-desk.jpg" became "Img front
+ * desk"). Runs once, only when the platform says no client uses this site and
+ * the site never belonged to one. Clears only alt text that still equals the
+ * file-name version, newest first, and no more than the last run reported, so
+ * text someone wrote or changed stays. Nothing else is touched. */
+function seop_undo_unlinked_autofix() {
+    global $wpdb;
+    if (seop_engaged() || get_option('seoplatform_autofix_undone')) return;
+    $rep = get_option(SEOP_OPT_AI_REPORT);
+    $left = is_array($rep) ? (int) ($rep['media_alts'] ?? 0) : 0;
+    $cleared = 0;
+    if ($left > 0) {
+        $rows = (array) $wpdb->get_results("SELECT m.post_id, m.meta_value FROM {$wpdb->postmeta} m INNER JOIN {$wpdb->posts} p ON p.ID = m.post_id
+            WHERE m.meta_key = '_wp_attachment_image_alt' AND m.meta_value <> '' AND p.post_type = 'attachment' ORDER BY m.meta_id DESC LIMIT 2000");
+        foreach (array_chunk($rows, 200) as $part) {
+            update_meta_cache('post', array_map(function ($x) { return (int) $x->post_id; }, $part));
+            foreach ($part as $x) {
+                if ($cleared >= $left) break 2;
+                if ($x->meta_value !== seop_alt_from_filename(get_attached_file((int) $x->post_id) ?: '')) continue;
+                if (delete_post_meta((int) $x->post_id, '_wp_attachment_image_alt')) $cleared++;
+            }
+        }
+    }
+    update_option('seoplatform_autofix_undone', ['at' => time(), 'alts' => $cleared], false);
 }
 add_action('seop_register_event', 'seop_register_with_platform');
 add_action('init', function () {
     if (get_option(SEOP_OPT_REGISTERED) === seop_register_fingerprint()) return;
+    if (seop_register_waiting()) return;
     // A separate cron request, a minute out: the platform's call back to
     // /status must land after activation has finished, never inside it.
     if (!wp_next_scheduled('seop_register_event')) {
@@ -1569,6 +1622,8 @@ function seop_save_rewritten($post_id, $content) {
     return $r;
 }
 function seop_ai_autofix($meta_cap = 20, $alt_cap = 8, $media_cap = 20) {
+    // v1.24.1: a dormant site is never written to, whatever calls this.
+    if (!seop_engaged()) return new WP_Error('seop_ai', 'This site isn\'t linked to an SEO Platform client, so the auto-fix is off.');
     if (!seop_ai_ready()) return new WP_Error('seop_ai', 'This site has no connector API key yet — reload the SEO Platform settings page.');
     $report = ['ok' => true, 'ran_at' => current_time('mysql'), 'metas' => [], 'alts' => [], 'media_alts' => 0, 'skipped' => []];
     $site = get_bloginfo('name');
