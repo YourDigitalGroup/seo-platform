@@ -404,19 +404,19 @@ function dashDigital(rows) {
 
 // ── SEO strategists: My Day (redesign screen 1) ────────────────────────────
 // Navy "what needs you" card, a numbers strip, a draggable This week strip,
-// and client lanes (stuck, ending soon, due this week, waiting, on track),
+// and client lanes (needs a fix, ending soon, due this week, waiting, on track),
 // each card with ONE next step and the button that does it.
 function dashNext(r) {
   const su = r.setup || {}, am = su.am || {}, st = su.strat || {};
   const blockers = [];
-  if (am.done_at && !st.done_at) blockers.push(['fa-handshake', st.opened_at ? 'Setup not finished' : 'New account to set up', 'Guided setup', 'guide']);
-  if (!r.gsc) blockers.push(['fa-google', 'Search Console not connected', 'Connect', 'access']);
-  if (r.push && r.push.ok === false) blockers.push(['fa-paper-plane', 'Last send to the site failed', 'Try again', 'content']);
-  if (r.health && r.health.status && r.health.status !== 'success') blockers.push(['fa-triangle-exclamation', 'Search Console data not coming in', 'Check it', 'access']);
+  if (am.done_at && !st.done_at) blockers.push(['fa-handshake', st.opened_at ? 'Setup not finished' : 'New account to set up', 'Guided setup', 'guide', st.opened_at ? 'Finish setup' : 'New account']);
+  if (!r.gsc) blockers.push(['fa-google', 'Search Console not connected', 'Connect', 'access', 'Connect Google']);
+  if (r.push && r.push.ok === false) blockers.push(['fa-paper-plane', 'Last send to the site failed', 'Try again', 'content', 'Send failed']);
+  if (r.health && r.health.status && r.health.status !== 'success') blockers.push(['fa-triangle-exclamation', 'Google access needed for Search Console data', 'Check it', 'access', 'Google access needed']);
   // requests the client hasn't acted on for more than 14 days (Setup → Connections)
   const conn = su.conn || {}, still = { gsc: !r.gsc, gbp: !r.rep_on, ga4: !r.ga4, site: !(r.wp && r.wp_key) };
   Object.entries(conn).forEach(([k, v]) => { const d = v && v.requested_at ? Math.floor((Date.now() - Date.parse(v.requested_at)) / 864e5) : 0;
-    if (d > 14 && still[k]) blockers.push(['fa-hourglass-end', `Waiting on the client ${d} days: ${{ gsc: 'Search Console', gbp: 'Business Profile', ga4: 'Analytics', site: 'website connector' }[k] || k}`, 'Chase it', 'access']); });
+    if (d > 14 && still[k]) blockers.push(['fa-hourglass-end', `Waiting on the client ${d} days: ${{ gsc: 'Search Console', gbp: 'Business Profile', ga4: 'Analytics', site: 'website connector' }[k] || k}`, 'Chase it', 'access', 'Waiting on client']); });
   const endDays = r.end && !r.evergreen ? Math.round((Date.parse(r.end) - Date.now()) / 864e5) : null;
   let next;
   if (blockers.length) next = { lane: 'blocked', text: blockers[0][1], btn: blockers[0][2], go: blockers[0][3], score: 100 };
@@ -439,7 +439,7 @@ function dashClientCard(r, n, i) {
     <div style="display:flex;gap:8px;justify-content:space-between;align-items:flex-start"><div style="min-width:0"><h4>${esc(r.name)}</h4><div class="g">${esc(r.group || '')} · ${esc(typeof planLabel === 'function' ? planLabel(r.tier) : r.tier || '')}</div></div>${monthPill}</div>
     <div class="row2" style="margin-top:2px">${site}${r.snap && new Date(r.snap.built_at) >= dashMonthStart(0) ? '<span class="dh-st ok">Report built</span>' : ''}</div>
     <div class="md-next"><span class="lbl">Next</span><span class="tx">${esc(n.text)}</span><button class="dh-btn" onclick="event.stopPropagation();dashGo('${esc(r.id)}','${n.go}')">${esc(n.btn)} <i class="fa-solid fa-arrow-right"></i></button></div>
-    ${n.blockers.length > 1 ? `<div class="row2" style="color:var(--dh-bad)"><i class="fa-solid fa-triangle-exclamation"></i> ${esc(n.blockers.slice(1, 3).map(b => b[1]).join(' · '))}${n.blockers.length > 3 ? ` +${n.blockers.length - 3} more` : ''}</div>` : ''}
+    ${n.blockers.length > 1 ? `<div class="row2" style="color:var(--dh-warn)"><i class="fa-solid fa-triangle-exclamation"></i> ${esc(n.blockers.slice(1, 3).map(b => b[1]).join(' · '))}${n.blockers.length > 3 ? ` +${n.blockers.length - 3} more` : ''}</div>` : ''}
     <div class="row2"><span>This month: <b style="color:var(--s-ink)">${done}</b> done · <b style="color:var(--s-ink)">${r.dl.week}</b> due this week${r.dl.overdue ? ` · <span style="color:var(--dh-bad)"><b>${r.dl.overdue}</b> overdue</span>` : ''}${r.to_approve ? ` · ${r.to_approve} to approve` : ''}</span></div></div>`;
 }
 async function dashSeo(rows, person) {
@@ -460,7 +460,7 @@ async function dashSeo(rows, person) {
   // the calendar module drives the strip (drag a chip to another day)
   if (typeof CAL !== 'undefined') { CAL.items = items; CAL.ctx = { kind: 'week', rerender: () => { DASH.rows = null; renderHome(); } }; }
   const cards = mine.map(r => ({ r, n: dashNext(r) })).sort((a, b) => b.n.score - a.n.score);
-  const lanes = [['blocked', 'Stuck · needs a fix', 'bad'], ['ending', 'Ending soon', 'warn'], ['week', 'Due this week', ''], ['waiting', 'Waiting on someone else', 'mut'], ['ok', 'On track', 'ok']];
+  const lanes = [['blocked', 'Needs a fix · campaign still running', 'warn'], ['ending', 'Ending soon', 'warn'], ['week', 'Due this week', ''], ['waiting', 'Waiting on someone else', 'mut'], ['ok', 'On track', 'ok']];
   const needs = overdue.length + today.length + cards.filter(x => x.n.lane === 'blocked' || x.n.lane === 'ending').length;
   const top = cards[0];
   const approve = mine.reduce((s, r) => s + (r.to_approve || 0), 0), week = items.length - overdue.length;
@@ -469,7 +469,7 @@ async function dashSeo(rows, person) {
   const g = DASH.greet || { hello: 'Hello', first: '' };
   const topicsWaiting = mine.reduce((s, r) => s + (r.topics_waiting || 0), 0);
   const tagOf = x => { const r = x.r, n = x.n;
-    if (n.lane === 'blocked') return ['bad', 'Stuck'];
+    if (n.lane === 'blocked') { const b = n.blockers[0] || []; return [b[4] === 'Send failed' ? 'bad' : 'warn', b[4] || 'Needs a fix']; }
     if (n.lane === 'ending') return n.endDays != null && n.endDays < 0 ? ['bad', 'Ended'] : ['warn', `Ends in ${n.endDays} days`];
     if (r.dl.overdue) return ['bad', `${r.dl.overdue} overdue`];
     if (r.topics_waiting) return ['blue', 'Topics'];
@@ -497,7 +497,7 @@ async function dashSeo(rows, person) {
     <div class="md-week">${overdue.length ? `<div class="dh-grp bad" style="margin-top:0"><i class="fa-solid fa-circle-exclamation"></i> Overdue · drag onto a day to reschedule</div><div class="cal"><div class="cal-tray" style="margin:0 0 14px"><div class="row">${overdue.slice(0, 6).map(d => calCard(d, { client: nameOf(d.client_id) })).join('')}</div>${overdue.length > 6 ? `<div style="font-size:13px;color:var(--s-mut);margin-top:10px">+${overdue.length - 6} more overdue. <a href="#" onclick="event.preventDefault();navigate('calendar')">See them all on the calendar</a></div>` : ''}</div></div>` : ''}
       ${typeof calWeekHtml === 'function' ? calWeekHtml(items, nameOf) : ''}</div></section>`;
   const LANES = {
-    blocked: ['fa-triangle-exclamation', 'Stuck · needs a fix', 'bad', '<span class="hl">Fix</span> these first.', 'Something is broken and only we can fix it. Each one says what to do.'],
+    blocked: ['fa-triangle-exclamation', 'Needs a fix · campaign still running', 'warn', '<span class="hl">Fix</span> these first.', 'The campaign keeps running. One connection or setup step needs us, and each card says what to do.'],
     ending: ['fa-hourglass-half', 'Ending soon · within 45 days', 'warn', '<span class="hl">Talk</span> renewals early.', 'Renew, make it evergreen or let it end from the client\'s Report and renew step.'],
     week: ['fa-calendar-week', 'Due this week', '', '<span class="hl">Finish</span> this week\'s work.', 'Topics to approve, drafts to review and anything due in the next seven days.'],
     waiting: ['fa-hourglass', 'Waiting on someone else', 'mut', '<span class="hl">Nudge</span> if it\'s been a while.', 'Nothing for us to do yet. Chase it if it has been more than two weeks.'],

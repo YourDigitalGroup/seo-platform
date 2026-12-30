@@ -35,7 +35,7 @@ const COACH_PAGES = {
     need: ['Start with the numbered list in the navy card: it is sorted by what is most urgent.', 'Clear drafts to review and topics to approve.', 'Check "This week" for anything due or overdue.'],
     why: 'Everything here is ranked so the work that blocks a client comes first.',
     help: ['Click any client to open it at the step that needs you.', 'Drag a card in This week to another day; the client\'s site and Business Profile follow.'],
-    good: [['Something says stuck?', 'Open it. The reason is in plain words, like "Search Console data not coming in", with the fix one click away.']],
+    good: [['Something needs a fix?', 'Open it. The reason is in plain words, like "Google access needed", with the fix one click away. The campaign keeps running meanwhile.']],
   },
   'home:am': {
     title: 'My Day', sub: 'Account manager',
@@ -53,7 +53,7 @@ const COACH_PAGES = {
   },
   'home:admin': {
     title: 'My Day', sub: 'Everything, across the team',
-    need: ['Watch the numbered list for anything stuck.', 'Give every new client a strategist.', 'Use the team switcher to see each team\'s view.'],
+    need: ['Watch the numbered list for anything that needs a fix.', 'Give every new client a strategist.', 'Use the team switcher to see each team\'s view.'],
     why: 'This is the whole platform on one page: if it is not here, it is on track.',
     help: ['To see exactly what one person sees, use View as on Admin.', 'Copy link (top bar) shares this exact view with a teammate.'],
   },
