@@ -6,6 +6,8 @@
 //    { board_id, title_template, comment_template, lists: { <profile_id>: <trello_list_id> } }
 //
 //  Actions:
+//   · regroup — the client moved to another partner group: swap the partner
+//       name in the card's title and description and leave a comment.
 //   · submit  — "Submit to SEO/AEO specialist" (Setup tab). Creates a card:
 //       - in the COLUMN mapped to the chosen strategist (settings.lists),
 //         falling back to a by-name list match / creation;
@@ -401,6 +403,32 @@ Deno.serve(async (req) => {
       } catch (_) { warnings.push("card moved but the reassignment comment failed"); }
       return json({ ok: true, card_url: card?.shortUrl || null, list: listName, removed, tagged: !!memberId,
         warning: warnings.length ? warnings.join("; ") : null });
+    }
+
+    // ── regroup — the client moved to another partner group (Edit campaign →
+    //    Partner group). The board is shared, so the card stays in its
+    //    strategist column: its title and description swap the partner name
+    //    and a comment records the move.
+    if (action === "regroup") {
+      if (!client.trello_card_id) return json({ error: "no Trello card on this client" }, 400);
+      const oldG = String(body.old_group || "").trim(), newG = String(body.new_group || "").trim();
+      if (!newG) return json({ error: "new_group required" }, 400);
+      const cardId = String(client.trello_card_id);
+      const card = await trello("GET", `/cards/${cardId}`, { fields: "name,desc,shortUrl" });
+      const swap = (t: string) => oldG && t.includes(oldG) ? t.split(oldG).join(newG) : t;
+      const name = swap(String(card?.name || ""));
+      const desc = String(card?.desc || "").replace(/(Group: )([^\n·]*)/, (_m: string, a: string) => a + newG);
+      const upd: Record<string, string> = {};
+      if (name && name !== card?.name) upd.name = name;
+      if (desc !== String(card?.desc || "")) upd.desc = desc;
+      if (Object.keys(upd).length) await trello("PUT", `/cards/${cardId}`, upd);
+      const who = String(body.moved_by || "").trim();
+      let warning: string | null = null;
+      try {
+        await trello("POST", `/cards/${cardId}/actions/comments`, {
+          text: `Partner group changed${oldG ? ` from ${oldG}` : ""} to ${newG}${who ? ` by ${who}` : ""}.`.slice(0, 1000) });
+      } catch (_) { warning = "card updated but the comment failed"; }
+      return json({ ok: true, card_url: card?.shortUrl || null, renamed: !!upd.name, warning });
     }
 
     if (action === "comment") {

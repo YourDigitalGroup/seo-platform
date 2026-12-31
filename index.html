@@ -1142,7 +1142,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <input id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
     <div class="lerr" id="l-err"></div>
     <button class="lbtn" id="l-btn" onclick="doLogin()" style="box-shadow:var(--shadow-brand)">Sign in</button>
-    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.109.3</div>
+    <div class="login-foot">44i Digital, Inc. · Internal tool · V5.110.0</div>
   </div>
   </div>
 </div>
@@ -1239,7 +1239,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         <div class="groups" id="groups-grid"></div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.109.3</span>
+        <span>44i, Inc. · Internal Ops Console · V5.110.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1287,7 +1287,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
         </div>
       </div>
       <footer>
-        <span>44i, Inc. · Internal Ops Console · V5.109.3</span>
+        <span>44i, Inc. · Internal Ops Console · V5.110.0</span>
         <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
       </footer>
     </div>
@@ -1456,7 +1456,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
     </div>
 
     <footer>
-      <span>44i, Inc. · Specialist Console · V5.109.3 · draft outputs require specialist review</span>
+      <span>44i, Inc. · Specialist Console · V5.110.0 · draft outputs require specialist review</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1474,7 +1474,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="rep-list" style="overflow-x:auto"><div class="wmeta" style="padding:18px 0">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.109.3</span>
+      <span>44i, Inc. · Internal Ops Console · V5.110.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1555,7 +1555,7 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       <div id="ai-tracking-settings"><div class="wmeta">Loading…</div></div>
     </div>
     <footer>
-      <span>44i, Inc. · Internal Ops Console · V5.109.3</span>
+      <span>44i, Inc. · Internal Ops Console · V5.110.0</span>
       <div class="fbadges"><span>Search & Authority Data</span><span>· Secure Cloud</span></div>
     </footer>
   </div>
@@ -1624,6 +1624,12 @@ body[data-theme="dark"] .rep-btn.alt{color:color-mix(in oklab,var(--pc,#4B9BD7) 
       </div>
       <div class="mfield"><label>Social Media Strategist</label>
         <select id="m-social" title="Tagged on the Trello card for GBP posts and when scheduled posts go live. Picked automatically from the partner group — change it for this client if needed."></select>
+      </div>
+    </div>
+    <div class="mrow" id="m-group-wrap" style="display:none">
+      <div class="mfield"><label>Partner group</label>
+        <select id="m-group" onchange="groupMoveNote()" title="Move this client to another partner group. Everything on the client stays as it is; only the partner changes."></select>
+        <div class="wmeta" id="m-group-note" style="font-size:12px;margin-top:4px"></div>
       </div>
     </div>
     <div class="gen-note" id="m-draft-note" style="margin-bottom:6px"></div>
@@ -1933,7 +1939,7 @@ async function loadGroups(){
   try{ await fetchSocial(); }catch(_){ /* strategist names just stay blank */ }
   GROUPS=data.map(g=>({ id:g.id, name:g.name, am:g.am_name||'', amEmail:g.am_email||'',
     strategist:groupStrategistName(g.id, g.strategist), color:g.brand_color||'#4B9BD7', color2:g.brand_color_2||'',
-    logo:g.logo_url||'', trello:g.trello_board_id||'', io:g.io_recipients||'' }));
+    logo:g.logo_url||'', trello:g.trello_board_id||'', io:g.io_recipients||'', gsc:g.gsc_account||'' }));
 }
 async function loadRollup(){
   if(OFFLINE) return;
@@ -3438,6 +3444,7 @@ function openAddModal(){
   const defStrat=activeGroup&&groupDefaultStrategist(activeGroup.id);
   document.getElementById('m-strat').innerHTML=`<option value="">— assign later —</option>`+STRATEGISTS.map(s=>`<option value="${esc(s.id)}"${defStrat&&s.id===defStrat.id?' selected':''}>${esc(s.name)}</option>`).join('');
   fillSocialSelect(activeGroup&&activeGroup.id, null);
+  { const gw=document.getElementById('m-group-wrap'); if(gw) gw.style.display='none'; }
   document.getElementById('modal-grp').innerHTML=`Adding to <b>${esc(activeGroup.name)}</b> — package deploys in this partner's brand. As ${ROLE_LABEL[me.role]||'staff'}, assign the SEO/AEO strategist here.`;
   addDraftRestore();
   document.getElementById('modal').classList.add('open');
@@ -3478,6 +3485,7 @@ function openEditModal(id){
     ? `<option value="${esc(c.strategist_id)}" selected>${esc((userById(c.strategist_id)||{}).name||'Current assignee')} (current)</option>` : '';
   document.getElementById('m-strat').innerHTML=`<option value="">— unassigned —</option>`+keepStrat+STRATEGISTS.map(s=>`<option value="${esc(s.id)}"${s.id===c.strategist_id?' selected':''}>${esc(s.name)}</option>`).join('');
   fillSocialSelect(c.grpId||(activeGroup&&activeGroup.id), c.id);
+  fillGroupSelect(c);
   document.getElementById('modal-grp').innerHTML=`Editing <b>${esc(c.url||c.name)}</b> — changing the plan, add-on, contract length or campaign month re-plans the remaining tactics. Delivered and drafted work is never touched.`;
   document.getElementById('gen-note').textContent='On save, the remaining planned tactics are re-spread to match the new details. Anything already delivered, approved or drafted is kept as-is.';
   document.getElementById('modal').classList.add('open');
@@ -3609,6 +3617,24 @@ function monthsSpanned(start, end){
   if(e.getUTCDate()>s.getUTCDate()) m++;
   return Math.max(1,m);
 }
+// V5.110.0: move a client to another partner group from the Edit form.
+// Only the partner changes: the plan, content, connections and history stay.
+function fillGroupSelect(c){
+  const w=document.getElementById('m-group-wrap'), sel=document.getElementById('m-group'); if(!w||!sel) return;
+  const cur=c.grpId||(activeGroup&&activeGroup.id)||'';
+  sel.innerHTML=GROUPS.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(g=>`<option value="${esc(g.id)}"${g.id===cur?' selected':''}>${esc(g.name)}${g.id===cur?' (current)':''}</option>`).join('');
+  sel.dataset.cur=cur; w.style.display=''; groupMoveNote();
+  const n=document.getElementById('m-group-note');
+  sb.from('client_group_moves').select('moved_at,from_name,to_name,moved_by_name').eq('client_id',c.id).order('moved_at',{ascending:false}).limit(1)
+    .then(({data})=>{ const m=(data||[])[0]; if(m&&n&&sel.value===cur&&EDIT_ID===c.id) n.textContent=`Moved from ${m.from_name||'another group'} to ${m.to_name||'this group'} on ${new Date(m.moved_at).toLocaleDateString()}${m.moved_by_name?' by '+m.moved_by_name:''}.`; },()=>{});
+}
+function groupMoveNote(){
+  const sel=document.getElementById('m-group'), n=document.getElementById('m-group-note'); if(!sel||!n) return;
+  const from=GROUPS.find(g=>g.id===sel.dataset.cur), to=GROUPS.find(g=>g.id===sel.value);
+  if(!to||!from||to.id===from.id){ n.textContent=''; return; }
+  n.textContent=`Saving moves this client from ${from.name} to ${to.name}. The plan, content and connections stay; reports and the Trello card show the new partner.`
+    +((from.gsc||'')!==(to.gsc||'')?' These partners use different Google accounts, so Search Console may need reconnecting.':'');
+}
 async function saveClientEdits(){
   const c=groupClients.find(x=>x.id===EDIT_ID);
   if(!c){ closeAddModal(); return; }
@@ -3643,9 +3669,14 @@ async function saveClientEdits(){
     || evergreen!==!!c.contract_is_evergreen
     || (!evergreen && lenM!==(c.contract_length_months||6))
     || newMonth!==oldMonth || engStart!==c.engagement_start_date || (endOn||null)!==(c.contract_end_on||null);
+  const grpSel=document.getElementById('m-group'), oldGrp=c.grpId||(activeGroup&&activeGroup.id)||null;
+  const newGrp=grpSel&&grpSel.value&&document.getElementById('m-group-wrap').style.display!=='none'?grpSel.value:oldGrp;
+  const fromG=GROUPS.find(g=>g.id===oldGrp), toG=GROUPS.find(g=>g.id===newGrp), grpChanged=!!(toG&&oldGrp&&newGrp!==oldGrp);
+  if(grpChanged&&!confirm(`Move ${name||url} from ${fromG?fromG.name:'its current group'} to ${toG.name}?`)) return;
   const upd={ name:name||url, url, market, tier, addons,
     contract_length_months:lenM, contract_is_evergreen:evergreen,
     engagement_start_date:engStart, contract_end_on:evergreen?null:endOn, strategist_id:strat };
+  if(grpChanged) upd.partner_group_id=newGrp;
   if(strat!==(c.strategist_id||null)){ upd.assigned_by=strat?me.id:null; upd.assigned_at=strat?new Date().toISOString():null; }
   let {error}=await sb.from('clients').update(upd).eq('id',c.id);
   // Self-heal against a live DB missing optional columns — same as add.
@@ -3660,6 +3691,17 @@ async function saveClientEdits(){
   const stratChanged=strat&&strat!==(c.strategist_id||null);
   Object.assign(c,upd);
   if(stratChanged) reassignTrelloCard(c, strat);
+  if(grpChanged){
+    delete c.partner_group_id; c.grpId=newGrp;
+    if(activeClient&&activeClient.id===c.id) activeClient.grpId=newGrp;
+    const {error:mvErr}=await sb.from('client_group_moves').insert({ client_id:c.id, from_group_id:oldGrp, to_group_id:newGrp, from_name:fromG?fromG.name:null, to_name:toG.name, moved_by:me.id, moved_by_name:me.name||me.email||null });
+    if(mvErr) console.warn('group move not logged', mvErr.message);
+    if(c.trello_card_id&&c.trello_card_id!=='pending'){
+      try{ const {data,error}=await sb.functions.invoke('trello',{body:{action:'regroup', client_id:c.id, old_group:fromG?fromG.name:'', new_group:toG.name, moved_by:me.name||''}});
+        if(error||(data&&data.error)) throw new Error((data&&data.error)||error.message); }
+      catch(e){ showToast('Moved, but the Trello card was not updated — '+String(e.message||e),true); }
+    }
+  }
   if(activeClient&&activeClient.id===c.id){ Object.assign(activeClient,upd); activeTier=activeClient.tier; }
   await saveClientSocial(c.id);
   closeAddModal();
@@ -3674,6 +3716,13 @@ async function saveClientEdits(){
   loadPage(); renderTriage();
   showToast(`${c.url} updated — ${planLabel(c.tier)} · ${contractLabel(c)}${contractLengthOf(c)?` · month ${cycleOf(c)}`:''}`+
     (res?` · ${res.added} tactic(s) added, ${res.removed} re-planned, ${res.kept} in-flight kept`:''), false, true);
+  if(grpChanged){
+    const wasOpen=activeClient&&activeClient.id===c.id;
+    try{ await loadRollup(); }catch(_){}
+    await openGroup(newGrp);
+    if(wasOpen&&groupClients.find(x=>x.id===c.id)) await openClient(c.id);
+    showToast(`${c.name||c.url} moved to ${toG.name}`+((fromG&&(fromG.gsc||'')!==(toG.gsc||''))?' · check Search Console, the partners use different Google accounts':''), false, true);
+  }
 }
 
 // ════════════════════════════════════════════════════════════
@@ -8613,21 +8662,21 @@ async function init(){
 init();
 
 </script>
-<script src="assets/setup-coach.js?v=5.109.3"></script>
-<script src="assets/setup-flow.js?v=5.109.3"></script>
-<script src="assets/calendar.js?v=5.109.3"></script>
-<script src="assets/client-shell.js?v=5.109.3"></script>
-<script src="assets/content-studio.js?v=5.109.3"></script>
-<script src="assets/publish.js?v=5.109.3"></script>
-<script src="assets/dashboards.js?v=5.109.3"></script>
-<script src="assets/report-renew.js?v=5.109.3"></script>
-<script src="assets/topbar.js?v=5.109.3"></script>
-<script src="assets/shell.js?v=5.109.3"></script>
-<script src="assets/admin-pages.js?v=5.109.3"></script>
-<script src="assets/forms.js?v=5.109.3"></script>
-<script src="assets/links.js?v=5.109.3"></script>
-<script src="assets/coach-pages.js?v=5.109.3"></script>
-<script src="assets/assistant.js?v=5.109.3"></script>
-<script src="assets/fourge-link.js?v=5.109.3"></script>
+<script src="assets/setup-coach.js?v=5.110.0"></script>
+<script src="assets/setup-flow.js?v=5.110.0"></script>
+<script src="assets/calendar.js?v=5.110.0"></script>
+<script src="assets/client-shell.js?v=5.110.0"></script>
+<script src="assets/content-studio.js?v=5.110.0"></script>
+<script src="assets/publish.js?v=5.110.0"></script>
+<script src="assets/dashboards.js?v=5.110.0"></script>
+<script src="assets/report-renew.js?v=5.110.0"></script>
+<script src="assets/topbar.js?v=5.110.0"></script>
+<script src="assets/shell.js?v=5.110.0"></script>
+<script src="assets/admin-pages.js?v=5.110.0"></script>
+<script src="assets/forms.js?v=5.110.0"></script>
+<script src="assets/links.js?v=5.110.0"></script>
+<script src="assets/coach-pages.js?v=5.110.0"></script>
+<script src="assets/assistant.js?v=5.110.0"></script>
+<script src="assets/fourge-link.js?v=5.110.0"></script>
 </body>
 </html>
